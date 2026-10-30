@@ -1,4 +1,4 @@
-# Build-only receipts — 30 October 2026
+# Native build and testing-upload receipts — 30 October 2026
 
 ## Verified source and preservation
 
@@ -21,7 +21,7 @@ distribution and production profile.
 | iOS | `1b0d1523-20d7-430b-9e75-246342abbd2e` | 2026-10-30 15:48:01 | IN_QUEUE |
 | Android | `062e4e0e-ca7c-4c49-ac6d-d62a8411cd74` | 2026-10-30 15:48:05 | IN_PROGRESS |
 
-On the subsequent check, both jobs were **IN_PROGRESS**. Android had allocated
+At the initial follow-up check, both jobs were **IN_PROGRESS**. Android had allocated
 **1.0.8 (95)**; iOS had not yet returned its version/build number.
 Do not guess the iOS number, and do not mistake job acceptance for completed native
 compilation, final manifest verification, artifact availability, store upload,
@@ -34,10 +34,22 @@ Track:
 The Expo project UUID is `433cf0ca-b8a7-4472-a5bf-7adadc9c38ef`; the IDs above
 are authoritative if a dashboard slug changes.
 
-## Not performed
+## Latest compiled verification and testing-upload result
 
-No automatic/manual store submission, production deployment, production
-migration, customer-data cleanup or real provider erasure. New jobs are not
-evidence that the live policy/API or older installed apps have changed.
-Real-device testing and final compiled-manifest/SDK verification remain after
-successful compilation; provider operational decisions remain in DISCLOSURES.md.
+Both existing builds have now **FINISHED** at the exact candidate source:
+
+| Platform | Final version | Compiled inspection | Store handoff |
+|---|---|---|---|
+| iOS | 1.0.8 (74) | IPA identity, 13-category privacy manifest and analytics/advertising defaults checked | Existing-build upload queued, receipt `77f2e9c2-9a4d-4311-a386-32524d13c315`; Apple delivery/processing/tester availability unverified |
+| Android | 1.0.8 (95) | AAB identity, all module manifests, no AD_ID/AdServices permissions and disabled analytics/AAID/SSAID defaults checked | Blocked before upload: adapter credential-selection conflict; single existing local credential rejected with `invalid_grant: Invalid JWT Signature.` |
+
+Detailed archive hashes, actual compiled flags, inspection method and boundaries:
+
+- [iOS 74 inspection and upload request](IOS-74-INSPECTION.md)
+- [Android 95 inspection and upload blocker](ANDROID-95-INSPECTION.md)
+
+No duplicate builds, product changes, new credentials, IAM changes, public store
+review/release, tester-list changes, production deployment, production migration,
+customer-data cleanup or real provider erasure occurred. The matching production
+backend/schema rollout remains blocked by web sign-in; it is not claimed live.
+Real-device testing and provider operational decisions remain outstanding.

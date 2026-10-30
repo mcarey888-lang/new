@@ -38,3 +38,14 @@ representations. This is an upload-path failure, not a native build failure.
 submission. Use a submission path that selects only one credential source, or
 upload the existing bundle through Play Console. Never commit a service-account
 key to work around cloud submission.
+
+An accepted existing-build submission receipt is not proof of delivery or tester
+availability. This Expo MCP exposes creation but no authenticated submission
+status reader; anonymous reads of private submissions are denied.
+
+**Why:** A queued upload could not be independently followed through the exposed
+tools. An anonymous access denial must not be mistaken for an Apple agreement
+error or used as a reason to enqueue another upload.
+
+**How to apply:** Preserve the receipt, distinguish queued/uploaded/processed/tester
+states, and check the same submission in an authenticated EAS/store session.
