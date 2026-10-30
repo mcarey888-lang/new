@@ -53,3 +53,17 @@ review/release, tester-list changes, production deployment, production migration
 customer-data cleanup or real provider erasure occurred. The matching production
 backend/schema rollout remains blocked by web sign-in; it is not claimed live.
 Real-device testing and provider operational decisions remain outstanding.
+
+## Local-only iOS Coarse Location replacement
+
+The corrected replacement is pinned locally at
+`release/ios-coarse-privacy-local-20261030`,
+`5c902a39bde6d3944b00e375ad44a1b0f6c8e879`.
+Declaration checks passed. No new job, actual build number, compiled artifact or
+upload receipt exists: the available build interface requires GitHub-backed
+source, while this request forbids GitHub writes. The corrected local candidate
+must not be confused with the already compiled build 74.
+
+See `IOS-COARSE-LOCATION-REPLACEMENT.md` for scope, verification and the precise
+missing local-source build capability. No new Android build was requested;
+the owner reports manually uploading build 95.
