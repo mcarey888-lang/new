@@ -1012,3 +1012,31 @@ mtime_ms = 1793345801543
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/07e87111-1603-4bdf-90cf-2feaec4f677d/038e98b4-9ae5-414c-88c2-4048efb4d635"
 storage_version_token = "1793346132263806"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "QRdsj3OLxwSc7hWuUoeGG"
+uri = "file://docs/releases/native-privacy-2026-10-30/BUILD-RECEIPTS.md"
+type = "text"
+title = "Release source and build receipts"
+description = "Pinned source, accepted iOS/Android build-only jobs and clear deployment/upload limits."
+logical_id = "f6d40c8a-650b-41bc-a9cb-96a9faad6463"
+content_hash = "sha256:62ae7c63ac8ced815bf14668c6d813c9676da75d7ce865e0b5af1de1d775ca95"
+size = 2116
+mtime_ms = 1793375391239
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/f6d40c8a-650b-41bc-a9cb-96a9faad6463/0870b9bf-8101-4710-aedb-a7409b77e9df"
+storage_version_token = "1793375413541121"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "anuSqB0UKRji_HlqUWTyV"
+uri = "file://docs/releases/native-privacy-2026-10-30/DISCLOSURES.md"
+type = "text"
+title = "Privacy collection and sharing summary"
+description = "Platform-specific source/configuration findings and remaining provider decisions for store forms."
+logical_id = "b312cbbf-7401-45c0-a33a-0d7066ded24f"
+content_hash = "sha256:5b98149dea43b16da0164719f56fd04b09d6ad8edb10da7c59043948e97052af"
+size = 5658
+mtime_ms = 1793375175324
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/b312cbbf-7401-45c0-a33a-0d7066ded24f/522dd922-c070-458b-a3cc-c0ae63a6539e"
+storage_version_token = "1793375414484673"
+content_type = "text/markdown"
