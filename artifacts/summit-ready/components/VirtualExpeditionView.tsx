@@ -11,6 +11,7 @@
  *   - Manual "Refresh recommendation" action
  */
 
+import { useAuth } from "@clerk/expo";
 import { Mountain, RefreshCw, MapPin, Info, AlertTriangle } from "lucide-react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import React, { useEffect, useState } from "react";
@@ -110,6 +111,7 @@ interface VirtualExpeditionViewProps {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function VirtualExpeditionView({ summitGoal, patchGoal, insets }: VirtualExpeditionViewProps) {
+  const { getToken } = useAuth();
   const hasCachedData =
     !!summitGoal.simulationScore &&
     !!summitGoal.targetMountain &&
@@ -161,9 +163,11 @@ export function VirtualExpeditionView({ summitGoal, patchGoal, insets }: Virtual
         ...(selectedRouteKey ? { targetRouteIdentityKey: selectedRouteKey } : {}),
         ...(selectedRouteId ? { targetRouteId: selectedRouteId } : {}),
       };
+      const token = await getToken({ skipCache: true });
+      if (!token) throw new Error("Your sign-in has expired. Please sign in again before building an expedition.");
       const res = await fetch(`${API_BASE}/virtual-expedition`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(requestBody),
       });
       if (!res.ok) {
@@ -195,6 +199,7 @@ export function VirtualExpeditionView({ summitGoal, patchGoal, insets }: Virtual
           setRouteChooserOpen(true);
           return;
         }
+        if (res.status === 401) throw new Error("Your sign-in has expired. Please sign in again before building an expedition.");
         throw new Error(body.error ?? `Server error ${res.status}`);
       }
       const data: VirtualExpeditionResponse = await res.json();

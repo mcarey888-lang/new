@@ -3,7 +3,7 @@
  * v2 redesign matching the reference mockup.
  */
 
-import { useUser } from "@clerk/expo";
+import { useAuth, useUser } from "@clerk/expo";
 import { publicDisplayName } from "@/utils/publicDisplayName";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
@@ -304,6 +304,7 @@ function StageDot({ done, active, index }: { done: boolean; active: boolean; ind
 // ── Main screen ────────────────────────────────────────────────────────────────
 
 export default function BaseCampScreen() {
+  const { getToken } = useAuth();
   useScreenView("expedition_base_camp");
   const insets = useSafeAreaInsets();
   const { summitGoal: publicGoal, sessions, patchGoal, setSummitGoal, unlockedAchievements,
@@ -668,9 +669,11 @@ export default function BaseCampScreen() {
         ...(targetCountry ? { targetCountry } : {}),
         ...(targetRegion ? { targetRegion } : {}),
       };
+      const token = await getToken({ skipCache: true });
+      if (!token) throw new Error("Your sign-in has expired. Please sign in again before building an expedition.");
       const res = await fetch(`${API_BASE}/virtual-expedition`, {
         method:  "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           targetMountain: mountain,
           userLocation: location,
@@ -705,6 +708,7 @@ export default function BaseCampScreen() {
           setTargetRoutePickerOpen(true);
           return;
         }
+        if (res.status === 401) throw new Error("Your sign-in has expired. Please sign in again before building an expedition.");
         throw new Error(b.error ?? "Error");
       }
       const data = await res.json();

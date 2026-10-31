@@ -88,3 +88,17 @@ describe("custom expedition recovery screen", () => {
     expect(screen).toContain('accessibilityLabel="Cancel expedition search"');
   });
 });
+
+describe("other expedition entry points", () => {
+  for (const path of ["../app/(expedition)/base-camp.tsx", "../components/VirtualExpeditionView.tsx"]) {
+    it(`${path} sends a fresh token and stops before sending an unauthenticated request`, () => {
+      const screen = readFileSync(join(__dirname, path), "utf8");
+      const request = screen.indexOf("const token = await getToken({ skipCache: true });");
+      expect(request).toBeGreaterThan(-1);
+      const protectedRequest = screen.slice(request, screen.indexOf("if (!res.ok)", request));
+      expect(protectedRequest).toContain("if (!token) throw new Error(");
+      expect(protectedRequest).toContain("Authorization: `Bearer ${token}`");
+      expect(screen).toContain('if (res.status === 401) throw new Error("Your sign-in has expired.');
+    });
+  }
+});
