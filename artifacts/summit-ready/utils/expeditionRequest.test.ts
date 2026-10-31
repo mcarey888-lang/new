@@ -69,6 +69,11 @@ describe("bounded expedition requests", () => {
 
 describe("custom expedition recovery screen", () => {
   const screen = readFileSync(join(__dirname, "../components/ExpeditionMountainsScreen.tsx"), "utf8");
+  it("lets summit suggestion taps reach the picker while the native keyboard is open", () => {
+    expect(screen).toMatch(/<ScrollView ref=\{browseScrollRef\} keyboardShouldPersistTaps="handled"/);
+    expect(screen).toContain("onPress={() => selectSearchMountain(name)}");
+    expect(screen).toMatch(/function selectSearchMountain\(value: string\) \{\s*setSearchMountain\(value\);\s*setShowMountainSuggestions\(false\)/);
+  });
   it("keeps the resolved target during summit discovery and gives errors their own screen", () => {
     expect(screen).toContain("if (resolveOnly) setResults(null)");
     expect(screen).toContain("if (fetchError && failedRequest)");

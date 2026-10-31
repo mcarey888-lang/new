@@ -2247,7 +2247,7 @@ export default function ExpeditionMountainsScreen() {
         colors={[BASECAMP.ink + "00", BASECAMP.ink + "80", BASECAMP.ink]}
         style={{ position: "absolute", top: 0, left: 0, right: 0, height: 260 }}
       />
-      <ScrollView ref={browseScrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: topPad, paddingBottom: botPad }}>
+      <ScrollView ref={browseScrollRef} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: topPad, paddingBottom: botPad }}>
 
         {/* ── Library hero ──────────────────────────────────────────────────
             The approved Expeditions presentation: what an expedition IS,
