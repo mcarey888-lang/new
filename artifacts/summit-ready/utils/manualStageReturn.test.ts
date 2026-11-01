@@ -102,8 +102,10 @@ describe("manual expedition stage Basecamp handoff", () => {
     expect(handler).not.toMatch(/router\.(push|replace).*celebrat|router\.(push|replace).*complet/i);
   });
 
-  it("marks only the expedition stage CTA for a direct Basecamp return", () => {
+  it("confirms expedition stages directly and returns to Basecamp without the legacy hill picker", () => {
     const stage = readFileSync(new URL("../app/hill-detail.tsx", import.meta.url), "utf8");
-    expect(stage).toContain('returnTo: "expedition-basecamp"');
+    expect(stage).toContain('router.dismissTo("/(expedition)/base-camp")');
+    expect(stage).toContain("confirmManualStage");
+    expect(stage).not.toContain('pathname: "/log-hill"');
   });
 });

@@ -31,10 +31,24 @@ optional challenge assignment. Ordinary Training hill logging remains available.
 redundant for expedition stages and requested the Basecamp progress handoff.
 The owner subsequently clarified that Training Basecamp is not an acceptable destination.
 
-**How to apply:** Finish saving session evidence and expedition progress before
+**How to apply:** Finish saving the explicit stage confirmation or session evidence and expedition progress before
 leaving the logging flow; failed saves must not trigger the return. Final-stage
 logs still enter the existing Basecamp completion authority rather than awarding
 completion themselves.
+
+Manual stage completion should be a direct confirmation in the stage detail,
+using saved planning estimates without mandatory distance/ascent entry. Keep it
+separate from measured GPS/manual outing totals and ordinary Training sessions.
+Retain the Training hill logger for its existing callers.
+
+**Why:** On 2026-11-01 the owner rejected the old Log Hill detour and having to
+type figures the selected expedition stage already contains. Approach estimates
+do not establish actual full-outing distance, so a stage confirmation must not
+fabricate a measured hike.
+
+**How to apply:** Record self-reported completion once, preserve the saved stage
+set and all existing activity history, label estimates clearly, and return
+through Basecamp for progress and the protected celebration.
 
 Users may inspect every stage and choose which unfinished stage to do next; the
 generated stage sequence is not a mandatory walking order.

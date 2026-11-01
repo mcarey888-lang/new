@@ -1,5 +1,6 @@
 import { useAuth } from "@clerk/expo";
 import { privateRecordedHikeBackup } from "../utils/recordedHikeRecovery";
+import { trainingFormRecoveryKey } from "@/hooks/useTrainingFormRecovery";
 import { enqueueSyncPending, retrySyncOutbox } from "../utils/syncOutbox";
 import { queueRecordedHikeSync } from "../utils/recordedHikeSync";
 import { serializeRecordedHikeWrite } from "../utils/recordedHikeWrites";
@@ -147,6 +148,14 @@ export interface ManualBuilderState {
 }
 
 export interface SummitGoal {
+  /** Training-only reference; never route geometry or a measured GPS activity. */
+  trainingApproach?: {
+    name: string;
+    startingPoint?: string;
+    distanceBasis?: "one_way_approach";
+    approximate: true;
+    sources: string[];
+  };
   mountainName: string;
   summitDate: string;
   distance: number;
@@ -243,6 +252,13 @@ export interface SavedExpedition {
   alpineExperience?: AlpineExperienceRecords;
   /** Routes the user has explicitly confirmed completing. */
   completedRoutes: string[];
+  /** Self-reported stage confirmations, not measured GPS/manual outing totals. */
+  manualStageCompletions?: Record<string, {
+    confirmedAt: string;
+    approximateAscentM: number | null;
+    plannedDistanceKm: number | null;
+    distanceBasis: "one_way_approach" | "listed_route";
+  }>;
   expeditionStatus: "saved" | "active" | "complete";
   virtualHikeProgress: {
     elevationGained: number;
@@ -1575,10 +1591,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .some(field => field in updates);
     if (changesProgress && !canUseExpedition(membershipRef.current, target?.challengeId)) return;
     const updated = expeditions.map(e => e.id === id ? { ...e, ...updates } : e);
-    setExpeditions(updated);
 
     // Keep summitGoal in sync when patching the active expedition
     const expeditionBaseGoal = expeditionGoal ?? (shellMode === "expedition" ? summitGoal : null);
+    let updatedGoal: SummitGoal | null = null;
+    const writes: [string, string][] = [[EXPEDITIONS_KEY, JSON.stringify(updated)]];
     if (id === activeExpeditionId && expeditionBaseGoal) {
       const goalSyncFields: Partial<SummitGoal> = {};
       if (updates.virtualHills !== undefined)             goalSyncFields.virtualHills = updates.virtualHills;
@@ -1590,19 +1607,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (updates.virtualHikeProgress !== undefined)      goalSyncFields.virtualHikeProgress = updates.virtualHikeProgress;
       if (updates.completedRoutes !== undefined)          goalSyncFields.completedRoutes = updates.completedRoutes;
       if (Object.keys(goalSyncFields).length > 0) {
-        const updatedGoal = { ...expeditionBaseGoal, ...goalSyncFields };
-        setExpeditionGoalState(updatedGoal);
-        if (shellMode === "expedition") setSummitGoalState(updatedGoal);
-        await AsyncStorage.multiSet([
+        updatedGoal = { ...expeditionBaseGoal, ...goalSyncFields };
+        writes.push(
           [EXPEDITION_GOAL_KEY, JSON.stringify(updatedGoal)],
           ...(shellMode === "expedition"
             ? [[GOAL_KEY, JSON.stringify(updatedGoal)] as [string, string]]
             : []),
-        ]);
+        );
       }
     }
 
-    await AsyncStorage.setItem(EXPEDITIONS_KEY, JSON.stringify(updated));
+    // A failed write must not look like a completed stage in memory. Otherwise
+    // retrying sees "already complete" and can leave without a durable save.
+    await AsyncStorage.multiSet(writes);
+    setExpeditions(updated);
+    if (updatedGoal) {
+      setExpeditionGoalState(updatedGoal);
+      if (shellMode === "expedition") setSummitGoalState(updatedGoal);
+    }
   }, [expeditions, activeExpeditionId, summitGoal, expeditionGoal, shellMode, EXPEDITIONS_KEY, GOAL_KEY, EXPEDITION_GOAL_KEY]);
 
   const completeExpedition = useCallback(async (id: string, stats?: SavedExpedition["completionStats"]): Promise<boolean> => {
@@ -1792,6 +1814,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ACTIVE_EXPEDITION_KEY,
       _PENDING_KEY,
       questionnaireKey,
+      ...(_uid ? ["questionnaire", "setup", "setup-change"]
+        .map(form => trainingFormRecoveryKey(_uid, form)) : []),
     ]);
 
     await reloadApp();

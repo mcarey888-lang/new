@@ -1,5 +1,7 @@
 import { useSubscription } from "@/lib/revenuecat";
 import { trainingSetupDraftKey, saveTrainingSetupDraft } from "@/utils/trainingSetupDraft";
+import { useTrainingFormRecovery } from "@/hooks/useTrainingFormRecovery";
+import { trainingApproachesForMountain, type TrainingApproach } from "@/utils/trainingApproaches";
 import { HillSourceAttribution } from "@/components/HillSourceAttribution";
 import { trainingHillIdentity } from "@/utils/hillDetailNavigation";
 import type { LucideIcon } from "lucide-react-native";
@@ -13,6 +15,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   ScrollView,
@@ -39,15 +42,7 @@ type Difficulty = "Easy" | "Moderate" | "Hard" | "Alpine";
 type Fitness = "Beginner" | "Average" | "Strong";
 type Equipment = "gym" | "weights" | "bands" | "none";
 
-interface RouteOption {
-  name: string;
-  distance: number;
-  elevationGain: number;
-  highestAltitude: number;
-  difficulty: Difficulty;
-  description: string;
-  startingPoint?: string;
-}
+type RouteOption = TrainingApproach;
 
 interface VerifiedRouteOption {
   identityKey: string;
@@ -69,6 +64,8 @@ interface MountainResult {
   region?: string;
   source?: "canonical" | "cache" | "ai";
   routeSource?: "canonical" | "unavailable";
+  canonicalIdentity?: { canonicalSourceKey?: string };
+  trustedFacts?: { elevationM?: number };
   routes: Array<RouteOption | VerifiedRouteOption>;
 }
 
@@ -179,6 +176,7 @@ function SetupContent() {
   const [timeAssessment, setTimeAssessment] = useState<TimeAssessment | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const skipLookupRef = useRef(false);
+  const lookupSequence = useRef(0);
 
   const [hillSearchState, setHillSearchState] = useState<"idle" | "loading" | "results" | "error">("idle");
   const [hillSearchError, setHillSearchError] = useState("");
@@ -200,6 +198,25 @@ function SetupContent() {
   const [planStartMode, setPlanStartMode] = useState<"optimal" | "full">("optimal");
   /** Which specific days of the week the user wants to train (0=Sun … 6=Sat). Optional. */
   const [availableDays, setAvailableDays] = useState<number[]>([]);
+  const [prefillReady, setPrefillReady] = useState(false);
+  const changePrefilledFor = useRef<string | null>(null);
+  const formRecovery = useTrainingFormRecovery(userId, isChangeMode ? "setup-change" : "setup", {
+    name, date, dist, elev, alt, diff, readiness, walkSlider, freqSlider, equipment,
+    trainingDays, hillDays, loc, radius, preferredHills, expElevation, expRunning,
+    expUphill, prefillBaseline, planStartMode, availableDays, selectedRoute,
+  }, saved => {
+    skipLookupRef.current = true;
+    setName(saved.name); setDate(saved.date); setDist(saved.dist); setElev(saved.elev); setAlt(saved.alt);
+    setDiff(saved.diff); setReadiness(saved.readiness); setWalkSlider(saved.walkSlider); setFreqSlider(saved.freqSlider);
+    setEquipment(saved.equipment); setTrainingDays(saved.trainingDays); setHillDays(saved.hillDays);
+    setLoc(saved.loc); setRadius(saved.radius); setPreferredHills(saved.preferredHills);
+    setExpElevation(saved.expElevation); setExpRunning(saved.expRunning); setExpUphill(saved.expUphill);
+    setPrefillBaseline(typeof saved.prefillBaseline === "number" ? saved.prefillBaseline : null);
+    setPlanStartMode(saved.planStartMode);
+    setAvailableDays(saved.availableDays); setSelectedRoute(saved.selectedRoute);
+    if (saved.name.trim().length >= 3) void lookupMountain(saved.name.trim(), true);
+  }, prefillReady);
+  const trainingApproaches = mountainResult ? trainingApproachesForMountain(mountainResult) : [];
 
   // Ensure hillDays never exceeds trainingDays - 1
   useEffect(() => {
@@ -208,12 +225,17 @@ function SetupContent() {
 
   // Read questionnaire answers and pre-fill fields
   useEffect(() => {
+    let cancelled = false;
+    setPrefillReady(false);
+    if (isLoading) return;
+    if (isChangeMode) { setPrefillReady(!!summitGoal); return; }
     const _qKey = userId ? `summitready_questionnaire_data_${userId}` : "summitready_questionnaire_data";
     const _getQuizData = async () => {
       const v = await AsyncStorage.getItem(_qKey);
       return v;
     };
     _getQuizData().then(raw => {
+      if (cancelled) return;
       if (!raw) return;
       try {
         const data = JSON.parse(raw) as {
@@ -266,12 +288,17 @@ function SetupContent() {
         if (typeof data.rawUphillFreq === "number" && data.rawUphillFreq > 0)
           setExpUphill(Math.min(data.rawUphillFreq, 3));
       } catch {}
-    });
-  }, []);
+    }).catch(() => {
+      if (!cancelled) setErrors(prev => ({ ...prev, submit: "Could not load your saved fitness answers. Please check your profile." }));
+    }).finally(() => { if (!cancelled) setPrefillReady(true); });
+    return () => { cancelled = true; };
+  }, [userId, isChangeMode, isLoading, isChangeMode ? summitGoal : null]);
 
   // When arriving in change-summit mode, pre-populate every field from the current goal
   useEffect(() => {
-    if (!isChangeMode || !summitGoal) return;
+    const owner = userId ?? "guest";
+    if (!isChangeMode || isLoading || !summitGoal || changePrefilledFor.current === owner) return;
+    changePrefilledFor.current = owner;
     skipLookupRef.current = true;
     setName(summitGoal.mountainName);
     setDate(summitGoal.summitDate);
@@ -291,7 +318,7 @@ function SetupContent() {
     if (summitGoal.availableDays?.length) setAvailableDays(summitGoal.availableDays);
   // Only run once on mount when isChangeMode is true
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isChangeMode]);
+  }, [isChangeMode, isLoading, userId, summitGoal]);
 
   // Derive fitness level from the three sliders
   useEffect(() => {
@@ -317,8 +344,11 @@ function SetupContent() {
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
   }, [name]);
 
-  async function lookupMountain(mountainName: string) {
-    setLookupState("loading"); setSelectedRoute(null); setMountainResult(null);
+  async function lookupMountain(mountainName: string, preserveSelection = false) {
+    const sequence = ++lookupSequence.current;
+    setLookupState("loading");
+    if (!preserveSelection) setSelectedRoute(null);
+    setMountainResult(null);
     try {
       const res = await fetch(`${API_BASE}/mountain-lookup`, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -326,12 +356,14 @@ function SetupContent() {
       });
       if (!res.ok) throw new Error("Lookup failed");
       const data: MountainResult = await res.json();
+      if (sequence !== lookupSequence.current) return;
       if (data.source === "canonical" && data.mountainName !== mountainName) {
         skipLookupRef.current = true;
         setName(data.mountainName);
       }
       setMountainResult(data); setLookupState("results");
     } catch {
+      if (sequence !== lookupSequence.current) return;
       setLookupError("Could not look up route data. Fill in manually.");
       setLookupState("error");
     }
@@ -442,6 +474,15 @@ function SetupContent() {
     if (!validate()) return;
     setSaving(true);
     const newGoal: SummitGoal = {
+      ...(selectedRoute?.sources ? {
+        trainingApproach: {
+          name: selectedRoute.name,
+          startingPoint: selectedRoute.startingPoint,
+          distanceBasis: selectedRoute.distanceBasis,
+          approximate: true as const,
+          sources: selectedRoute.sources,
+        },
+      } : {}),
       mountainName: name.trim(),
       summitDate: date,
       distance: +dist,
@@ -474,6 +515,7 @@ function SetupContent() {
         await AsyncStorage.removeItem(trainingSetupDraftKey(userId));
       }
       void logMountainSelected({ mountain_name: newGoal.mountainName, difficulty: newGoal.difficulty });
+      await formRecovery.clear();
       router.replace("/(tabs)/dashboard");
     } catch (error) {
       setErrors(prev => ({ ...prev, submit: error instanceof Error ? error.message : "Could not save your profile. Please retry." }));
@@ -512,6 +554,8 @@ function SetupContent() {
               <Text style={styles.subtitle}>{isChangeMode ? "Your training sessions are kept" : access.training ? "Build a plan tailored to you" : "Save your profile and unlock training later"}</Text>
             </View>
           </View>
+
+          {formRecovery.error && <Text accessibilityRole="alert" style={styles.errorText}>{formRecovery.error}</Text>}
 
           {/* Change-mode notice */}
           {isChangeMode && (
@@ -653,7 +697,15 @@ function SetupContent() {
               <View style={styles.mountainInputRow}>
                 <TextInput
                   style={[styles.input, { flex: 1 }, errors.name ? { borderColor: T.red + "80" } : null]}
-                  value={name} onChangeText={setName}
+                  value={name} onChangeText={value => {
+                    skipLookupRef.current = false;
+                    ++lookupSequence.current;
+                    if (selectedRoute) {
+                      setSelectedRoute(null); setDist(""); setElev(""); setAlt("");
+                    }
+                    setMountainResult(null); setLookupState("idle");
+                    setName(value);
+                  }}
                   placeholder="e.g. Ben Nevis, Mont Blanc, Snowdon…"
                   placeholderTextColor={T.textDim} autoCorrect={false}
                 />
@@ -695,25 +747,50 @@ function SetupContent() {
                     </View>
                     <View style={[styles.routeCountBadge, { backgroundColor: T.greenDim }]}>
                       <Text style={[styles.routeCountText, { color: T.green }]}>
-                        {mountainResult.routes.length}{" "}
-                        {mountainResult.source === "canonical"
+                        {trainingApproaches.length > 0 ? `${trainingApproaches.length} training approach` : `${mountainResult.routes.length} ${
+                        mountainResult.source === "canonical"
                           ? `verified route${mountainResult.routes.length === 1 ? "" : "s"}`
-                          : `route${mountainResult.routes.length === 1 ? "" : "s"}`}
+                          : `route${mountainResult.routes.length === 1 ? "" : "s"}`}`}
                       </Text>
                     </View>
                   </View>
                 </View>
+                {trainingApproaches.map(approach => (
+                  <View key={approach.name}>
+                    <Text style={styles.routePickerLabel}>Training approach · approximate planning figures</Text>
+                    <TouchableOpacity style={[styles.routeCard, selectedRoute?.name === approach.name && { borderColor: T.green }]}
+                      accessibilityRole="button" onPress={() => selectRoute(approach)}>
+                      <Text style={styles.routeName}>{approach.name}</Text>
+                      <Text style={styles.routeStart}>From {approach.startingPoint}</Text>
+                      <Text style={styles.verifiedRouteNoticeText}>
+                        Approx. {approach.elevationGain.toLocaleString()} m ascent · {approach.distance} km approach · Alpine
+                      </Text>
+                      <Text style={styles.verifiedRouteNoticeText}>{approach.description}</Text>
+                    </TouchableOpacity>
+                    {approach.sources?.map(url => (
+                      <TouchableOpacity key={url} accessibilityRole="link" onPress={() => { void Linking.openURL(url); }}>
+                        <Text style={[styles.verifiedRouteNoticeText, { color: T.blue, marginBottom: 8 }]}>
+                          Source: {new URL(url).hostname}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                ))}
                 {mountainResult.source === "canonical" ? (
                   <View style={styles.verifiedRouteNotice}>
                     <Info size={16} color={T.blue} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.verifiedRouteNoticeTitle}>
-                        {mountainResult.routes.length > 0
+                        {trainingApproaches.length > 0
+                          ? "Training reference—not a verified map route"
+                          : mountainResult.routes.length > 0
                           ? "Verified route data found"
                           : "Be the first to help map a route"}
                       </Text>
                       <Text style={styles.verifiedRouteNoticeText}>
-                        {mountainResult.routes.length > 0
+                        {trainingApproaches.length > 0
+                          ? "Choose the reviewed approach above to fill your training goal. The catalogue has no verified map track for this mountain; this estimate must not be used for navigation."
+                          : mountainResult.routes.length > 0
                           ? "These catalogue routes do not include a verified difficulty rating, so enter your training details manually below."
                           : "Enter your training details below. You can later track a free hike to contribute GPS data for review; a hike does not automatically verify a route."}
                       </Text>
@@ -889,13 +966,13 @@ function SetupContent() {
             )}
             <View style={{ flexDirection: "row", gap: 12 }}>
               <View style={styles.fieldWrap}>
-                <Text style={styles.fLabel}>Distance (km)</Text>
+                <Text style={styles.fLabel}>{selectedRoute?.distanceBasis === "one_way_approach" ? "Approach distance (km)" : "Distance (km)"}</Text>
                 <TextInput style={[inp("dist"), { minWidth: 0 }]} value={dist} onChangeText={setDist}
                   placeholder="14" placeholderTextColor={T.textDim} keyboardType="decimal-pad" />
                 {errors.dist && <Text style={styles.errorText}>{errors.dist}</Text>}
               </View>
               <View style={styles.fieldWrap}>
-                <Text style={styles.fLabel}>Elev. Gain (m)</Text>
+                <Text style={styles.fLabel}>{selectedRoute?.sources ? "Approx. ascent (m)" : "Elev. Gain (m)"}</Text>
                 <TextInput style={[inp("elev"), { minWidth: 0 }]} value={elev} onChangeText={setElev}
                   placeholder="1220" placeholderTextColor={T.textDim} keyboardType="number-pad" />
                 {errors.elev && <Text style={styles.errorText}>{errors.elev}</Text>}
@@ -1232,7 +1309,7 @@ function SetupContent() {
           </Text>
 
           {errors.submit && <Text style={{ color: T.red, marginBottom: 12 }}>{errors.submit}</Text>}
-          <TouchableOpacity onPress={submit} disabled={saving}
+          <TouchableOpacity onPress={submit} disabled={saving || !formRecovery.ready}
             style={[styles.submitBtn, { opacity: saving ? 0.7 : 1 }]} activeOpacity={0.85}
           >
             <LinearGradient colors={["#3ECF75", "#2AB860"]} style={styles.submitGrad}>

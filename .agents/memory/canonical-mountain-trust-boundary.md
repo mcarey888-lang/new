@@ -7,7 +7,22 @@ Only aliases with verified status may establish a canonical mountain match. For 
 
 **Why:** Canonical responses are presented as trusted catalogue data. Review-state aliases and generated or cached route suggestions have not crossed the same verification boundary and must not inherit canonical trust.
 
-**How to apply:** Keep legacy cache and AI suggestions separate from canonical matches. They can remain browse-only after a genuine miss or during an explicitly labelled catalogue outage; neither case can grant verified identity. Clients must handle a verified mountain with no routes through manual entry rather than using legacy suggestions as canonical facts.
+**How to apply:** Keep legacy cache and AI suggestions separate from canonical matches. They can remain browse-only after a genuine miss or during an explicitly labelled catalogue outage; neither case can grant verified identity. Clients must handle a verified mountain with no routes through manual entry or a separately labelled, reviewed training-planning reference, never by promoting legacy suggestions into canonical facts.
+
+Reviewed training-planning approaches may fill a training objective even when no
+verified map route exists. Their scope, source, approximate ascent and distance
+basis must remain explicit; they cannot become canonical route identities,
+navigable tracks, actual activity totals or proof of technical readiness.
+
+**Why:** On 2026-11-01 the owner reported that Mont Blanc training setup had lost
+its approach choices after the canonical catalogue became authoritative. The
+already-reviewed Goûter comparison is useful for training without pretending
+that the catalogue contains a verified map route.
+
+**How to apply:** Keep the canonical endpoint unchanged. Match the reviewed
+reference to the exact trusted mountain identity, expose it separately in
+training setup, and retain tram/start/return assumptions and source attribution.
+Never silently replace an existing customer's saved goal.
 
 Curated Explore region labels are display categories, not verified catalogue regions. Do not pass them as exact region filters when resolving a mountain by name; ambiguous results must remain ambiguous rather than be resolved by an untrusted display label.
 

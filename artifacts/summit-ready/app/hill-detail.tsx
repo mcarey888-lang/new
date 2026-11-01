@@ -86,11 +86,15 @@ import { RouteIntelligencePresentation } from "@/components/RouteIntelligencePre
 import { mapTrainingTarget, mapExploreRoute, mapExpeditionStage, selectCanonicalRoute, type RouteReadResult, type RouteIntelligence } from "@/utils/routeIntelligence";
 import { fetchCanonicalRouteRecord } from "@/utils/canonicalRouteApi";
 import type { CanonicalRouteRecord } from "@/utils/routeIntelligence";
+import { manualExpeditionStagePatch } from "@/utils/manualExpeditionStage";
+import { useSubscription } from "@/lib/revenuecat";
+import { canUseExpedition } from "@workspace/membership";
 
 export default function HillDetailScreen() {
   const insets = useSafeAreaInsets();
   const { userId, getToken } = useAuth();
   const { activeExpedition, patchExpedition } = useApp();
+  const { access } = useSubscription();
   const { name, location, lat, lng, elevation, elevationEstimated, distance, routeDistance, estimatedTime, routeType, grade, surface, emoji, expeditionMode, expeditionId, routeIdentityKey, summitIdentityKey, objectiveType, stageCompletionKey } =
     useLocalSearchParams<{
       name: string;
@@ -128,6 +132,44 @@ export default function HillDetailScreen() {
   const currentStage = stageExpedition?.virtualHills?.find(hill => !isRouteCompleted(stageExpedition.completedRoutes ?? [], hill));
   const stageIsNext = !!selectedStage && !!currentStage &&
     routeCompletionKey(selectedStage) === routeCompletionKey(currentStage);
+  const manualStage = selectedStage ?? (stageExpedition ? savedStage : null);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualSaving, setManualSaving] = useState(false);
+  const [manualError, setManualError] = useState<string | null>(null);
+  const manualBusy = useRef(false);
+  const manualGain = manualStage?.totalElevation ?? manualStage?.elevation;
+  const manualDistance = manualStage?.distanceBasis === "one_way_approach"
+    ? manualStage.approachDistanceKm ?? manualStage.distance
+    : manualStage?.routeDistance ?? manualStage?.distance;
+
+  async function confirmManualStage() {
+    if (manualBusy.current) return;
+    if (!userId || !stageExpedition || !manualStage) {
+      setManualError("This stage is no longer available. Return to Basecamp and try again.");
+      return;
+    }
+    if (!canUseExpedition(access, stageExpedition.challengeId)) {
+      setManualError("Your expedition access could not be confirmed. Restore purchases or check your membership before trying again.");
+      return;
+    }
+    manualBusy.current = true;
+    setManualSaving(true);
+    setManualError(null);
+    try {
+      const updates = manualExpeditionStagePatch(
+        stageExpedition, routeCompletionKey(manualStage), new Date().toISOString(),
+      );
+      if (updates) await patchExpedition(stageExpedition.id, updates);
+      setManualOpen(false);
+      // Basecamp owns the mountain fill and final summit celebration.
+      router.dismissTo("/(expedition)/base-camp");
+    } catch (error) {
+      setManualError(error instanceof Error ? error.message : "Could not save this stage. Please try again.");
+    } finally {
+      manualBusy.current = false;
+      setManualSaving(false);
+    }
+  }
 
   async function chooseThisStageNext() {
     if (stageSaving || !stageExpedition || !stageCompletionKey ||
@@ -840,28 +882,7 @@ export default function HillDetailScreen() {
           <TouchableOpacity
             style={styles.manualLogBtn}
             activeOpacity={0.8}
-            onPress={() =>
-              router.push({
-                pathname: "/log-hill" as any,
-                params: {
-                  manualHillName: name,
-                  returnTo: "expedition-basecamp",
-                  location: location ?? "",
-                  elevation: elevation ?? "",
-                  distance: distance ?? "",
-                  routeDistance: routeDistance ?? "",
-                  estimatedTime: estimatedTime ?? "",
-                  routeType: routeType ?? "",
-                  grade: grade ?? "",
-                  surface: surface ?? "",
-                  emoji: emoji ?? "",
-                  routeIdentityKey: routeIdentityKey ?? "",
-                  summitIdentityKey: summitIdentityKey ?? "",
-                  objectiveType: objectiveType ?? "",
-                  expeditionId: expeditionId ?? "",
-                },
-              })
-            }
+            onPress={() => { setManualError(null); setManualOpen(true); }}
           >
             <PlusCircle size={16} color={BASECAMP.textMuted} />
             <Text style={styles.manualLogText}>Log manually</Text>
@@ -891,6 +912,49 @@ export default function HillDetailScreen() {
           </TouchableOpacity>
         </View>
       )}
+
+      <Modal
+        visible={manualOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => { if (!manualSaving) setManualOpen(false); }}
+      >
+        <View style={styles.coverModalBackdrop}>
+          <TouchableOpacity style={StyleSheet.absoluteFill}
+            disabled={manualSaving} onPress={() => setManualOpen(false)}
+            accessibilityLabel="Cancel stage completion" />
+          <View style={[styles.coverModal, { paddingBottom: Math.max(insets.bottom, 18) }]}>
+            <Text style={styles.coverModalTitle}>Complete this stage?</Text>
+            <Text style={[TYPE.title, { color: BASECAMP.text, marginBottom: 16 }]}>{name}</Text>
+            {manualGain != null && Number.isFinite(manualGain) && (
+              <Text style={styles.manualSummaryText}>Approx. ascent · {Math.round(manualGain).toLocaleString()} m</Text>
+            )}
+            {manualDistance != null && Number.isFinite(manualDistance) && (
+              <Text style={styles.manualSummaryText}>
+                {manualStage?.distanceBasis === "one_way_approach" ? "Approach distance" : "Planned route distance"} · {manualDistance.toLocaleString()} km
+              </Text>
+            )}
+            <Text style={[styles.manualSummaryText, { marginTop: 14, marginBottom: 18 }]}>
+              Confirm you’ve completed this stage. We’ll use its saved estimates for expedition progress—no figures to enter.
+              {manualStage?.distanceBasis === "one_way_approach" ? " Return walking is additional." : ""}
+              {"\n\n"}This records a self-reported stage completion, not measured outing totals or a GPS hike.
+            </Text>
+            {manualError && <Text accessibilityRole="alert" style={{ color: T.orange, marginBottom: 14 }}>{manualError}</Text>}
+            <TouchableOpacity style={[styles.expeditionStartBtn, { opacity: manualSaving ? 0.6 : 1 }]}
+              accessibilityRole="button" accessibilityLabel="Confirm stage completed"
+              disabled={manualSaving || !manualStage} onPress={confirmManualStage}>
+              <LinearGradient colors={[EXPLORE.accent, T.blue]} style={styles.expeditionStartGrad}>
+                <CheckCircle size={16} color={EXPLORE.accentInk} />
+                <Text style={styles.expeditionStartText}>{manualSaving ? "Saving…" : "Confirm stage completed"}</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+            <TouchableOpacity style={{ paddingVertical: 16, alignItems: "center" }}
+              accessibilityRole="button" disabled={manualSaving} onPress={() => setManualOpen(false)}>
+              <Text style={styles.manualLogText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={coverPickerOpen}
@@ -1040,6 +1104,7 @@ export default function HillDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  manualSummaryText: { ...TYPE.body, color: BASECAMP.textMuted, marginBottom: 6 },
   coverLabel: {
     position: "absolute", top: 62, right: BASECAMP.gutter,
     ...TYPE.eyebrow, color: BASECAMP.textStrong,

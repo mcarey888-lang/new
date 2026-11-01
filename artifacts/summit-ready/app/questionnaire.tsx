@@ -5,7 +5,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { PENDING_PAST_HIKES_KEY, type PastHike } from "@/context/AppContext";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { trainingFormRecoveryKey, useTrainingFormRecovery } from "@/hooks/useTrainingFormRecovery";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -460,6 +461,7 @@ type SelectedQHike = PastHike & { key: string };
 type SearchResult = { name: string; elevationGain: number; distance: number; emoji: string };
 
 function StepCatchMeUp({
+  pastHikes,
   setPastHikes,
   mountainName,
   subtitle = "Search any hill or mountain you've climbed in the last 6 months — it'll boost your readiness score. This step is optional.",
@@ -469,7 +471,8 @@ function StepCatchMeUp({
   mountainName: string;
   subtitle?: string;
 }) {
-  const [selected, setSelected] = React.useState<SelectedQHike[]>([]);
+  const [selected, setSelected] = React.useState<SelectedQHike[]>(() =>
+    pastHikes.map((hike, index) => ({ ...hike, key: `${hike.name}:${index}` })));
   const [query, setQuery] = React.useState("");
   const [searching, setSearching] = React.useState(false);
   const [searchResult, setSearchResult] = React.useState<SearchResult | null>(null);
@@ -776,6 +779,24 @@ function QuestionnaireContent() {
   const [location, setLocation] = useState("");
   const [pastHikes, setPastHikes] = useState<PastHike[]>([]);
   const [availableDays, setAvailableDays] = useState<number[]>([]);
+  const [completionError, setCompletionError] = useState<string | null>(null);
+  const [completing, setCompleting] = useState(false);
+  const completionBusy = useRef(false);
+  const lastStepTap = useRef(0);
+  const recovery = useTrainingFormRecovery(userId, "questionnaire", {
+    stepIndex, mountainName, fitnessLevel, exerciseFreq, elevation, hikeDuration,
+    uphillFreq, summitHistory, running, strength, trainingDays, equipment, location,
+    pastHikes, availableDays,
+  }, saved => {
+    setStepIndex(Math.max(0, Math.min(TOTAL_STEPS - 1, Math.trunc(saved.stepIndex))));
+    setMountainName(saved.mountainName);
+    setFitnessLevel(saved.fitnessLevel); setExerciseFreq(saved.exerciseFreq);
+    setElevation(saved.elevation); setHikeDuration(saved.hikeDuration);
+    setUphillFreq(saved.uphillFreq); setSummitHistory(saved.summitHistory);
+    setRunning(saved.running); setStrength(saved.strength);
+    setTrainingDays(saved.trainingDays); setEquipment(saved.equipment);
+    setLocation(saved.location); setPastHikes(saved.pastHikes); setAvailableDays(saved.availableDays);
+  });
 
   function toggleEquipment(val: Equipment) {
     if (val === "none") {
@@ -809,6 +830,8 @@ function QuestionnaireContent() {
   };
 
   function advance() {
+    if (!recovery.ready || completing || !canAdvance() || Date.now() - lastStepTap.current < 350) return;
+    lastStepTap.current = Date.now();
     if (stepIndex < TOTAL_STEPS - 1) {
       setAnimKey(k => k + 1);
       setStepIndex(i => i + 1);
@@ -828,6 +851,11 @@ function QuestionnaireContent() {
 
   // ── Expedition completion ───────────────────────────────────────────────
   async function handleComplete() {
+    if (completionBusy.current) return;
+    completionBusy.current = true;
+    setCompleting(true);
+    setCompletionError(null);
+    try {
     const score = calcScore(fitnessLevel, exerciseFreq, elevation, hikeDuration, uphillFreq, summitHistory, running, strength);
     const fitnessLevelStr = deriveFitnessLevel(fitnessLevel);
     const hillDays = Math.max(1, Math.round(trainingDays * 0.4));
@@ -856,12 +884,22 @@ function QuestionnaireContent() {
     } else {
       await AsyncStorage.removeItem(_pendingKey);
     }
+    // A newly completed profile supersedes an older unfinished goal form, not
+    // the user's active plan, progress or previously recorded activities.
+    if (userId) await AsyncStorage.removeItem(trainingFormRecoveryKey(userId, "setup"));
     if (access.training) {
       void logReadinessTestCompleted({ readiness_score: score, fitness_level: fitnessLevelStr });
       setShowBaselineModal(true);
     } else {
       // Save the self-reported profile, not a free readiness assessment.
+      await recovery.clear();
       router.replace("/setup");
+    }
+    } catch (error) {
+      setCompletionError(error instanceof Error ? error.message : "Could not save your answers. Please try again.");
+    } finally {
+      completionBusy.current = false;
+      setCompleting(false);
     }
   }
 
@@ -869,6 +907,7 @@ function QuestionnaireContent() {
     // This same explanation also exists on Basecamp. Acknowledging it here
     // must not produce a second logical notice after the goal is created.
     await AsyncStorage.setItem("baseline_popup_seen", "1");
+    await recovery.clear();
     setShowBaselineModal(false);
     // Setup consumes the saved questionnaire, confirms real route facts,
     // and persists the goal before opening the free training dashboard.
@@ -892,6 +931,12 @@ function QuestionnaireContent() {
           </View>
           <Text style={s.stepCounter}>{stepIndex + 1} / {TOTAL_STEPS}</Text>
         </View>
+
+        {(recovery.error || completionError) && (
+          <Text accessibilityRole="alert" style={{ color: T.orange, paddingHorizontal: 24, paddingVertical: 8 }}>
+            {completionError ?? recovery.error}
+          </Text>
+        )}
 
         <ScrollView
           contentContainerStyle={[s.scroll, { paddingBottom: Platform.OS === "web" ? 120 : insets.bottom + 120 }]}
@@ -933,7 +978,7 @@ function QuestionnaireContent() {
         <View style={[s.footer, { paddingBottom: Platform.OS === "web" ? 24 : insets.bottom + 16 }]}>
           <TouchableOpacity
             onPress={advance}
-            disabled={!canAdvance()}
+            disabled={!canAdvance() || !recovery.ready || completing}
             activeOpacity={0.85}
             style={[s.nextBtn, !canAdvance() && { opacity: 0.38 }]}
           >

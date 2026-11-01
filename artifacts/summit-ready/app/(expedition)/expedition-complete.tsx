@@ -134,14 +134,18 @@ export default function ExpeditionCompleteScreen() {
   }, []);
 
   // ── Stats grid ───────────────────────────────────────────────────────────────
+  const hasStageConfirmations = Object.keys(expeditionSnapshot?.manualStageCompletions ?? {}).length > 0;
+  const showsStageEstimates = hasStageConfirmations && linkedActivities.length === 0;
+  const showsApproachDistance = showsStageEstimates &&
+    expeditionSnapshot?.virtualHills.every(stage => stage.distanceBasis === "one_way_approach");
   const statsGrid = [
     {
       val:   totalElevationM.toLocaleString(),
       unit:  "m",
-      label: "ELEVATION",
+      label: showsStageEstimates ? "APPROX. ASCENT" : "ELEVATION",
     },
-    { val: `${totalDistanceKm}`, unit: "km", label: "DISTANCE"  },
-    { val: `${totalSessions}`,   unit: "",   label: "SESSIONS"  },
+    { val: `${totalDistanceKm}`, unit: "km", label: showsApproachDistance ? "APPROACH" : showsStageEstimates ? "PLANNED KM" : "DISTANCE" },
+    { val: `${totalSessions}`,   unit: "",   label: showsStageEstimates ? "STAGES" : "SESSIONS" },
     { val: `${daysToComplete}`,  unit: "",   label: "DAYS"      },
   ];
 
@@ -211,6 +215,14 @@ export default function ExpeditionCompleteScreen() {
             </React.Fragment>
           ))}
         </Animated.View>
+
+        {hasStageConfirmations && (
+          <Text style={{ color: T.textMuted, fontSize: 12, lineHeight: 18, textAlign: "center", marginBottom: 16 }}>
+            {showsStageEstimates
+              ? `Planning estimates from manually confirmed stages, not measured outing totals.${showsApproachDistance ? " Return walking is additional." : ""}`
+              : "Recorded/reported activity totals. Manually confirmed stages count toward expedition progress separately."}
+          </Text>
+        )}
 
         {/* Completed routes list */}
         {(expeditionSnapshot?.completedRoutes?.length ?? 0) > 0 && (
