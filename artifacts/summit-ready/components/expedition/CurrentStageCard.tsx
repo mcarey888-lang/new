@@ -9,16 +9,22 @@
  * Start Stage hands the existing launch context to the existing Track
  * journey. This card builds no activity and creates no identity.
  */
-import React, { useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ChevronRight, Footprints, Play, TrendingUp, Trophy } from "lucide-react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { BASECAMP, EXPLORE, HIT, SP, TYPE } from "@/constants/tokens";
 import { SRPanel } from "@/components/ui";
 import { metres } from "./parts";
+import { MountainArtworkImage } from "@/components/MountainArtworkImage";
+import { expeditionStageArtwork } from "@/utils/expeditionStageArtwork";
+
+const API_BASE = process.env.EXPO_PUBLIC_DOMAIN
+  ? `https://${process.env.EXPO_PUBLIC_DOMAIN}/api`
+  : "/api";
 
 export function CurrentStageCard({
-  eyebrow, name, routeName, gainM, imageUri, complete,
+  eyebrow, name, routeName, gainM, imageUri, mountain, complete,
   primaryLabel, onPrimary, onFreeHike, onDetails,
 }: {
   eyebrow: string;
@@ -26,13 +32,31 @@ export function CurrentStageCard({
   routeName?: string | null;
   gainM?: number | null;
   imageUri?: string | null;
+  mountain?: { name: string; latitude: number; longitude: number };
   complete: boolean;
   primaryLabel: string;
   onPrimary?: () => void;
   onFreeHike?: () => void;
   onDetails?: () => void;
 }) {
-  const [failed, setFailed] = useState(false);
+  const [artwork, setArtwork] = useState<{ key: string; uri: string } | null>(null);
+  const mountainName = mountain?.name;
+  const latitude = mountain?.latitude;
+  const longitude = mountain?.longitude;
+  const artworkKey = JSON.stringify([mountainName, latitude, longitude]);
+  useEffect(() => {
+    if (!mountainName || latitude == null || longitude == null) return;
+    const controller = new AbortController();
+    void expeditionStageArtwork({
+      name: mountainName, latitude, longitude,
+    }, API_BASE, controller.signal).then(uri => {
+      if (uri && !controller.signal.aborted) setArtwork({ key: artworkKey, uri });
+    }).catch(error => {
+      if (!controller.signal.aborted) console.warn("Stage thumbnail artwork unavailable", error);
+    });
+    return () => controller.abort();
+  }, [artworkKey, mountainName, latitude, longitude]);
+  const thumbnailUri = artwork?.key === artworkKey ? artwork.uri : imageUri;
   const gain = metres(gainM);
 
   return (
@@ -48,11 +72,11 @@ export function CurrentStageCard({
           style={styles.row}
         >
           <View style={styles.thumb}>
-            {imageUri && !failed ? (
-              <Image
-                source={{ uri: imageUri }}
+            {thumbnailUri ? (
+              <MountainArtworkImage
+                source={{ uri: thumbnailUri }}
                 style={StyleSheet.absoluteFill}
-                onError={() => setFailed(true)}
+                fallback={<LinearGradient colors={["#1B2C2A", "#0D1A1D"]} style={StyleSheet.absoluteFill} />}
                 accessible={false}
               />
             ) : (

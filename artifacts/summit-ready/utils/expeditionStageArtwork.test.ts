@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
 import { expeditionStageArtwork } from "./expeditionStageArtwork";
 
 const mountain = {
@@ -15,6 +16,25 @@ function mock(items = [mountain], hasMore = false) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("expedition stage artwork identity", () => {
+  it("wires Basecamp thumbnails to the same canonical mountain resolver and live artwork watcher as details", () => {
+    const basecamp = readFileSync(new URL("../app/(expedition)/base-camp.tsx", import.meta.url), "utf8");
+    const card = readFileSync(new URL("../components/expedition/CurrentStageCard.tsx", import.meta.url), "utf8");
+    expect(basecamp).toContain("name: expeditionStageName(nextHill)");
+    expect(basecamp).toContain("latitude: nextHill.lat ?? NaN");
+    expect(basecamp).toContain("longitude: nextHill.lng ?? NaN");
+    expect(card).toContain("expeditionStageArtwork({");
+    expect(card).toContain("<MountainArtworkImage");
+    expect(card).toContain("artwork?.key === artworkKey");
+    expect(card).toContain("controller.abort()");
+    expect(card).not.toContain("setFailed(true)");
+  });
+  it("resolves the imported Skiddaw identity without carrying a route-only image key", async () => {
+    mock([{ ...mountain, id: "f035f006-c2e1-43b4-b1bd-cce2221072ee",
+      name: "Skiddaw", verificationStatus: "imported" }]);
+    const uri = await expeditionStageArtwork({ ...stage, name: "Skiddaw" }, "/api");
+    expect(uri).toContain("mountainId=f035f006-c2e1-43b4-b1bd-cce2221072ee");
+    expect(uri).not.toContain("routeIdentityKey");
+  });
   it("resolves the mountain behind a via route to the existing shared image flow", async () => {
     const fetcher = mock();
     const uri = await expeditionStageArtwork(stage, "/api");

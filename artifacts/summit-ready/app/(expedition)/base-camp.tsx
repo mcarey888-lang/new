@@ -1235,6 +1235,11 @@ export default function BaseCampScreen() {
               name={englishPlaceName(expeditionStageName(nextHill))}
               routeName={expeditionStageRouteName(nextHill)}
               gainM={Number.isFinite(nextHill.elevation) ? nextHill.elevation : null}
+              mountain={{
+                name: expeditionStageName(nextHill),
+                latitude: nextHill.lat ?? NaN,
+                longitude: nextHill.lng ?? NaN,
+              }}
               imageUri={appendApprovedImageRevision(
                 `${API_BASE}/mountain-image?name=${encodeURIComponent(englishPlaceName(expeditionStageName(nextHill)))}&width=240&height=240${nextHill.routeIdentityKey ? `&routeIdentityKey=${encodeURIComponent(nextHill.routeIdentityKey)}` : ""}${nextHill.summitIdentityKey ? `&summitIdentityKey=${encodeURIComponent(nextHill.summitIdentityKey)}` : ""}${nextHill.lat != null ? `&lat=${nextHill.lat}` : ""}${nextHill.lng != null ? `&lng=${nextHill.lng}` : ""}`,
                 englishPlaceName(expeditionStageName(nextHill)),
