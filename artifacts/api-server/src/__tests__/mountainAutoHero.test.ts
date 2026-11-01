@@ -181,7 +181,7 @@ describe("mountain auto hero route auth and response contract", () => {
     });
   });
 
-  it("returns Retry-After for transient capacity, daily quota, and cooldown errors", async () => {
+  it("returns Retry-After for transient capacity and cooldown errors", async () => {
     for (const [statusCode, retryAfterSeconds] of [[503, 60], [429, 3600], [429, 900]] as const) {
       const dependencies = {
         authenticatedUserId: () => "clerk-user",

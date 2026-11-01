@@ -50,7 +50,9 @@ export function watchMountainArtwork(
     job = { listeners: new Set([listener]), cancelled: false };
     jobs.set(key, job);
     const current = job;
-    const deadline = Date.now() + 3 * 60_000;
+    // Queued artwork continues server-side after unmount; stay subscribed long
+    // enough for busy queues rather than abandoning a one-hour Retry-After.
+    const deadline = Date.now() + 60 * 60_000;
     let id = slot.id;
     let failures = 0;
     const schedule = (request: boolean, delay = 5000) => {
@@ -78,8 +80,8 @@ export function watchMountainArtwork(
       } catch (error) {
         if (current.cancelled) return;
         if (error instanceof MountainHeroRequestError &&
-            (error.status === 429 || error.status === 503) && error.retryAfterMs) {
-          schedule(request, Math.max(5000, error.retryAfterMs));
+            (error.status === 429 || error.status === 503)) {
+          schedule(request, Math.max(5000, error.retryAfterMs ?? 30_000));
         } else if (!(error instanceof MountainHeroRequestError && error.status < 500) && ++failures <= 3) {
           schedule(request);
         }

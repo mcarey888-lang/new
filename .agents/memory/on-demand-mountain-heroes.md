@@ -25,7 +25,13 @@ For approved-library transfers, offer an explicit owner approval in Artwork Admi
 
 **Why:** The user wants the image library to grow on demand rather than pre-generating the whole catalogue. They subsequently extended first-view generation from detail pages to cards and list thumbnails too. Manually initiated review candidates must still not publish themselves.
 
-**How to apply:** Authenticated mountain slots on details, dashboards and lists may request generation only after obtaining a verified canonical identity. Legacy name-only slots must resolve uniquely in the catalogue; noncatalogued or ambiguous hills retain placeholders. Keep general image GETs read-only, reuse the existing authenticated request flow and unchanged per-user/per-IP/concurrency limits, and preserve approved-art priority. Reuse results across users and label AI images; a rejected image must cease being served.
+**How to apply:** Authenticated mountain slots on details, dashboards and lists may request generation only after obtaining a verified canonical identity. Legacy name-only slots must resolve uniquely in the catalogue; noncatalogued or ambiguous hills retain placeholders. Keep general image GETs read-only, reuse the authenticated request flow and preserve approved-art priority. Reuse results across users; a rejected image must cease being served.
+
+First-open requests should persist as shared work when workers are busy, not disappear behind a per-visitor daily image allowance. Preserve authentication, burst throttling, bounded backlog and generation concurrency; approved artwork and existing jobs must be reused before admitting new paid work.
+
+**Why:** On 2026-11-01 the owner asked for reliable first-open generation after Skiddaw stayed on a placeholder. A two-image daily allowance returned a one-hour delay, beyond the old three-minute client retry window.
+
+**How to apply:** Keep waiting jobs durable across navigation and API restarts, distinguish waiting time from a running worker's lease, and never claim an individual image is generating merely because a client requested it. Provider failures can still prevent completion and must remain explicit.
 
 The public mountain review queue may expose that an unapproved generated candidate exists for filtering, but must not expose its image URL or bytes.
 

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { db, pool, cachedMountains } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import sharp from "sharp";
@@ -22,8 +22,7 @@ const APPROVED_PREFIX = "hero-approved:v1:";
 const approvedMountainKey = (id: string) => `${APPROVED_PREFIX}id:${id}`;
 const GLOBAL_LOCK_KEY = "summitready:mountain-auto-hero-queue:v1";
 const MAX_ACTIVE_GENERATIONS = 3;
-const USER_DAILY_LIMIT = 2;
-const IP_DAILY_LIMIT = 6;
+const MAX_QUEUED_GENERATIONS = 500;
 const FAILURE_COOLDOWN_MS = 30 * 60 * 1000;
 const GENERATION_LEASE_MS = 15 * 60 * 1000;
 const HEARTBEAT_MS = 2 * 60 * 1000;
@@ -35,6 +34,7 @@ export type AutoHeroMountain = CanonicalMountainIdentity;
 
 export interface MountainAutoHeroRecord {
   status: "generating" | "ready" | "failed";
+  phase?: "queued";
   jobId?: string;
   startedAt?: string;
   updatedAt: string;
@@ -176,7 +176,7 @@ export async function getMountainAutoHeroStatus(id: string): Promise<MountainAut
   if (approvedImage) return { status: "ready", imageUrl: approvedImage };
   let record = await readRecord(id);
   if (!record) return { status: "unavailable" };
-  if (record.status === "generating" && Date.now() - Date.parse(record.updatedAt) > GENERATION_LEASE_MS) {
+  if (record.status === "generating" && record.phase !== "queued" && Date.now() - Date.parse(record.updatedAt) > GENERATION_LEASE_MS) {
     const staleUpdatedAt = record.updatedAt;
     const staleJobId = record.jobId;
     record = {
@@ -212,8 +212,8 @@ export async function getMountainAutoHeroStatus(id: string): Promise<MountainAut
 
 export async function requestMountainAutoHero(
   id: string,
-  userId: string,
-  clientIp: string,
+  _userId: string,
+  _clientIp: string,
 ): Promise<{ status: "ready"; imageUrl: string } | { status: "generating"; jobId: string; started: boolean }> {
   const mountain = await getCataloguedMountainById(id);
   if (!mountain) throw new MountainHeroRequestError("Mountain is not a canonical catalogued mountain", 404);
@@ -221,7 +221,7 @@ export async function requestMountainAutoHero(
   if (approvedImage) return { status: "ready", imageUrl: approvedImage };
 
   const client = await pool.connect();
-  let launch: { jobId: string } | null = null;
+  let queued = false;
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [GLOBAL_LOCK_KEY]);
@@ -232,7 +232,7 @@ export async function requestMountainAutoHero(
     );
     let existing = parseRecord(existingResult.rows[0]?.data);
     const now = Date.now();
-    if (existing?.status === "generating" && now - Date.parse(existing.updatedAt) > GENERATION_LEASE_MS) {
+    if (existing?.status === "generating" && existing.phase !== "queued" && now - Date.parse(existing.updatedAt) > GENERATION_LEASE_MS) {
       const staleUpdatedAt = existing.updatedAt;
       const staleJobId = existing.jobId;
       existing = {
@@ -266,6 +266,7 @@ export async function requestMountainAutoHero(
     }
     if (existingRequest?.kind === "generating") {
       await client.query("COMMIT");
+      queued = existing?.phase === "queued";
       return { status: "generating", jobId: existingRequest.jobId, started: false };
     }
     if (existingRequest?.kind === "cooldown") {
@@ -277,67 +278,97 @@ export async function requestMountainAutoHero(
       );
     }
 
-    const active = await client.query<{ count: number }>(`
+    // Admission is separate from generation capacity. Persist one shared job
+    // per mountain, even when all workers are busy. HTTP burst limits remain
+    // in app.ts; a visitor browsing their third mountain is not an abuse case.
+    const waiting = await client.query<{ count: number }>(`
       SELECT COUNT(*)::int AS count
       FROM public.cached_mountains
       WHERE slug LIKE $1
         AND data::jsonb->>'status' = 'generating'
-        AND COALESCE((data::jsonb->>'updatedAt')::timestamptz, cached_at) > NOW() - INTERVAL '15 minutes'
+        AND data::jsonb->>'phase' = 'queued'
     `, [`${AUTO_PREFIX}%`]);
-    if (active.rows[0]?.count >= MAX_ACTIVE_GENERATIONS) {
+    if (waiting.rows[0]?.count >= MAX_QUEUED_GENERATIONS) {
       await client.query("ROLLBACK");
-      throw new MountainHeroRequestError("Mountain hero generation capacity is temporarily full; retry shortly", 503, 60);
-    }
-
-    const day = new Date().toISOString().slice(0, 10);
-    const userHash = createHash("sha256").update(userId).digest("hex");
-    const ipHash = createHash("sha256").update(clientIp || "unknown").digest("hex");
-    const rateKeys = [
-      { key: `mountain-auto-rate:user:${userHash}:${day}`, limit: USER_DAILY_LIMIT, label: "user" },
-      { key: `mountain-auto-rate:ip:${ipHash}:${day}`, limit: IP_DAILY_LIMIT, label: "network" },
-    ];
-    for (const quota of rateKeys) {
-      const usageResult = await client.query<{ data: string }>(
-        "SELECT data FROM public.cached_mountains WHERE slug = $1 FOR UPDATE",
-        [quota.key],
-      );
-      const usage = usageResult.rows[0]?.data ? JSON.parse(usageResult.rows[0].data) as { count?: number } : { count: 0 };
-      const count = Number(usage.count ?? 0);
-      if (count >= quota.limit) {
-        await client.query("ROLLBACK");
-        throw new MountainHeroRequestError(`Daily mountain hero generation limit reached for this ${quota.label}`, 429, 3600);
-      }
-    }
-    for (const quota of rateKeys) {
-      const usageResult = await client.query<{ data: string }>(
-        "SELECT data FROM public.cached_mountains WHERE slug = $1 FOR UPDATE",
-        [quota.key],
-      );
-      const usage = usageResult.rows[0]?.data ? JSON.parse(usageResult.rows[0].data) as { count?: number } : { count: 0 };
-      await client.query(`
-        INSERT INTO public.cached_mountains (slug, data, cached_at)
-        VALUES ($1, $2, NOW())
-        ON CONFLICT (slug) DO UPDATE SET data = EXCLUDED.data, cached_at = NOW()
-      `, [quota.key, JSON.stringify({ count: Number(usage.count ?? 0) + 1 })]);
+      throw new MountainHeroRequestError("Mountain artwork queue is temporarily full; retry shortly", 503, 60);
     }
     const jobId = randomUUID();
     const timestamp = new Date().toISOString();
-    const record: MountainAutoHeroRecord = { status: "generating", jobId, startedAt: timestamp, updatedAt: timestamp };
+    const record: MountainAutoHeroRecord = { status: "generating", phase: "queued", jobId, updatedAt: timestamp };
     await client.query(`
       INSERT INTO public.cached_mountains (slug, data, cached_at)
       VALUES ($1, $2, NOW())
       ON CONFLICT (slug) DO UPDATE SET data = EXCLUDED.data, cached_at = NOW()
     `, [autoKey(id), JSON.stringify(record)]);
     await client.query("COMMIT");
-    launch = { jobId };
-    return { status: "generating", jobId, started: true };
+    queued = true;
+    return { status: "generating", jobId, started: false };
   } catch (error) {
     try { await client.query("ROLLBACK"); } catch { /* transaction may already be closed */ }
     throw error;
   } finally {
     client.release();
-    if (launch) void runMountainAutoHeroGeneration(id, launch.jobId).catch(() => undefined);
+    if (queued) void drainMountainAutoHeroQueue().catch(error =>
+      logger.error({ err: error }, "Mountain artwork queue dispatch failed"));
   }
+}
+
+/** DB lock makes admission and worker claims safe across API instances. */
+export async function drainMountainAutoHeroQueue(
+  run: typeof runMountainAutoHeroGeneration = runMountainAutoHeroGeneration,
+): Promise<void> {
+  const client = await pool.connect();
+  const launches: { id: string; jobId: string }[] = [];
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [GLOBAL_LOCK_KEY]);
+    const active = await client.query<{ count: number }>(`
+      SELECT COUNT(*)::int AS count FROM public.cached_mountains
+      WHERE slug LIKE $1 AND data::jsonb->>'status' = 'generating'
+        AND data::jsonb->>'phase' IS DISTINCT FROM 'queued'
+        AND COALESCE((data::jsonb->>'updatedAt')::timestamptz, cached_at) > NOW() - INTERVAL '15 minutes'
+    `, [`${AUTO_PREFIX}%`]);
+    const capacity = Math.max(0, MAX_ACTIVE_GENERATIONS - (active.rows[0]?.count ?? 0));
+    if (capacity) {
+      const waiting = await client.query<{ slug: string; data: string }>(`
+        SELECT slug, data FROM public.cached_mountains
+        WHERE slug LIKE $1 AND data::jsonb->>'status' = 'generating'
+          AND data::jsonb->>'phase' = 'queued'
+        ORDER BY cached_at, slug LIMIT $2 FOR UPDATE
+      `, [`${AUTO_PREFIX}%`, capacity]);
+      for (const row of waiting.rows) {
+        const record = parseRecord(row.data);
+        if (!record?.jobId) continue;
+        const id = row.slug.slice(AUTO_PREFIX.length);
+        const timestamp = new Date().toISOString();
+        const { phase: _phase, ...running } = record;
+        await client.query("UPDATE public.cached_mountains SET data = $2, cached_at = NOW() WHERE slug = $1", [
+          row.slug, JSON.stringify({ ...running, startedAt: timestamp, updatedAt: timestamp }),
+        ]);
+        launches.push({ id, jobId: record.jobId });
+      }
+    }
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+  for (const { id, jobId } of launches) {
+    void run(id, jobId).catch(error =>
+      logger.error({ err: error, mountainId: id, jobId }, "Queued mountain artwork generation failed"));
+  }
+}
+
+/** Resume persisted first-open jobs after restarts, even if the visitor left. */
+export function startMountainAutoHeroQueue(): () => void {
+  const tick = () => void drainMountainAutoHeroQueue().catch(error =>
+    logger.error({ err: error }, "Mountain artwork queue dispatch failed"));
+  tick();
+  const timer = setInterval(tick, 20_000);
+  timer.unref();
+  return () => clearInterval(timer);
 }
 
 export async function resolveMountainHeroReference(mountain: AutoHeroMountain): Promise<{ buffer: Buffer; mimeType: string; name: string } | null> {
@@ -453,6 +484,15 @@ export async function runMountainAutoHeroGeneration(
   try {
     const mountain = await getCataloguedMountainById(id);
     if (!mountain) throw new Error("Mountain is no longer in the canonical catalogue");
+    // An owner may approve artwork while the first-open job waits. Never
+    // spend on a replacement or override that approval when claiming it.
+    if (await readApprovedImage(mountain)) {
+      await pool.query(`
+        DELETE FROM public.cached_mountains WHERE slug = $1
+          AND data::jsonb->>'jobId' = $2 AND data::jsonb->>'status' = 'generating'
+      `, [autoKey(id), jobId]);
+      return;
+    }
     const reference = await resolveMountainHeroReference(mountain);
     const prompt = buildMountainHeroPrompt(mountain, Boolean(reference));
     const generated = await provider.generate(prompt, {

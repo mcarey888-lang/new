@@ -96,4 +96,28 @@ describe("mountain artwork slots", () => {
   it("preserves dimensions while refreshing an image after generation", () => {
     expect(refreshedMountainArtworkUri(uri, "job-1")).toContain("width=240&heroSlotRevision=job-1");
   });
+  it("waits through a queue longer than three minutes and refreshes when ready", async () => {
+    vi.useFakeTimers();
+    const listener = vi.fn();
+    vi.mocked(fetchMountainHeroStatus)
+      .mockResolvedValueOnce({ status: "unavailable" })
+      .mockRejectedValueOnce(new MountainHeroRequestError("busy", 503, 240_000))
+      .mockResolvedValue({ status: "ready", jobId: "finished" });
+    stops.push(watchMountainArtwork(uri, "owner", async () => "token", listener));
+    await tick();
+    await vi.advanceTimersByTimeAsync(240_000);
+    expect(listener).toHaveBeenCalledWith("finished", id);
+    expect(fetchMountainHeroStatus).toHaveBeenLastCalledWith(id, "/api", expect.any(Function), true);
+  });
+  it("retries a throttled response even when its Retry-After header is missing", async () => {
+    vi.useFakeTimers();
+    vi.mocked(fetchMountainHeroStatus)
+      .mockRejectedValueOnce(new MountainHeroRequestError("throttled", 429, null))
+      .mockResolvedValue({ status: "ready" });
+    const listener = vi.fn();
+    stops.push(watchMountainArtwork(uri, "owner", async () => "token", listener));
+    await tick();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(listener).toHaveBeenCalledWith("ready", id);
+  });
 });
