@@ -35,13 +35,20 @@ On first load, if `expeditions[]` is absent but `summitGoal.mode === "virtual"` 
 
 `SigChallenge.challengeId` (not `.id`) — pass as `challengeId` field when calling `startExpedition`.
 
-## Base Camp "My Expedition" (task #110)
+## Saved stages remain authoritative
 
-- `completedRoutes` drives stage dots and progress ring (not elevation math)
-- `routePct = completedStages / stages.length * 100` — shown on ring
-- `nextHill = virtualHills.find(h => !completedRoutes.includes(h.name))` — first incomplete
-- Quick Start button on hero → `/hike-tracking?hillName=nextHill.name`
-- Expedition concept text from `(summitGoal as any)?.expeditionPlan?.concept`
+Returning from stage details or tracking must preserve the saved stage set.
+Missing or zero similarity scores and absent target metadata are not permission
+to regenerate a user's expedition.
+
+**Why:** The owner reported Snowdon disappearing after starting a stage and
+returning to Basecamp. A metadata-based cache test allowed silent regeneration
+to replace selected stages.
+
+**How to apply:** Treat saved stages as user-plan content, not disposable cache.
+Stage launches use the shared Track setup with stable stage and expedition
+identities; only the recording Start action opens the recorder. Never repair a
+historically replaced stage list by guessing what the user originally selected.
 
 ## Post-tracking route completion prompt (task #111)
 

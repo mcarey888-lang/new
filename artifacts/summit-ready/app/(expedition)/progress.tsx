@@ -14,6 +14,7 @@
 
 import { TrendingUp } from "lucide-react-native";
 import { router } from "expo-router";
+import { expeditionTrackNavigation } from "@/utils/trackContext";
 import React, { useEffect, useMemo, useRef } from "react";
 import {
   Platform, ScrollView, StyleSheet, Text, View,
@@ -34,7 +35,6 @@ import { StageRail } from "@/components/expedition/StageRail";
 import { useScreenView } from "@/lib/analytics";
 import { ExpeditionProgressCard } from "@/components/ExpeditionProgressCard";
 import { selectExpeditionPresentation } from "@/utils/expeditionProgress";
-import { buildExpeditionStageLaunchContext } from "@/utils/trackingLaunchContext";
 
 // ── Layout constants ──────────────────────────────────────────────────────────
 
@@ -186,15 +186,7 @@ export default function ExpeditionProgressScreen() {
             totalElev={totalElevGoal}
             totalTrained={totalTrained}
             onStagePress={(hill) => {
-              const launch = buildExpeditionStageLaunchContext(
-                hill,
-                activeExpedition.id,
-                activeExpedition.virtualHikeProgress,
-              );
-              router.push({
-                pathname: "/hike-tracking" as any,
-                params: launch as any,
-              });
+              router.push(expeditionTrackNavigation(hill, activeExpedition.id) as any);
             }}
           />
         </Animated.View>

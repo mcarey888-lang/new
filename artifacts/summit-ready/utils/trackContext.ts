@@ -1,6 +1,7 @@
 import type { NearbyHill, PlanSession, TrainingWeek } from "@/context/AppContext";
 import type { PendingHikeSelection } from "./pendingHikeSelection";
 import type { ShellMode } from "./stateReliability";
+import { isRouteCompleted, routeCompletionKey } from "./stateReliability";
 import {
   buildExpeditionStageLaunchContext,
   buildFreeHikeLaunchContext,
@@ -34,6 +35,29 @@ export type TrackContext =
 
 export const FREE_HIKE: TrackContext = { kind: "free" };
 
+/** Open the shared setup, not the legacy idle recorder. No plan mutation. */
+export function expeditionTrackNavigation(stage: NearbyHill, expeditionId: string) {
+  return {
+    pathname: "/(expedition)/track" as const,
+    params: { stageKey: routeCompletionKey(stage), stageName: stage.name, expeditionId },
+  };
+}
+
+export function requestedExpeditionContext(
+  expedition: { id: string; virtualHills?: NearbyHill[] } | null | undefined,
+  params: { expeditionId?: string; stageKey?: string; stageName?: string },
+): TrackContext | null {
+  if (!expedition || (params.expeditionId && params.expeditionId !== expedition.id)) return null;
+  const matches = (expedition.virtualHills ?? []).filter(stage =>
+    params.stageKey ? routeCompletionKey(stage) === params.stageKey : stage.name === params.stageName);
+  return matches.length === 1 ? { kind: "expedition", expeditionId: expedition.id, stage: matches[0]! } : null;
+}
+
+/** A saved stage set is authoritative, even without a score or target profile. */
+export function hasSavedExpeditionStages(goal: { virtualHills?: NearbyHill[] } | null | undefined): boolean {
+  return !!goal?.virtualHills?.length;
+}
+
 /** Which shell a context belongs to. Free hikes belong to both. */
 export function shellFor(context: TrackContext): ShellMode | "any" {
   if (context.kind === "training") return "training";
@@ -57,16 +81,17 @@ export function isUsableIn(context: TrackContext, shellMode: ShellMode): boolean
 /**
  * The expedition's next unfinished stage, if it has one.
  *
- * `completedRoutes` holds names, which is what the rest of the app compares
- * against; this keeps that rule rather than inventing a second one.
+ * Use stable completion identities and retain case-insensitive name matching
+ * only for old stages which never had an identity.
  */
 export function nextExpeditionStage(
   stages: NearbyHill[] | undefined,
   completedRoutes: string[] | undefined,
 ): NearbyHill | null {
   if (!stages?.length) return null;
-  const done = new Set((completedRoutes ?? []).map(name => name.toLowerCase()));
-  return stages.find(stage => !done.has(stage.name.toLowerCase())) ?? null;
+  const legacyDone = new Set((completedRoutes ?? []).map(name => name.toLowerCase()));
+  return stages.find(stage => !isRouteCompleted(completedRoutes ?? [], stage) &&
+    !(!stage.routeIdentityKey && !stage.summitIdentityKey && legacyDone.has(stage.name.toLowerCase()))) ?? null;
 }
 
 export interface ResolveInput {

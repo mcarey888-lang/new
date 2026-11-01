@@ -1,6 +1,7 @@
 import { ArrowLeft, TrendingUp, MapPin, Map, Navigation, AlertCircle, Flag, Info, Compass, Star, Clock, Pencil, RotateCcw, CheckCircle, Play, PlusCircle } from "lucide-react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
+import { expeditionTrackNavigation } from "@/utils/trackContext";
 import React, { useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/expo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -23,7 +24,7 @@ import {
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { T } from "@/constants/theme";
-import { useApp, type NearbyHill } from "@/context/AppContext";
+import { useApp } from "@/context/AppContext";
 import { BASECAMP, EXPLORE, TYPE } from "@/constants/tokens";
 import { SRHeroFrame, SRScreenHeader } from "@/components/ui";
 import { loadOverride, saveOverride, clearOverride, type StartPointOverride } from "@/utils/startPointOverrides";
@@ -84,7 +85,6 @@ import { MountainWeatherCard } from "@/components/weather/MountainWeatherCard";
 import { RouteIntelligencePresentation } from "@/components/RouteIntelligencePresentation";
 import { mapTrainingTarget, mapExploreRoute, mapExpeditionStage, selectCanonicalRoute, type RouteReadResult, type RouteIntelligence } from "@/utils/routeIntelligence";
 import { fetchCanonicalRouteRecord } from "@/utils/canonicalRouteApi";
-import { buildExpeditionStageLaunchContext, buildFreeHikeLaunchContext } from "@/utils/trackingLaunchContext";
 import type { CanonicalRouteRecord } from "@/utils/routeIntelligence";
 
 export default function HillDetailScreen() {
@@ -870,44 +870,13 @@ export default function HillDetailScreen() {
             style={styles.expeditionStartBtn}
             activeOpacity={0.85}
             onPress={() => {
-              const hill: NearbyHill = {
-                name: name ?? "",
-                routeIdentityKey: routeIdentityKey || undefined,
-                routeId: routeIdentityKey || undefined,
-                summitIdentityKey: summitIdentityKey || undefined,
-                summitId: summitIdentityKey || undefined,
-                summitName: name ?? "",
-                routeName: routeType || undefined,
-                objectiveType: objectiveType === "manual_summit" ? "manual_summit" : undefined,
-                elevation: Number(elevation) || 0,
-                distance: Number(distance) || Number(routeDistance) || 0,
-                repeats: 1,
-                totalElevation: Number(elevation) || 0,
-                surface: surface || "unknown",
-                grade: grade || "Moderate",
-                emoji: emoji || "⛰️",
-                routeDistance: Number(routeDistance) || undefined,
-                estimatedTime: estimatedTime || undefined,
-                routeType: routeType === "circular" || routeType === "out-and-back" ? routeType : "hill",
-              };
-              const launch = isExpeditionMode
-                ? buildExpeditionStageLaunchContext(hill, expeditionId ?? "", activeExpedition?.virtualHikeProgress
-                  ? {
-                      ...activeExpedition.virtualHikeProgress,
-                      completedRoutes: activeExpedition.completedRoutes,
-                      expeditionStatus: activeExpedition.expeditionStatus,
-                    }
-                  : undefined, {
-                    location: location ?? "",
-                    lat: hillLat,
-                    lng: hillLng,
-                    detail,
-                    startPoint,
-                    routeDistance: routeDistance ? Number(routeDistance) : undefined,
-                    estimatedTime,
-                  })
-                : buildFreeHikeLaunchContext("training", expeditionId);
-              router.push({ pathname: "/hike-tracking" as any, params: launch as any });
+              const stage = selectedStage ?? savedStage ??
+                activeExpedition?.virtualHills.find(hill => hill.name === name);
+              if (!stage || !expeditionId || activeExpedition?.id !== expeditionId) {
+                setStageError("This stage is no longer available. Return to Basecamp and try again.");
+                return;
+              }
+              router.push(expeditionTrackNavigation(stage, expeditionId) as any);
             }}
           >
             <LinearGradient

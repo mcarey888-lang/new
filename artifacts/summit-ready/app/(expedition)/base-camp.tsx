@@ -15,6 +15,7 @@ import {
 import { ExpoMountainArtworkImage as ExpoImage } from "@/components/MountainArtworkImage";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
+import { expeditionTrackNavigation, hasSavedExpeditionStages } from "@/utils/trackContext";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator, Alert, Modal, Platform, ScrollView, StyleSheet,
@@ -475,7 +476,7 @@ export default function BaseCampScreen() {
     setCinematicActive(false);
   }, []);
 
-  const hasCachedData = !!summitGoal?.simulationScore && !!summitGoal?.targetMountain;
+  const hasCachedData = hasSavedExpeditionStages(summitGoal);
 
   // ── Derived ──────────────────────────────────────────────────────────────────
   const myWeeklyElev = useMemo(() => weeklyElevation(sessions), [sessions]);
@@ -1263,21 +1264,7 @@ export default function BaseCampScreen() {
                 },
               })}
               onPrimary={() => {
-                router.push({
-                  pathname: "/hike-tracking" as any,
-                  params: {
-                    hillName: expeditionStageName(nextHill),
-                    routeIdentityKey: nextHill.routeIdentityKey ?? "",
-                    summitIdentityKey: nextHill.summitIdentityKey ?? "",
-                    objectiveType: nextHill.objectiveType ?? "",
-                    trackingMode: "expedition-route",
-                    expeditionId: activeExpeditionId,
-                    stageSnapshot: JSON.stringify({
-                      ...nextHill,
-                      expeditionProgress: activeExpedition?.virtualHikeProgress,
-                    }),
-                  },
-                });
+                if (activeExpeditionId) router.push(expeditionTrackNavigation(nextHill, activeExpeditionId) as any);
               }}
               onFreeHike={activeExpeditionId
                 ? () => router.push({

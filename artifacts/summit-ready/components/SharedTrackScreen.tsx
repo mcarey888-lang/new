@@ -3,7 +3,7 @@ import {
   ActivityIndicator, Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Text,
   TouchableOpacity, View,
 } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useAuth } from "@clerk/expo";
 import {
   ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Map as MapIcon, PencilLine,
@@ -33,7 +33,7 @@ import { getCurrentWeek } from "@/utils/planGenerator";
 import {
   contextDetail, contextLabel, FREE_HIKE, isUsableIn, launchParamsFor,
   nextExpeditionStage, nextTrainingSession, resolveTrackContext, storedFromContext,
-  trainingContextFor, type TrackContext,
+  trainingContextFor, requestedExpeditionContext, type TrackContext,
 } from "@/utils/trackContext";
 
 function useActiveHike() {
@@ -76,7 +76,9 @@ function SharedTrackScreenBody() {
   const {
     shellMode, activeExpedition, activeExpeditionId, trainingPlan, completedPlanSessions,
   } = useApp();
-  const params = useLocalSearchParams<{ sessionKey?: string; stageName?: string; from?: string }>();
+  const params = useLocalSearchParams<{
+    sessionKey?: string; stageName?: string; stageKey?: string; expeditionId?: string; from?: string;
+  }>();
 
   const activeHike = useActiveHike();
   const { state: gps, accuracyM } = useGpsStatus(!activeHike);
@@ -226,12 +228,19 @@ function SharedTrackScreenBody() {
       const index = currentWeek.sessions.findIndex(s => (s.id ?? "") === params.sessionKey);
       if (index >= 0) return trainingContextFor(currentWeek.sessions[index]!, currentWeek.weekNumber, index);
     }
-    if (params.stageName && activeExpeditionId && activeExpedition?.virtualHills) {
-      const stage = activeExpedition.virtualHills.find(h => h.name === params.stageName);
-      if (stage) return { kind: "expedition", expeditionId: activeExpeditionId, stage };
-    }
-    return null;
-  }, [params.sessionKey, params.stageName, currentWeek, activeExpedition, activeExpeditionId]);
+    return requestedExpeditionContext(activeExpedition, params);
+  }, [params.sessionKey, params.stageName, params.stageKey, params.expeditionId, currentWeek, activeExpedition]);
+
+  // Tabs stay mounted: a new explicit stage must replace a previous selection.
+  // Key the handoff by identity, not by object references or progress renders.
+  const requestedKey = requested?.kind === "expedition"
+    ? JSON.stringify([requested.expeditionId, params.stageKey, params.stageName])
+    : params.sessionKey ?? "";
+  const requestedRef = useRef(requested);
+  requestedRef.current = requested;
+  useFocusEffect(useCallback(() => {
+    if (hydrated && requestedRef.current && requestedKey) setContext(requestedRef.current);
+  }, [hydrated, requestedKey]));
 
   /* Hydrate once from what was asked for, then from what survived a detour. */
   useEffect(() => {
