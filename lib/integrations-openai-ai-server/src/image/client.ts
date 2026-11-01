@@ -19,15 +19,19 @@ export const openai = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
 
+// Keep generation and reference-image edits aligned with the proxy's current
+// image model. The retired model returns a hard 400 rather than a retryable error.
+export const IMAGE_MODEL = "gpt-image-2";
+
 export async function generateImageBuffer(
   prompt: string,
   size: "1024x1024" | "512x512" | "256x256" | "1536x1024" | "1024x1536" = "1024x1024",
   options: { transparent?: boolean; outputFormat?: "png" | "jpeg" } = {},
 ): Promise<Buffer> {
   const response = await openai.images.generate({
-    model: "gpt-image-1",
+    model: IMAGE_MODEL,
     prompt,
-    size: size as "1024x1024",  // cast: gpt-image-1 accepts all these; SDK type is conservative
+    size: size as "1024x1024",  // SDK type is narrower than the supported landscape/portrait sizes.
     ...(options.transparent ? { background: "transparent" } : {}),
     ...(options.outputFormat ? { output_format: options.outputFormat } : {}),
   } as Parameters<typeof openai.images.generate>[0]);
@@ -53,7 +57,7 @@ export async function editImages(
   );
 
   const response = await openai.images.edit({
-    model: "gpt-image-1",
+    model: IMAGE_MODEL,
     image: images,
     prompt,
     ...(options.size ? { size: options.size } : {}),

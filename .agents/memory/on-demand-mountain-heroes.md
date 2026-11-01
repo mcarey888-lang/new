@@ -33,6 +33,12 @@ First-open requests should persist as shared work when workers are busy, not dis
 
 **How to apply:** Keep waiting jobs durable across navigation and API restarts, distinguish waiting time from a running worker's lease, and never claim an individual image is generating merely because a client requested it. Provider failures can still prevent completion and must remain explicit.
 
+Image-model availability in a skill can lag the live integration. Verify the current provider documentation and one real end-to-end result before declaring a model-routing repair successful; mock tests cannot establish provider availability.
+
+**Why:** The image skill still listed a model that the live proxy rejected with a hard model-not-found error. Its model-list endpoint also returned HTTP 405, so discovery was not available through that endpoint.
+
+**How to apply:** Keep generation and reference-image edit paths aligned. Preserve approved artwork, retry only the specifically authorised failed job, and distinguish accepted/queued work from a successfully stored image. Do not repeatedly clear cooldowns for the same unresolved provider error.
+
 The public mountain review queue may expose that an unapproved generated candidate exists for filtering, but must not expose its image URL or bytes.
 
 **Why:** List reads are public; review-detail and generation-status reads are admin-guarded. Publishing a pending candidate URL in the list would bypass the manual review boundary.

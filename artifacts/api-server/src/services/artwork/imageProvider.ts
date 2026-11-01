@@ -22,18 +22,18 @@ export interface ImageProvider {
   readonly name: string;
 }
 
-// ── OpenAI gpt-image-1 provider ───────────────────────────────────────────────
+// ── OpenAI image provider ────────────────────────────────────────────────────
 // Generates a 1536×1024 master image (landscape 3:2).
 // Crops are produced by the CropService from this master.
 
 export class OpenAIImageProvider implements ImageProvider {
-  readonly name = "openai-gpt-image-1";
+  readonly name = "openai-gpt-image-2";
 
   async generate(prompt: string, options?: { referenceImages?: Array<Buffer | { buffer: Buffer; mimeType: string; name?: string }>; size?: "1024x1024" | "1536x1024" | "1024x1536"; transparent?: boolean }): Promise<GenerateResult> {
-    // gpt-image-1 returns b64_json; generateImageBuffer decodes it.
+    // The image API returns b64_json; generateImageBuffer decodes it.
     // Size: 1536×1024 (landscape master — best for wide outdoor scenes).
     const references = options?.referenceImages?.slice(0, 3) ?? [];
-    // gpt-image-1 image edits accept actual image bytes; IDs are never sent as
+    // Image edits accept actual image bytes; IDs are never sent as
     // a substitute. With no references retain the legacy generation path.
     const buffer = references.length > 0
       ? await editImages(references.map((ref) => !Buffer.isBuffer(ref) ? ref.buffer : ref), prompt, undefined, {
@@ -46,9 +46,9 @@ export class OpenAIImageProvider implements ImageProvider {
       });
     if (buffer.length === 0) throw new Error("Image provider returned an empty image");
 
-    // Cost estimation for gpt-image-1 at 1536×1024 quality (standard).
-    // Replit AI proxy billing may differ; this is a reasonable estimate.
-    const cost = 0.04;
+    // Actual integration billing is external; do not reuse an older model's
+    // price estimate as if it were the current model's confirmed cost.
+    const cost = 0;
 
     return { buffer, provider: this.name, cost };
   }
