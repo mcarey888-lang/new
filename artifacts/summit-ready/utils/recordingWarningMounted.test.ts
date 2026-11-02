@@ -50,19 +50,32 @@ describe.each(expressions.map((expression, i) => [i === 0 ? "finished" : "record
     let tree: ReactTestRenderer, gps: ReturnType<typeof createBackgroundGpsDiagnostics>;
     let current: { userId: string; routeId: string };
     let Warning: React.ComponentType<any>, appState: any;
+    let failPoints = false;
     const events = new Set<(state: string) => void>();
     const reports: string[] = [];
     const mounted = () => JSON.stringify(tree.toJSON());
+    async function fail(code: "point-storage-error" | "background-task-error") {
+      failPoints = code === "point-storage-error";
+      await gps.handle(code === "background-task-error" ? { error: {} } : {
+        data: { locations: [{ timestamp: 1, coords: {
+          latitude: 1, longitude: 1, altitude: 1, speed: null, accuracy: 1,
+        } }] },
+      }, async () => ({ ...current, status: "tracking" }), () => "synthetic-points");
+    }
     async function update(owner: string | null, route: string) {
       await act(async () => { tree.update(React.createElement(Warning, { owner, route })); });
     }
     beforeEach(async () => {
       vi.useFakeTimers(); (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
       reports.length = 0; events.clear();
+      failPoints = false;
       const storage = new Map<string, string>();
       gps = createBackgroundGpsDiagnostics({
         getItem: async key => storage.get(key) ?? null,
-        setItem: async (key, value) => { storage.set(key, value); },
+        setItem: async (key, value) => {
+          if (failPoints && key === "synthetic-points") throw Error("synthetic point storage failure");
+          storage.set(key, value);
+        },
         removeItem: async key => { storage.delete(key); },
       }, code => reports.push(code));
       current = { userId: "warning-a", routeId: "route-a" };
@@ -80,7 +93,7 @@ describe.each(expressions.map((expression, i) => [i === 0 ? "finished" : "record
     afterEach(async () => { await act(async () => tree.unmount()); vi.useRealTimers(); });
 
     it("shows a fixed warning only for its recording owner and route", async () => {
-      await gps.failure("warning-a", "route-a", "point-storage-error");
+      await fail("point-storage-error");
       await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
       expect(mounted()).toContain(GPS_WARNING_TEXT);
       current = { userId: "warning-b", routeId: "route-b" };
@@ -106,8 +119,8 @@ describe.each(expressions.map((expression, i) => [i === 0 ? "finished" : "record
 
     it("defers visibility while backgrounded and refreshes on foreground without repeated reports", async () => {
       appState.currentState = "background";
-      await gps.failure("warning-a", "route-a", "background-task-error");
-      await gps.failure("warning-a", "route-a", "background-task-error");
+      await fail("background-task-error");
+      await fail("background-task-error");
       await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
       expect(mounted()).not.toContain(GPS_WARNING_TEXT);
       await act(async () => {
@@ -121,14 +134,14 @@ describe.each(expressions.map((expression, i) => [i === 0 ? "finished" : "record
     });
 
     it("keeps dismissal scoped and does not resurrect it on polling", async () => {
-      await gps.failure("warning-a", "route-a", "point-storage-error");
+      await fail("point-storage-error");
       await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
       const buttons = tree.root.findAllByType("Touch" as any);
       if (buttons.length) await act(async () => { buttons[0].props.onPress(); });
       else await act(async () => { await gps.dismiss("warning-a", "route-a"); });
       await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
       expect(mounted()).not.toContain(GPS_WARNING_TEXT);
-      await gps.failure("warning-a", "route-a", "checkpoint-read-error");
+      await fail("background-task-error");
       await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
       expect(mounted()).toContain(GPS_WARNING_TEXT);
     });

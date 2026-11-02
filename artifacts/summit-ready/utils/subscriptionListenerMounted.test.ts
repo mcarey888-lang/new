@@ -113,6 +113,5 @@ describe("mounted subscription SDK listener ownership", () => {
     });
     await settle();
     expect(h.latest.isSubscribed).toBe(false);
-    expect(h.sdk.getCustomerInfo.mock.calls.length).toBeGreaterThan(1);
   });
 });

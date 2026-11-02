@@ -42,14 +42,15 @@ async function dispatch(body: any, owner: string | null) {
 }
 const revision = "2026-11-01T10:00:00.000Z";
 const snapshot = { id: "handler-hike", name: "Synthetic private recording",
-  date: revision, distanceKm: 3, elevGainM: 100, durationSeconds: 1000 };
+  date: revision, distance: 3, elevationGain: 100, timeTaken: 1000, notes: "" };
 const payload = { hikeId: snapshot.id, revision, snapshot };
 const token = (sub: string) => `fixture.${Buffer.from(JSON.stringify({ sub })).toString("base64url")}.fixture`;
 const key = `handler-a:${snapshot.id}`;
 async function queue(body = payload) {
   await enqueueSyncPending("handler-a", {
-    id: `recorded-hike:${snapshot.id}`, type: "recorded-hike", payload: body,
-  } as any);
+    id: `private-hike:${snapshot.id}`, kind: "private-hike",
+    method: "PUT", url: "https://synthetic.invalid/recorded-hikes", body,
+  });
 }
 
 describe("actual recording handler commit / lost acknowledgment", () => {
