@@ -1110,3 +1110,17 @@ mtime_ms = 1793636258776
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/c7b89946-a1f6-49da-b638-c7fbcf7f8749/a768ecd4-0e15-4e26-aac0-a056d718fc82"
 storage_version_token = "1793637145505150"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "aa_A5WEIBYf0gvMntsd30"
+uri = "file://generated-artifacts/release-review-v5/SummitReady-CORRECTED-da016777-SOURCE-HISTORY-20261102.zip"
+type = "unspecified"
+title = "CORRECTED DOWNLOAD — SummitReady da016777 source + history — 16,750,448 bytes"
+description = "Distinct new ZIP, not the 9,589,045-byte bbdcad18 package. Root candidate da016777; sanitized history, full selected source and raw test evidence. SHA-256 88be9d37ddf0d72d6fab35e0ee4c32a542b62ab2510d23b30de0e76123d42609. Local contents verified; Library-served readback not available."
+logical_id = "20213c3b-4098-4a4c-b926-7e1cabdc50ee"
+content_hash = "sha256:88be9d37ddf0d72d6fab35e0ee4c32a542b62ab2510d23b30de0e76123d42609"
+size = 16750448
+mtime_ms = 1793637310405
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/20213c3b-4098-4a4c-b926-7e1cabdc50ee/f2fa4582-4bcd-4526-a696-d160a861a513"
+storage_version_token = "1793637321829546"
+content_type = "application/octet-stream"
