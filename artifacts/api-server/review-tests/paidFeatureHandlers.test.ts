@@ -7,6 +7,7 @@ const effects = vi.hoisted(() => ({
   ai: vi.fn(), reads: vi.fn(), writes: vi.fn(), provider: vi.fn(),
   owner: null as string | null, tier: "free", unavailable: false,
   expiry: 0, revoked: false,
+  canonical: vi.fn(),
 }));
 vi.mock("@clerk/express", () => ({
   getAuth: () => ({ userId: effects.owner }),
@@ -14,6 +15,10 @@ vi.mock("@clerk/express", () => ({
 }));
 vi.mock("@workspace/integrations-openai-ai-server", () => ({
   openai: { chat: { completions: { create: effects.ai } } },
+}));
+vi.mock("../src/services/mountain/canonicalMountainLookup", async importOriginal => ({
+  ...await importOriginal<typeof import("../src/services/mountain/canonicalMountainLookup")>(),
+  lookupVerifiedCanonicalMountain: effects.canonical,
 }));
 vi.mock("@workspace/db", async () => ({
   ...await import("../../../lib/db/src/schema/index"),
@@ -60,6 +65,7 @@ beforeEach(async () => {
   effects.unavailable = false;
   effects.revoked = false;
   effects.expiry = Date.now() + 60_000;
+  effects.canonical.mockResolvedValue(null);
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("REVENUECAT_PROJECT_ID", "synthetic-project");
   vi.stubEnv("REPLIT_CONNECTORS_HOSTNAME", "connector.invalid");
@@ -159,5 +165,16 @@ describe("production paid route wiring, real gate/service/handlers with syntheti
     effects.tier = tier;
     expect((await call("/virtual-expedition")).status).toBe(400);
     expect(effects.ai).not.toHaveBeenCalled(); expect(effects.reads).not.toHaveBeenCalled();
+  });
+  it("unexpected expedition provider failure cannot expose raw private diagnostics", async () => {
+    const privateFixture = "synthetic-token=private-fixture; coordinate=51.123456,-1.123456";
+    effects.canonical.mockRejectedValue(new Error(privateFixture));
+    const result = await call("/virtual-expedition", {
+      targetMountain: "Synthetic summit", userLocation: "Synthetic area",
+    });
+    expect(result.status).toBe(500);
+    expect(JSON.stringify(result.body)).not.toContain(privateFixture);
+    expect(effects.ai).not.toHaveBeenCalled();
+    expect(effects.writes).not.toHaveBeenCalled();
   });
 });
