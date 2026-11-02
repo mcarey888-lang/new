@@ -94,6 +94,8 @@ import {
   writeActiveHike,
 } from "@/utils/activeHikeSession";
 import { requestBackgroundLocation } from "@/utils/backgroundLocationDisclosure";
+import { backgroundGps } from "@/utils/backgroundGpsRuntime";
+import { GPS_WARNING_TEXT, type GpsWarning } from "@/utils/backgroundGpsDiagnostics";
 import { breakElevationContinuity, createRecordedElevation, recordElevation } from "@/utils/recordedElevation";
 import { enqueueSyncPending, retrySyncOutbox } from "@/utils/syncOutbox";
 import {
@@ -251,33 +253,7 @@ function isPlausiblePoint(
 // ── Background location task (runs even when phone is locked) ────────────────
 // Must be defined at module scope, before any component renders.
 TaskManager.defineTask(HIKE_LOCATION_TASK, async ({ data, error }: any) => {
-  if (error) return;
-  const { locations } = data as { locations: Location.LocationObject[] };
-  if (!locations?.length) return;
-  try {
-    const active = await readBackgroundActiveHike<{ routeId?: string; status?: string }>();
-    if (!active) return;
-    if (!active.routeId || active.status !== "tracking") return;
-    const points: TrackPoint[] = [];
-    for (const loc of locations) {
-      points.push({
-        lat: loc.coords.latitude,
-        lon: loc.coords.longitude,
-        alt: loc.coords.altitude,
-        ts: loc.timestamp,
-        speed: loc.coords.speed,
-        acc: loc.coords.accuracy,
-        altAcc: loc.coords.altitudeAccuracy,
-      });
-    }
-    if (points.length === 0) return;
-    const id = `${locations[0].timestamp}_${Math.random().toString(36).slice(2, 9)}`;
-    const batch: PointBatch = { id, routeId: active.routeId, points };
-    await AsyncStorage.setItem(
-      batchStorageKey(active.routeId, Date.now(), id),
-      JSON.stringify(batch),
-    );
-  } catch { /* ignore */ }
+  await backgroundGps.handle({ data, error }, readBackgroundActiveHike, batchStorageKey);
 });
 
 // ── Screen ───────────────────────────────────────────────────────────────────
@@ -556,6 +532,30 @@ function HikeTrackingScreenBody() {
   const routeIdRef         = useRef(
     Crypto.randomUUID(),
   );
+  const [backgroundWarning, setBackgroundWarning] = useState<{
+    owner: string; route: string; value: GpsWarning;
+  } | null>(null);
+  const warningOwnerRef = useRef(userId);
+  warningOwnerRef.current = userId;
+  useEffect(() => {
+    if (!userId) { setBackgroundWarning(null); return; }
+    let cancelled = false;
+    setBackgroundWarning(null);
+    const check = async () => {
+      if (AppState.currentState !== "active") return;
+      const route = routeIdRef.current;
+      await backgroundGps.retry(userId, route, readBackgroundActiveHike);
+      const warning = await backgroundGps.read(userId, route);
+      if (!cancelled && route === routeIdRef.current)
+        setBackgroundWarning(warning ? { owner: userId, route, value: warning } : null);
+    };
+    void check();
+    const timer = setInterval(() => { void check(); }, 5_000);
+    const subscription = AppState.addEventListener("change", state => {
+      if (state === "active") void check();
+    });
+    return () => { cancelled = true; clearInterval(timer); subscription.remove(); };
+  }, [userId]);
   const stageSnapshotRef = useRef<Record<string, unknown> | undefined>(undefined);
 
   // A completed activity can reach the canonical ledger through the outbox
@@ -962,18 +962,24 @@ function HikeTrackingScreenBody() {
   const syncBgPoints = useCallback(async (force = false) => {
     if (!force && statusRef.current !== "tracking") return;
     try {
+      if (!userId || warningOwnerRef.current !== userId) return;
+      // Also retry retained points during pause/finish drains, not only on the
+      // next UI poll. A successful write joins the existing checkpoint/ack path.
+      await backgroundGps.retry(userId, routeIdRef.current, readBackgroundActiveHike);
+      const retained = await backgroundGps.retained(userId, routeIdRef.current, readBackgroundActiveHike);
       const keys = selectBatchKeys(await AsyncStorage.getAllKeys(), routeIdRef.current);
-      if (keys.length === 0) return;
+      if (keys.length === 0 && retained.length === 0) return;
       const pairs = await AsyncStorage.multiGet(keys);
+      if (warningOwnerRef.current !== userId) return;
       const processedKeys: string[] = [];
-      const batches = pairs.flatMap(([key, raw]) => {
+      const batches = [...retained, ...pairs.flatMap(([key, raw]) => {
         if (!raw) return [];
         try {
           const parsed = JSON.parse(raw) as PointBatch;
           processedKeys.push(key);
           return [parsed];
         } catch { return []; }
-      });
+      })];
       const newPts = flattenBatches(batches, routeIdRef.current);
       if (newPts.length === 0) {
         if (processedKeys.length > 0) await AsyncStorage.multiRemove(processedKeys);
@@ -1005,11 +1011,16 @@ function HikeTrackingScreenBody() {
       // Immutable per-callback keys make this an exact acknowledgement: a
       // producer writing concurrently creates a different key and survives.
       // Never acknowledge the OS queue before its evidence is durable.
-      if (await checkpointWriter.current()) await AsyncStorage.multiRemove(processedKeys);
+      if (await checkpointWriter.current()) {
+        if (warningOwnerRef.current !== userId) return;
+        await AsyncStorage.multiRemove(processedKeys);
+        // Only a durable recovery checkpoint may acknowledge memory-only fixes.
+        await backgroundGps.acknowledgeRetained(userId, routeIdRef.current, retained.map(batch => batch.id));
+      }
     } catch {
       setCheckpointError("Background GPS evidence could not be saved. Keep the app open and retry the recovery checkpoint.");
     }
-  }, [replayTrackOnMap]);
+  }, [replayTrackOnMap, userId]);
   const drainBgPoints = useCallback(async () => {
     // stopLocationUpdatesAsync prevents new callbacks, but a callback already
     // writing AsyncStorage may finish during the first snapshot. Re-snapshot
@@ -1849,6 +1860,12 @@ function HikeTrackingScreenBody() {
     return (
       <View style={[s.root, { paddingTop: insets.top, paddingBottom: insets.bottom + 24 }]}>
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}>
+          {backgroundWarning && backgroundWarning.owner === userId &&
+            backgroundWarning.route === routeIdRef.current && (
+              <Text accessibilityRole="alert" style={{ color: T.orange, marginBottom: 12 }}>
+                {GPS_WARNING_TEXT}
+              </Text>
+            )}
           {checkpointError ? <Text accessibilityRole="alert" style={s.msgBody}>{checkpointError}</Text> : null}
           <Text style={s.msgBody}>{recordedHikeElevationQuality({trackPoints:trackPoints.current,rawGPSFixes:rawGPSFixes.current,recordingEvents:recordingEvents.current,recordingDurationSeconds:elapsedSecs}).label}</Text>
           <ActivityAudiencePicker audience={activityAudience} onChange={chooseAudience} error={audienceError} />
@@ -2017,6 +2034,24 @@ function HikeTrackingScreenBody() {
 
   return (
     <View style={s.root}>
+      {backgroundWarning && userId && backgroundWarning.owner === userId &&
+        backgroundWarning.route === routeIdRef.current && (
+        <View testID="background-gps-warning" accessibilityRole="alert"
+          style={{ position: "absolute", top: mapTopInset + (permDenied ? 105 : 8),
+            left: 12, right: 12, zIndex: 9, padding: 12, borderRadius: 10, backgroundColor: T.card }}>
+          <Text style={{ color: T.orange, fontSize: 13 }}>{GPS_WARNING_TEXT}</Text>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Dismiss GPS warning"
+            onPress={() => {
+              const owner = userId, route = routeIdRef.current;
+              void backgroundGps.dismiss(owner, route).then(() => {
+                if (owner === warningOwnerRef.current && route === routeIdRef.current)
+                  setBackgroundWarning(null);
+              });
+            }}>
+            <Text style={{ color: T.text, paddingTop: 8 }}>Dismiss warning</Text>
+          </TouchableOpacity>
+        </View>
+      )}
       {permDenied && (
         <View style={{ position: "absolute", top: insets.top + 52, left: 12, right: 12, zIndex: 8, padding: 12, borderRadius: 10, backgroundColor: T.card }} testID="recording-without-gps">
           <Text style={{ color: T.text, fontSize: 13 }}>Location off — recording time only. No GPS track or measured distance/ascent. You can add your stats by hand when you finish.</Text>
