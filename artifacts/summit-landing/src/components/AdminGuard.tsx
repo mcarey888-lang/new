@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Lock, Eye, EyeOff } from "lucide-react";
-import { forgetAdminKey, rememberAdminKey, storedAdminKey, verifyAdminKey } from "../lib/adminAccess";
+import { ADMIN_ACCESS_LOST, forgetAdminKey, rememberAdminKey, storedAdminKey, verifyAdminKey } from "../lib/adminAccess";
 
 interface AdminGuardProps {
   children: React.ReactNode;
@@ -17,24 +17,40 @@ export function AdminGuard({ children, title = "Admin Area" }: AdminGuardProps) 
   const [error, setError] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [checking, setChecking] = useState(false);
+  const generation = useRef(0);
+
+  useEffect(() => {
+    const lock = () => {
+      generation.current++;
+      setAuthed(false);
+      setInput("");
+      setChecking(false);
+      setError("Administrator access must be verified again.");
+    };
+    window.addEventListener(ADMIN_ACCESS_LOST, lock);
+    return () => window.removeEventListener(ADMIN_ACCESS_LOST, lock);
+  }, []);
 
   useEffect(() => {
     let active = true;
     const key = storedAdminKey();
     if (!key) return;
+    const request = ++generation.current;
     setChecking(true);
-    void verifyAdminKey(key).then(() => { if (active) setAuthed(true); })
+    void verifyAdminKey(key).then(() => { if (active && request === generation.current) setAuthed(true); })
       .catch(() => { forgetAdminKey(); })
-      .finally(() => { if (active) setChecking(false); });
+      .finally(() => { if (active && request === generation.current) setChecking(false); });
     return () => { active = false; };
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (checking || !input) return;
+    const request = ++generation.current;
     setChecking(true);
     try {
       await verifyAdminKey(input);
+      if (request !== generation.current) return;
       rememberAdminKey(input);
       setAuthed(true);
       setError("");

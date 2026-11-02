@@ -149,6 +149,28 @@ describe("direct HTTP administrator boundary", () => {
     expect(fixture.select).not.toHaveBeenCalled();
     expect(fixture.update).not.toHaveBeenCalled();
   });
+  for (const [method, original] of endpoints) {
+    it(`guards every path variant before side effects: ${method} ${original}`, async () => {
+      const variants = [
+        original.toUpperCase(), `${original}/`, original.replace("/api/", "/api//"),
+        original.replace("/api/a", "/api/%61").replace("/api/m", "/api/%6d"),
+      ];
+      for (const path of variants)
+        expect((await call(method, path, { Authorization: "Bearer synthetic-member-session" })).status).toBe(401);
+      expect(fixture.select).not.toHaveBeenCalled();
+      expect(fixture.update).not.toHaveBeenCalled();
+      expect(fixture.upstream).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalled();
+    });
+  }
+  it("rejects an old key for all operations immediately after server credential replacement", async () => {
+    vi.stubEnv("ADMIN_API_KEY", "synthetic-replacement-key");
+    for (const [method, path] of endpoints)
+      expect((await call(method, path, { "x-vx-admin-key": key })).status).toBe(401);
+    expect(fixture.select).not.toHaveBeenCalled();
+    expect(fixture.update).not.toHaveBeenCalled();
+    expect(fixture.upstream).not.toHaveBeenCalled();
+  });
   it("production mounting keeps router-local guards and has no frontend-only exemption", () => {
     const index = readFileSync(new URL("../routes/index.ts", import.meta.url), "utf8");
     expect(index).toContain('router.use("/admin/hill-verification", hillVerificationAdminRouter)');

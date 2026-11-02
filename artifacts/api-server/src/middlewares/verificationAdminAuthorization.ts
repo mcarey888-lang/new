@@ -17,7 +17,7 @@ export const verificationAdminAuthorization: RequestHandler = (req, res, next) =
   // Express routing is case-insensitive by default. Compare decoded paths too,
   // so an encoded/case-variant namespace cannot bypass this early boundary.
   let path: string;
-  try { path = decodeURIComponent(req.path).toLowerCase(); }
+  try { path = decodeURIComponent(req.path).replace(/\\/g, "/").replace(/\/+/g, "/").toLowerCase(); }
   catch { res.status(400).json({ error: "Invalid request path" }); return; }
   if (namespaces.some(prefix => path === prefix || path.startsWith(`${prefix}/`))) {
     requireAdminKey(req, res, next);

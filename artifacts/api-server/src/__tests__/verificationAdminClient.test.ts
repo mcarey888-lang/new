@@ -52,4 +52,18 @@ describe("admin client server verification", () => {
     expect(storedAdminKey()).toBeNull();
     forgetAdminKey();
   });
+  it.each(["https://outside.invalid/api/admin/hill-verification/sessions", "//outside.invalid/api/admin/hill-verification/sessions",
+    "/api/../elsewhere", "/api/healthz"])("never forwards a key to %s", async url => {
+    rememberAdminKey("synthetic-key");
+    const fetcher = vi.fn();
+    vi.stubGlobal("fetch", fetcher);
+    await expect(adminFetch(url)).rejects.toThrow();
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("clears a stored key if server configuration is removed", async () => {
+    rememberAdminKey("synthetic-key");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 503 })));
+    await adminFetch("/api/admin/hill-verification/sessions");
+    expect(storedAdminKey()).toBeNull();
+  });
 });

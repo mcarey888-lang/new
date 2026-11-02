@@ -1,4 +1,5 @@
 const SESSION_KEY = "summit_admin_auth";
+export const ADMIN_ACCESS_LOST = "summit-admin-access-lost";
 
 function keyHeaders(key: string): Record<string, string> {
   const bytes = new TextEncoder().encode(key);
@@ -31,16 +32,25 @@ export function rememberAdminKey(key: string): void {
 
 export function forgetAdminKey(): void {
   try { sessionStorage.removeItem(SESSION_KEY); } catch { /* deny until verified */ }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(ADMIN_ACCESS_LOST));
 }
 
 /** Restricted to this site's administrative requests; never a global fetch patch. */
 export async function adminFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  // Never forward this credential to an arbitrary URL or public endpoint.
+  const path = decodeURIComponent(new URL(url, "https://same-origin.invalid").pathname).toLowerCase();
+  if (!url.startsWith("/api/") || ![
+    "/api/admin/hill-verification", "/api/mountain-verification-test",
+    "/api/mountain-verification-results",
+  ].some(prefix => path === prefix || path.startsWith(`${prefix}/`))) {
+    throw new Error("Administrator credentials are restricted to local verification endpoints.");
+  }
   const key = storedAdminKey();
   const headers = new Headers(init.headers);
   if (key) {
     for (const [name, value] of Object.entries(keyHeaders(key))) headers.set(name, value);
   }
   const response = await fetch(url, { ...init, headers, cache: "no-store" });
-  if (response.status === 401) forgetAdminKey();
+  if (response.status === 401 || response.status === 503) forgetAdminKey();
   return response;
 }

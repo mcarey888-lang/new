@@ -27,6 +27,12 @@ async function cacheFor(key: string) {
   return (await import("./clerkTokenCache")).clerkTokenCache;
 }
 
+function deferred<T = void>() {
+  let resolve!: (value: T) => void, reject!: (error: Error) => void;
+  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
+}
+
 beforeEach(() => {
   storage.values.clear();
   storage.platform.OS = "android";
@@ -150,6 +156,113 @@ describe("instance-scoped Clerk token storage", () => {
     await cache.saveToken(CLIENT_KEY, "synthetic-fallback");
     await cache.clearAll();
     expect(await cache.getToken(CLIENT_KEY)).toBeNull();
+  });
+
+  it.each(["ios", "android"])("serializes a timed-out %s write before logout deletion and stays signed out after reload", async platform => {
+    vi.useFakeTimers();
+    storage.platform.OS = platform;
+    const gate = deferred();
+    storage.setItemAsync.mockImplementationOnce(async (key, value) => {
+      await gate.promise; storage.values.set(key, value);
+    });
+    const cache = await cacheFor(LIVE);
+    const save = cache.saveToken(CLIENT_KEY, "old-user");
+    await vi.advanceTimersByTimeAsync(0);
+    const logout = cache.clearAll();
+    await vi.advanceTimersByTimeAsync(2000);
+    await Promise.all([save, logout]);
+    expect(storage.deleteItemAsync).not.toHaveBeenCalled();
+    expect(await cache.getToken(CLIENT_KEY)).toBeNull();
+    gate.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(storage.deleteItemAsync).toHaveBeenCalledOnce();
+    expect(storage.values.size).toBe(0);
+    const reloaded = await cacheFor(LIVE);
+    expect(await reloaded.getToken(CLIENT_KEY)).toBeNull();
+  });
+
+  it("serializes account switching after a timed-out old write, preserving only the new user's credential", async () => {
+    vi.useFakeTimers();
+    const gate = deferred();
+    storage.setItemAsync.mockImplementationOnce(async (key, value) => {
+      await gate.promise; storage.values.set(key, value);
+    });
+    const cache = await cacheFor(LIVE);
+    const oldSave = cache.saveToken(CLIENT_KEY, "old-user");
+    await vi.advanceTimersByTimeAsync(0);
+    const logout = cache.clearToken(CLIENT_KEY);
+    const newSave = cache.saveToken(CLIENT_KEY, "new-user");
+    expect(await cache.getToken(CLIENT_KEY)).toBe("new-user");
+    await vi.advanceTimersByTimeAsync(2000);
+    await Promise.all([oldSave, logout, newSave]);
+    gate.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(storage.values.get(`${clerkTokenStoragePrefix(LIVE)}${CLIENT_KEY}`)).toBe("new-user");
+    expect(await (await cacheFor(LIVE)).getToken(CLIENT_KEY)).toBe("new-user");
+  });
+
+  it("does not let a delayed old logout delete the new account's persisted credential", async () => {
+    vi.useFakeTimers();
+    const cache = await cacheFor(LIVE);
+    await cache.saveToken(CLIENT_KEY, "old-user");
+    const gate = deferred();
+    storage.deleteItemAsync.mockImplementationOnce(async key => {
+      await gate.promise; storage.values.delete(key);
+    });
+    const logout = cache.clearAll();
+    await vi.advanceTimersByTimeAsync(0);
+    const login = cache.saveToken(CLIENT_KEY, "new-user");
+    await vi.advanceTimersByTimeAsync(2000);
+    await Promise.all([logout, login]);
+    expect(storage.setItemAsync).toHaveBeenCalledTimes(1);
+    gate.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await (await cacheFor(LIVE)).getToken(CLIENT_KEY)).toBe("new-user");
+  });
+
+  it("skips obsolete queued saves and keeps the latest durable credential", async () => {
+    vi.useFakeTimers();
+    const gate = deferred();
+    storage.setItemAsync.mockImplementationOnce(async (key, value) => {
+      await gate.promise; storage.values.set(key, value);
+    });
+    const cache = await cacheFor(LIVE);
+    const first = cache.saveToken(CLIENT_KEY, "first-user");
+    await vi.advanceTimersByTimeAsync(0);
+    const obsolete = cache.saveToken(CLIENT_KEY, "obsolete-user");
+    const latest = cache.saveToken(CLIENT_KEY, "latest-user");
+    gate.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.all([first, obsolete, latest]);
+    expect(storage.setItemAsync.mock.calls.map(call => call[1])).toEqual(["first-user", "latest-user"]);
+    expect(await (await cacheFor(LIVE)).getToken(CLIENT_KEY)).toBe("latest-user");
+  });
+
+  it("ignores a delayed old read after account switching", async () => {
+    const gate = deferred<string>();
+    storage.getItemAsync.mockImplementationOnce(() => gate.promise);
+    const cache = await cacheFor(LIVE);
+    const read = cache.getToken(CLIENT_KEY);
+    await cache.clearAll();
+    await cache.saveToken(CLIENT_KEY, "new-user");
+    gate.resolve("old-user");
+    expect(await read).toBe("new-user");
+  });
+
+  it("continues queued logout/new-login operations when the late old write rejects", async () => {
+    vi.useFakeTimers();
+    const gate = deferred();
+    storage.setItemAsync.mockImplementationOnce(() => gate.promise);
+    const cache = await cacheFor(LIVE);
+    const old = cache.saveToken(CLIENT_KEY, "old-user");
+    await vi.advanceTimersByTimeAsync(0);
+    const logout = cache.clearAll();
+    const login = cache.saveToken(CLIENT_KEY, "new-user");
+    await vi.advanceTimersByTimeAsync(2000);
+    await Promise.all([old, logout, login]);
+    gate.reject(new Error("synthetic late storage failure"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await (await cacheFor(LIVE)).getToken(CLIENT_KEY)).toBe("new-user");
   });
 
   it("keeps web credentials in memory without calling native storage", async () => {

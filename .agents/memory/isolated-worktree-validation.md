@@ -1,0 +1,18 @@
+---
+name: Isolated worktree validation
+description: Avoid accidentally validating newer editor libraries in an older-source release review.
+---
+
+Do not reuse a whole package-level node_modules symlink from the editor when
+claiming an isolated source revision was tested or compiled.
+
+**Why:** Its @workspace links resolve back to editor library source and generated
+declarations. This can silently mix a production-baseline application with newer
+editor libraries even while the Git worktree itself looks correctly isolated.
+
+**How to apply:** Reuse installed third-party modules, but link workspace package
+dependencies to the corresponding packages inside the review worktree. Verify
+actual module resolution and build referenced TypeScript declarations locally
+before final checks. Missing local declarations can produce TS6305 and cascading
+type errors; build them rather than hiding errors or falling back to editor
+outputs. Report any earlier mixed-source checks as superseded by isolated runs.

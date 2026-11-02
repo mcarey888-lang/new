@@ -14,6 +14,20 @@ const trackedKeys = new Set<string>();
 // Clerk initialises cleanly in web previews without crashing.
 const memStore = new Map<string, string>();
 const revisions = new Map<string, number>();
+const clearedKeys = new Set<string>();
+const writes = new Map<string, Promise<void>>();
+
+// The public wait may time out, but the native operation is not cancelled.
+// Serialize on the actual native promise so a late old write cannot overtake
+// sign-out's deletion or an account switch's newer write.
+function enqueueWrite(key: string, operation: () => Promise<void>): Promise<void> {
+  const pending = (writes.get(key) ?? Promise.resolve()).then(operation);
+  const settled = pending.catch(() => {}).finally(() => {
+    if (writes.get(key) === settled) writes.delete(key);
+  });
+  writes.set(key, settled);
+  return pending;
+}
 
 function changed(key: string): void {
   revisions.set(key, (revisions.get(key) ?? 0) + 1);
@@ -38,6 +52,7 @@ export const clerkTokenCache = {
   getToken: async (key: string): Promise<string | null> => {
     trackedKeys.add(key);
     if (Platform.OS === "web" || memStore.has(key)) return memStore.get(key) ?? null;
+    if (clearedKeys.has(key)) return null;
     const revision = revisions.get(key) ?? 0;
     try {
       const stored = await withStorageTimeout(
@@ -56,12 +71,18 @@ export const clerkTokenCache = {
   saveToken: async (key: string, token: string): Promise<void> => {
     trackedKeys.add(key);
     changed(key);
+    const revision = revisions.get(key);
+    clearedKeys.delete(key);
     // Also read this same-process fallback on native, not only on web.
     memStore.set(key, token);
     if (Platform.OS === "web") return;
     try {
       await withStorageTimeout(
-        SecureStore.setItemAsync(storageKey(key), token, OPTS),
+        enqueueWrite(key, async () => {
+          // A save still queued when sign-out/newer save happened is obsolete.
+          if (revisions.get(key) !== revision) return;
+          await SecureStore.setItemAsync(storageKey(key), token, OPTS);
+        }),
       );
     } catch {
       // Same-process token remains usable; durable login cannot be guaranteed
@@ -71,12 +92,13 @@ export const clerkTokenCache = {
 
   clearToken: async (key: string): Promise<void> => {
     changed(key);
+    clearedKeys.add(key);
     memStore.delete(key);
     trackedKeys.delete(key);
     if (Platform.OS === "web") return;
     try {
       await withStorageTimeout(
-        SecureStore.deleteItemAsync(storageKey(key), OPTS),
+        enqueueWrite(key, () => SecureStore.deleteItemAsync(storageKey(key), OPTS)),
       );
     } catch {}
   },
@@ -84,14 +106,14 @@ export const clerkTokenCache = {
   clearAll: async (): Promise<void> => {
     const keys = [...trackedKeys];
     // Fence in-flight reads and drop in-memory credentials before awaiting IO.
-    for (const key of keys) changed(key);
+    for (const key of keys) { changed(key); clearedKeys.add(key); }
     memStore.clear();
     trackedKeys.clear();
     if (Platform.OS !== "web") {
       await Promise.allSettled(
         keys.map((k) =>
           withStorageTimeout(
-            SecureStore.deleteItemAsync(storageKey(k), OPTS),
+            enqueueWrite(k, () => SecureStore.deleteItemAsync(storageKey(k), OPTS)),
           ).catch(() => {}),
         ),
       );

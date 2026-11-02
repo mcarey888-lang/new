@@ -1,0 +1,122 @@
+{
+  "result": "PASS",
+  "scope": "All compiled public files",
+  "realCredentialsRead": false,
+  "canaryBuildCommand": "VITE_ADMIN_KEY=review-public-build-canary ADMIN_API_KEY=review-server-build-canary pnpm --filter @workspace/summit-landing run build",
+  "checks": [
+    "No synthetic administrator canary in assets",
+    "No old compiled frontend fallback"
+  ],
+  "files": [
+    {
+      "path": "assets/app-device-plan-L3qNcr3h.jpg",
+      "bytes": 337618,
+      "sha256": "59518e422c357b1bce7e724da7703ee1f47adbf843e4848b7a3a2282756f1fc9"
+    },
+    {
+      "path": "assets/feature-climb-Cf91N8Na.jpg",
+      "bytes": 61581,
+      "sha256": "fc3e5916cfa2c5081fafefe62926b2c090f11c73530a820106a19c41e79c779b"
+    },
+    {
+      "path": "assets/feature-map-BoROU88H.jpg",
+      "bytes": 128136,
+      "sha256": "693cc6c5da62a4c67db332d15539a31bf17e09e32282b194c42af13706bdda67"
+    },
+    {
+      "path": "assets/hero-bg-BsmIYl4_.jpeg",
+      "bytes": 233473,
+      "sha256": "1fc003ba522ecbdc7efd4b298ee6f31f9cb3677203a64b2ebaadd59e1c650974"
+    },
+    {
+      "path": "assets/hero-ebc-CT2zJOcJ.jpg",
+      "bytes": 240899,
+      "sha256": "01e132583c57753af1451ea783642dc17870ee73a55c8e9fb9cf7a13052bead7"
+    },
+    {
+      "path": "assets/hero-gran-paradiso-BcSdPssV.jpg",
+      "bytes": 1819228,
+      "sha256": "979b02de6c01116ef651466ed14630d738948d7e1aa5e539f164552ddcba80fe"
+    },
+    {
+      "path": "assets/hero-kilimanjaro-D7qU5iYt.jpg",
+      "bytes": 48326,
+      "sha256": "330f1fdcc2164af0b8282a8cc71b14e0a0b3e2edcaf6808d531864dbbc3381d2"
+    },
+    {
+      "path": "assets/hero-matterhorn-Ba5xBHR2.jpg",
+      "bytes": 123677,
+      "sha256": "880b83818371eed8f264e90444400b06ad3bca9dd9f1c69923c186d797d42bc8"
+    },
+    {
+      "path": "assets/hero-mont-blanc-CpbASDWi.jpg",
+      "bytes": 174064,
+      "sha256": "ccd2b371178bf2442e3f6ca37ef9d9c7acbb2602ceaa91a089ea995752ba6cae"
+    },
+    {
+      "path": "assets/hero-summit-gaVkopZC.jpg",
+      "bytes": 261841,
+      "sha256": "d5a7e5f96991dca7fcd52aba072132ac420a5ce0afb9e3ae0c8a8933121d20e9"
+    },
+    {
+      "path": "assets/index-D1bSdWp8.css",
+      "bytes": 156366,
+      "sha256": "6bac4de608538f902d642a3e74ea1d498de3ca8e2e7d4335349d600fc97273e4"
+    },
+    {
+      "path": "assets/index-DlAqxT2I.js",
+      "bytes": 720047,
+      "sha256": "224c57acc3752ccd785abad190a88bf2a442d0580d49fe8a632954a9408a5b30"
+    },
+    {
+      "path": "assets/logo-BFhR14Ez.gif",
+      "bytes": 31146,
+      "sha256": "12eea16ad49a61de7d3f9a7392adb4109907db457bc335f4fdab7f7d0d40c717"
+    },
+    {
+      "path": "favicon.svg",
+      "bytes": 658,
+      "sha256": "a562f56921609c4145f896d274a7b21c721b6138c107322e3c42f61895a22d1b"
+    },
+    {
+      "path": "google8cc53a1e72cfe80b.html",
+      "bytes": 53,
+      "sha256": "7abaf294e66d03ff15843f8ee634324bbb06bb6740ed715de94d6e92cb248f5d"
+    },
+    {
+      "path": "hero-bg.jpeg",
+      "bytes": 6061053,
+      "sha256": "791a26720109be868fb23c2395c584ae826ad49c4fdc1051e4874dc30d3063a2"
+    },
+    {
+      "path": "index.html",
+      "bytes": 3081,
+      "sha256": "b1da1db05e2b1512cc435fd04b276265036254ff6b341586604c0a8c77accb20"
+    },
+    {
+      "path": "mobile-preview.html",
+      "bytes": 1137,
+      "sha256": "b3e33256c6d5f29b8db47875f4fe4f5047ab85f2b603ce14a046d0c8f7c34e5e"
+    },
+    {
+      "path": "opengraph.jpg",
+      "bytes": 92953,
+      "sha256": "fdf411840c0741ed1512c927c2bb916b84c3a4d5677172fc823040b4d2eda7c5"
+    },
+    {
+      "path": "robots.txt",
+      "bytes": 68,
+      "sha256": "39d55e6c8ff6ed88c73274ac4d9518cd0a4cde8ba14048dd21d1144bd959c5ea"
+    },
+    {
+      "path": "sitemap.xml",
+      "bytes": 4296,
+      "sha256": "a397ab0a9d4f0b717b242f9c600c66e4b4980a1069f5a04833ce1e43bcc6ed82"
+    },
+    {
+      "path": "summitready-seo-audit.md",
+      "bytes": 10033,
+      "sha256": "4a38621c9908bad2c134731d5a88e9b15177e82c5e0fab3755bf73612994986c"
+    }
+  ]
+}
