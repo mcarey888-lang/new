@@ -39,9 +39,8 @@ for (const match of indexSource.matchAll(/import\s+(.+?)\s+from\s+"(\.\/[^"]+)";
   if (real.has(path)) continue;
   vi.doMock(`../src/routes/${path.slice(2)}`, () => {
     const empty = express.Router();
-    if (!binding.startsWith("{")) return { default: empty };
-    const exports: Record<string, unknown> = {};
-    for (const name of binding.replace(/[{}]/g, "").split(",").map(s => s.trim())) {
+    const exports: Record<string, unknown> = binding.startsWith("{") ? {} : { default: empty };
+    for (const name of (binding.match(/\{([^}]+)\}/)?.[1] ?? "").split(",").map(s => s.trim()).filter(Boolean)) {
       exports[name] = name === "canonicalRouteRecordsEnabled" ? () => false : empty;
     }
     return exports;
