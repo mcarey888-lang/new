@@ -1040,3 +1040,17 @@ mtime_ms = 1793375175324
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/b312cbbf-7401-45c0-a33a-0d7066ded24f/522dd922-c070-458b-a3cc-c0ae63a6539e"
 storage_version_token = "1793375414484673"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "K8NpLOToykib5EHCxTpAv"
+uri = "file://generated-artifacts/release-review/summitready-combined-review-documents.zip"
+type = "unspecified"
+title = "SummitReady combined release review"
+description = "Reports, real-browser evidence, public-build hashes, exact candidate identity and diff scope. Documents only; source is preserved in local review commits. Nothing deployed."
+logical_id = "5b40aa13-20a3-4683-a806-e27570d83742"
+content_hash = "sha256:3815a46d4e079a2d8f1019ffef2471c8c58c878ce00ba1b2212c16f495fb18b0"
+size = 18487
+mtime_ms = 1793612724800
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/5b40aa13-20a3-4683-a806-e27570d83742/d35e8b5f-9022-4fd0-ad94-410a44708b9a"
+storage_version_token = "1793612730598691"
+content_type = "application/octet-stream"
