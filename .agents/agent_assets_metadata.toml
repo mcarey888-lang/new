@@ -1068,3 +1068,17 @@ mtime_ms = 1793614720644
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/91ab39d6-e9c9-46ca-a34e-32d620a5b21e/291205e7-2c12-4b33-a63c-05827c75a856"
 storage_version_token = "1793614802354581"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "eWpT5AyWjtaRB3LQlKWUN"
+uri = "file://generated-artifacts/release-review-v3/summitready-lifecycle-source-review.zip"
+type = "unspecified"
+title = "SummitReady — newer lifecycle and GPS source review"
+description = "Private workspace review package for candidate 6057d273: exact source identities, separate subscription/GPS patches, implementation and test sources, raw baseline-failure and passing runner logs, checksums and reproducible instructions. Previous package preserved. Not deployed or published publicly."
+logical_id = "ef81d775-6619-4ff3-aaa0-6629f5451244"
+content_hash = "sha256:297fef59b3679dfea3cfbae5ec0631b45267cdcfb12a1df70d1870c14323d5c6"
+size = 9285710
+mtime_ms = 1793617788560
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/ef81d775-6619-4ff3-aaa0-6629f5451244/b9c04269-3552-46bf-9cd0-bc6bff7ec4e2"
+storage_version_token = "1793617898918215"
+content_type = "application/octet-stream"
