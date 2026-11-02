@@ -8,6 +8,7 @@ import { onceMembershipAnalytics } from "@/lib/membershipAnalytics";
 import { logAnalyticsEvent } from "@/lib/analytics";
 import { loadPurchases } from "@/lib/revenuecatSdk";
 import { verifiedTrialDays } from "@/utils/membershipTrial";
+import { createSubscriptionIdentity } from "@/utils/subscriptionIdentity";
 import { MEMBERSHIP, accessFromEntitlements, cachedEntitlementIds, canUseExpedition, tierForPackage, type MembershipTier } from "@workspace/membership";
 
 const REVENUECAT_TEST_API_KEY = process.env.EXPO_PUBLIC_REVENUECAT_TEST_API_KEY;
@@ -20,6 +21,7 @@ export const REVENUECAT_ENTITLEMENT_IDENTIFIER = "premium";
 let configuredPurchasesPromise: ReturnType<typeof loadPurchases> | null = null;
 let identifiedRevenueCatUserId: string | null = null;
 let identityOperation: Promise<void> = Promise.resolve();
+const subscriptionIdentity = createSubscriptionIdentity();
 
 function getRevenueCatApiKey() {
   if (!REVENUECAT_TEST_API_KEY || !REVENUECAT_IOS_API_KEY || !REVENUECAT_ANDROID_API_KEY) {
@@ -67,30 +69,40 @@ export async function initializeRevenueCat(): Promise<void> {
 }
 
 async function identifyRevenueCatUser(userId: string): Promise<void> {
+  const ticket = subscriptionIdentity.capture(userId);
   if (identifiedRevenueCatUserId === userId) return;
   identityOperation = identityOperation.catch(() => {}).then(async () => {
+    subscriptionIdentity.assert(ticket);
     if (identifiedRevenueCatUserId === userId) return;
     const Purchases = await getConfiguredPurchases();
+    subscriptionIdentity.assert(ticket);
+    identifiedRevenueCatUserId = null;
     await Purchases.logIn(userId);
     identifiedRevenueCatUserId = userId;
+    subscriptionIdentity.assert(ticket);
   });
   return identityOperation;
 }
 
 export async function logoutRevenueCat(): Promise<void> {
+  // Fence results immediately, even while SDK logout is pending or fails.
+  subscriptionIdentity.invalidate();
   identityOperation = identityOperation.catch(() => {}).then(async () => {
     if (!configuredPurchasesPromise || !identifiedRevenueCatUserId) return;
+    identifiedRevenueCatUserId = null;
     const Purchases = await configuredPurchasesPromise;
     await Purchases.logOut();
-    identifiedRevenueCatUserId = null;
   });
   return identityOperation;
 }
 
 async function getPurchasesForUser(userId: string | null | undefined) {
   if (!userId) throw new Error("Authentication required for subscription access");
+  const ticket = subscriptionIdentity.capture(userId);
   const Purchases = await getConfiguredPurchases();
+  subscriptionIdentity.assert(ticket);
   await identifyRevenueCatUser(userId);
+  subscriptionIdentity.assert(ticket);
   return Purchases;
 }
 
@@ -102,6 +114,9 @@ function useSubscriptionContext() {
   }, []);
   const queryClient = useQueryClient();
   const { isLoaded: authLoaded, userId } = useAuth();
+  subscriptionIdentity.observe(authLoaded ? userId ?? null : null);
+  const [, refreshIdentity] = useState(0);
+  useEffect(() => subscriptionIdentity.subscribe(() => refreshIdentity(value => value + 1)), []);
   const [sdkReady, setSdkReady] = useState(false);
   const [sdkError, setSdkError] = useState<Error | null>(null);
   const revenueCatUserKey = userId ?? "anonymous";
@@ -140,12 +155,14 @@ function useSubscriptionContext() {
   const customerInfoQuery = useQuery({
     queryKey: customerInfoKey,
     queryFn: async () => {
+      const ticket = subscriptionIdentity.capture(userId);
       const Purchases = await getPurchasesForUser(userId);
       const info = await Purchases.getCustomerInfo();
+      subscriptionIdentity.assert(ticket);
       if (identifiedRevenueCatUserId !== userId) throw new Error("Subscription account changed; retry verification.");
       return info;
     },
-    enabled: sdkReady && !!userId,
+    enabled: sdkReady && subscriptionIdentity.current(userId),
     staleTime: 60 * 1000,
     // Retry while open, without resetting CustomerInfo.requestDate on SDK cache
     // hits. React Query retains the last evidence when a network request fails.
@@ -157,10 +174,12 @@ function useSubscriptionContext() {
   // without it, isSubscribed stays stale until the next manual refetch.
   useEffect(() => {
     if (!sdkReady || !userId) return;
+    const ticket = subscriptionIdentity.capture(userId);
     let active = true;
     let purchases: Awaited<ReturnType<typeof loadPurchases>> | null = null;
     const handler = (info: import("react-native-purchases").CustomerInfo) => {
       if (!active || identifiedRevenueCatUserId !== userId) return;
+      try { subscriptionIdentity.assert(ticket); } catch { return; }
       queryClient.setQueryData(customerInfoKey, info);
     };
     void getPurchasesForUser(userId)
@@ -207,6 +226,7 @@ function useSubscriptionContext() {
 
   const purchaseMutation = useMutation({
     mutationFn: async (packageToPurchase: any) => {
+      const ticket = subscriptionIdentity.capture(userId);
       const Purchases = await getPurchasesForUser(userId);
       const before = accessFromEntitlements(cachedEntitlementIds(customerInfoQuery.data));
       const target = tierForPackage(packageToPurchase?.identifier ?? "",
@@ -221,11 +241,13 @@ function useSubscriptionContext() {
       const { customerInfo } = upgrading && Platform.OS === "android"
         ? await Purchases.purchasePackage(packageToPurchase, null, { oldProductIdentifier: oldProduct! })
         : await Purchases.purchasePackage(packageToPurchase);
-      return { customerInfo, packageToPurchase };
+      subscriptionIdentity.assert(ticket);
+      return { customerInfo, packageToPurchase, ticket };
     },
-    onSuccess: ({ customerInfo, packageToPurchase }) => {
+    onSuccess: ({ customerInfo, packageToPurchase, ticket }) => {
+      subscriptionIdentity.assert(ticket);
       const before = accessFromEntitlements(cachedEntitlementIds(customerInfoQuery.data));
-      queryClient.setQueryData(customerInfoKey, customerInfo);
+      queryClient.setQueryData(["revenuecat", "customer-info", ticket.owner], customerInfo);
       void queryClient.invalidateQueries({ queryKey: ["revenuecat", "intro-eligibility", revenueCatUserKey] });
       const canonicalProduct = (value: string) => value.split(":")[0];
       const entitlement = Object.values(customerInfo.entitlements.active).find(e =>
@@ -254,18 +276,23 @@ function useSubscriptionContext() {
 
   const restoreMutation = useMutation({
     mutationFn: async () => {
+      const ticket = subscriptionIdentity.capture(userId);
       const Purchases = await getPurchasesForUser(userId);
-      return Purchases.restorePurchases();
+      const value = await Purchases.restorePurchases();
+      subscriptionIdentity.assert(ticket);
+      return { value, ticket };
     },
-    onSuccess: (customerInfo) => {
+    onSuccess: ({ value: customerInfo, ticket }) => {
+      subscriptionIdentity.assert(ticket);
       // Set immediately for instant UI update, then force a fresh server fetch
       // to guarantee we have the latest entitlement state.
-      queryClient.setQueryData(customerInfoKey, customerInfo);
+      queryClient.setQueryData(["revenuecat", "customer-info", ticket.owner], customerInfo);
       queryClient.invalidateQueries({ queryKey: customerInfoKey });
     },
   });
 
-  const access = accessFromEntitlements(cachedEntitlementIds(customerInfoQuery.data, accessClock));
+  const access = accessFromEntitlements(subscriptionIdentity.current(userId)
+    ? cachedEntitlementIds(customerInfoQuery.data, accessClock) : []);
   // Legacy callers mean training access, not "any paid tier".
   const isSubscribed = access.training;
   const packagesForTier = (tier: Exclude<MembershipTier, "explore">) => {
@@ -293,8 +320,16 @@ function useSubscriptionContext() {
     offeringsLoading: sdkPending || offeringsQuery.isLoading,
     offeringsError: !!sdkError || offeringsQuery.isError,
     refetchOfferings: offeringsQuery.refetch,
-    purchase: purchaseMutation.mutateAsync,
-    restore: restoreMutation.mutateAsync,
+    purchase: async (pkg: any) => {
+      const result = await purchaseMutation.mutateAsync(pkg);
+      subscriptionIdentity.assert(result.ticket);
+      return { customerInfo: result.customerInfo, packageToPurchase: result.packageToPurchase };
+    },
+    restore: async () => {
+      const result = await restoreMutation.mutateAsync();
+      subscriptionIdentity.assert(result.ticket);
+      return result.value;
+    },
     isPurchasing: purchaseMutation.isPending,
     isRestoring: restoreMutation.isPending,
     refetchCustomerInfo: customerInfoQuery.refetch,
