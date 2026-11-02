@@ -99,6 +99,57 @@ describe("instance-scoped Clerk token storage", () => {
     const token = cache.getToken(CLIENT_KEY);
     await vi.advanceTimersByTimeAsync(2000);
     expect(await token).toBeNull();
+    expect(storage.deleteItemAsync).not.toHaveBeenCalled();
+  });
+
+  it.each(["ios", "android"])("reads the memory fallback after a failed %s native write", async platform => {
+    storage.platform.OS = platform;
+    storage.setItemAsync.mockRejectedValue(new Error("synthetic keychain failure"));
+    const cache = await cacheFor(LIVE);
+    await cache.saveToken(CLIENT_KEY, "synthetic-fallback");
+    expect(await cache.getToken(CLIENT_KEY)).toBe("synthetic-fallback");
+    expect(storage.getItemAsync).not.toHaveBeenCalled();
+    await cache.clearToken(CLIENT_KEY);
+    expect(await cache.getToken(CLIENT_KEY)).toBeNull();
+  });
+
+  it("does not delete an existing credential on a temporary native read failure", async () => {
+    const storedKey = `${clerkTokenStoragePrefix(LIVE)}${CLIENT_KEY}`;
+    storage.values.set(storedKey, "synthetic-durable-token");
+    storage.getItemAsync.mockRejectedValueOnce(new Error("synthetic device locked"));
+    const cache = await cacheFor(LIVE);
+    expect(await cache.getToken(CLIENT_KEY)).toBeNull();
+    expect(storage.values.get(storedKey)).toBe("synthetic-durable-token");
+    expect(storage.deleteItemAsync).not.toHaveBeenCalled();
+    expect(await cache.getToken(CLIENT_KEY)).toBe("synthetic-durable-token");
+  });
+
+  it("keeps a stalled write bounded and reads the same-process fallback", async () => {
+    vi.useFakeTimers();
+    storage.setItemAsync.mockImplementation(() => new Promise(() => {}));
+    const cache = await cacheFor(LIVE);
+    const save = cache.saveToken(CLIENT_KEY, "synthetic-fallback");
+    await vi.advanceTimersByTimeAsync(2000);
+    await save;
+    expect(await cache.getToken(CLIENT_KEY)).toBe("synthetic-fallback");
+  });
+
+  it("does not revive an in-flight read after explicit sign-out", async () => {
+    let resolveRead!: (value: string) => void;
+    storage.getItemAsync.mockImplementation(() => new Promise(resolve => { resolveRead = resolve; }));
+    const cache = await cacheFor(LIVE);
+    const read = cache.getToken(CLIENT_KEY);
+    await cache.clearAll();
+    resolveRead("synthetic-old-token");
+    expect(await read).toBeNull();
+  });
+
+  it("clears fallback credentials on explicit sign-out", async () => {
+    storage.setItemAsync.mockRejectedValue(new Error("synthetic storage failure"));
+    const cache = await cacheFor(LIVE);
+    await cache.saveToken(CLIENT_KEY, "synthetic-fallback");
+    await cache.clearAll();
+    expect(await cache.getToken(CLIENT_KEY)).toBeNull();
   });
 
   it("keeps web credentials in memory without calling native storage", async () => {

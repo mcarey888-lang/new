@@ -27,6 +27,7 @@ import { Stage8Provider } from "@/context/Stage8Context";
 import { SubscriptionProvider } from "@/lib/revenuecat";
 import { logAppOpen, logFirstOpenForReddit } from "@/lib/analytics";
 import { clerkTokenCache } from "@/utils/clerkTokenCache";
+import { scheduleClerkStartupFallback } from "@/utils/clerkStartupFallback";
 import { installGlobalErrorHandler } from "@/utils/globalErrorHandler";
 import { retrySyncOutbox } from "@/utils/syncOutbox";
 import { setAuthTokenGetter, setBaseUrl } from "@workspace/api-client-react";
@@ -99,8 +100,8 @@ function SyncOutboxBridge() {
  * timeout — whichever comes first.
  *
  * Shows a branded loading screen while waiting so the user never sees a blank
- * screen. When the timeout fires we also clear the Clerk token cache so the
- * next launch starts fresh (no stale token to validate → Clerk loads in < 1 s).
+ * screen. Timing out only releases this loading UI; it never clears stored
+ * credentials. Slow/offline startup is not proof a session is invalid.
  *
  * The sign-in / sign-up screens independently guard their submit buttons with
  * !isLoaded so there is no race between this timeout and the auth forms.
@@ -115,19 +116,10 @@ function ClerkLoadedOrTimeout({ children }: { children: React.ReactNode }) {
       setSlowConnection(false);
       return;
     }
-    // After 8 s without a connection, surface the "still connecting" label.
-    const slowTimer = setTimeout(() => setSlowConnection(true), 8000);
-    // After 30 s give up waiting and show the auth screens anyway.
-    const hardTimer = setTimeout(async () => {
-      try {
-        await clerkTokenCache.clearAll();
-      } catch {}
-      setTimedOut(true);
-    }, 30000);
-    return () => {
-      clearTimeout(slowTimer);
-      clearTimeout(hardTimer);
-    };
+    return scheduleClerkStartupFallback(
+      () => setSlowConnection(true),
+      () => setTimedOut(true),
+    );
   }, [isLoaded]);
 
   if (!isLoaded && !timedOut) {

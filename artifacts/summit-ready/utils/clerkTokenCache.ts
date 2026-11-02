@@ -13,6 +13,11 @@ const trackedKeys = new Set<string>();
 // expo-secure-store is unavailable on web — fall back to in-memory storage so
 // Clerk initialises cleanly in web previews without crashing.
 const memStore = new Map<string, string>();
+const revisions = new Map<string, number>();
+
+function changed(key: string): void {
+  revisions.set(key, (revisions.get(key) ?? 0) + 1);
+}
 
 function storageKey(key: string): string {
   return `${STORAGE_PREFIX}${key}`;
@@ -32,31 +37,40 @@ function withStorageTimeout<T>(operation: Promise<T>): Promise<T> {
 export const clerkTokenCache = {
   getToken: async (key: string): Promise<string | null> => {
     trackedKeys.add(key);
-    if (Platform.OS === "web") return memStore.get(key) ?? null;
+    if (Platform.OS === "web" || memStore.has(key)) return memStore.get(key) ?? null;
+    const revision = revisions.get(key) ?? 0;
     try {
-      return await withStorageTimeout(
+      const stored = await withStorageTimeout(
         SecureStore.getItemAsync(storageKey(key), OPTS),
       );
+      // A read started before sign-out or a newer save must not revive an old
+      // credential when its native operation finally resolves.
+      return (revisions.get(key) ?? 0) === revision ? stored : memStore.get(key) ?? null;
     } catch {
-      void SecureStore.deleteItemAsync(storageKey(key), OPTS).catch(() => {});
-      return null;
+      // Storage failure/timeout is not evidence of an invalid Clerk credential.
+      // Keep durable storage intact; only explicit clear/sign-out deletes it.
+      return memStore.get(key) ?? null;
     }
   },
 
   saveToken: async (key: string, token: string): Promise<void> => {
     trackedKeys.add(key);
-    if (Platform.OS === "web") { memStore.set(key, token); return; }
+    changed(key);
+    // Also read this same-process fallback on native, not only on web.
+    memStore.set(key, token);
+    if (Platform.OS === "web") return;
     try {
       await withStorageTimeout(
         SecureStore.setItemAsync(storageKey(key), token, OPTS),
       );
     } catch {
-      // Store failed (e.g. device has no passcode set); fall back to memory.
-      memStore.set(key, token);
+      // Same-process token remains usable; durable login cannot be guaranteed
+      // across process restarts while the OS credential store is unavailable.
     }
   },
 
   clearToken: async (key: string): Promise<void> => {
+    changed(key);
     memStore.delete(key);
     trackedKeys.delete(key);
     if (Platform.OS === "web") return;
@@ -69,6 +83,10 @@ export const clerkTokenCache = {
 
   clearAll: async (): Promise<void> => {
     const keys = [...trackedKeys];
+    // Fence in-flight reads and drop in-memory credentials before awaiting IO.
+    for (const key of keys) changed(key);
+    memStore.clear();
+    trackedKeys.clear();
     if (Platform.OS !== "web") {
       await Promise.allSettled(
         keys.map((k) =>
@@ -78,7 +96,5 @@ export const clerkTokenCache = {
         ),
       );
     }
-    memStore.clear();
-    trackedKeys.clear();
   },
 };
