@@ -33,7 +33,7 @@ vi.mock("@workspace/db", async () => ({
 // Import the REAL routing index, actual membership middleware/service and paid
 // handlers. Only unrelated routers and the erasure fence are isolated out.
 const indexSource = readFileSync(new URL("../src/routes/index.ts", import.meta.url), "utf8");
-const real = new Set(["./coach", "./adjust-plan", "./alpine", "./virtual-expedition"]);
+const real = new Set(["./coach", "./adjust-plan", "./alpine", "./virtual-expedition", "./hills-unified"]);
 for (const match of indexSource.matchAll(/import\s+(.+?)\s+from\s+"(\.\/[^"]+)";/g)) {
   const [, binding, path] = match;
   if (real.has(path)) continue;
