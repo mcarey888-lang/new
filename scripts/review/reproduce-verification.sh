@@ -8,7 +8,7 @@ run 04-library-types pnpm exec tsc --build lib/membership lib/db lib/api-zod lib
 run 05-selected-regressions pnpm --dir artifacts/summit-ready exec vitest run --config ../../scripts/review/verification.vitest.ts \
   artifacts/summit-ready/utils/subscriptionListenerMounted.test.ts \
   artifacts/summit-ready/utils/recordingWarningMounted.test.ts \
-  artifacts/api-server/src/__tests__/recordingHandlerLostAck.test.ts \
+  artifacts/api-server/review-tests/recordingHandlerLostAck.test.ts \
   artifacts/summit-ready/utils/subscriptionCompletion.test.ts \
   artifacts/summit-ready/utils/subscriptionIdentity.test.ts \
   artifacts/summit-ready/utils/backgroundGpsDiagnostics.test.ts \

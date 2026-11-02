@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@workspace/db", () => ({ db: h.db }));
 vi.mock("@clerk/express", () => ({ getAuth: (req: any) => ({ userId: req.syntheticOwner }) }));
-vi.mock("../middlewares/requireAuth.js", () => ({
+vi.mock("../src/middlewares/requireAuth.js", () => ({
   requireAuth: () => (req: any, res: any, next: () => void) =>
     req.syntheticOwner ? next() : res.status(401).json({ error: "Authentication required" }),
 }));
@@ -17,14 +17,12 @@ vi.mock("@react-native-async-storage/async-storage", () => ({ default: {
   setItem: async (key: string, value: string) => { h.local.set(key, value); },
   removeItem: async (key: string) => { h.local.delete(key); },
 } }));
-vi.mock("../../../summit-ready/lib/query-client", () => ({
-  getApiUrl: () => "https://synthetic.invalid/",
-}));
-import router from "../routes/recorded-hikes";
+import router from "../src/routes/recorded-hikes";
 import { recordedHikeBackups } from "@workspace/db/schema";
 import { enqueueSyncPending, readOutbox, retrySyncOutbox, privateHikeBackupStatus } from
-  "../../../summit-ready/utils/syncOutbox";
+  "../../summit-ready/utils/syncOutbox";
 
+// Cross-artifact verification intentionally lives outside API src/rootDir.
 // Execute actual Express route middleware + handler. No socket, SQL engine,
 // provider or network. Only persistence/auth transport edges are synthetic.
 const put = (router as any).stack.find((layer: any) => layer.route?.path === "/recorded-hikes" &&
