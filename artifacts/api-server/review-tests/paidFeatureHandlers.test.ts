@@ -8,6 +8,7 @@ const effects = vi.hoisted(() => ({
   owner: null as string | null, tier: "free", unavailable: false,
   expiry: 0, revoked: false,
   canonical: vi.fn(),
+  log: vi.fn(), readFailure: false, writeFailure: false,
 }));
 vi.mock("@clerk/express", () => ({
   getAuth: () => ({ userId: effects.owner }),
@@ -25,12 +26,17 @@ vi.mock("@workspace/db", async () => ({
   db: {
     select: () => {
       effects.reads();
-      const query: any = { from: () => query, where: () => query, limit: async () => [] };
+      const query: any = { from: () => query, where: () => query, limit: async () => {
+        if (effects.readFailure) throw new Error("synthetic-private-storage-detail");
+        return [];
+      } };
       return query;
     },
     insert: () => {
       effects.writes();
-      return { values: () => ({ onConflictDoUpdate: async () => undefined }) };
+      return { values: () => ({ onConflictDoUpdate: async () => {
+        if (effects.writeFailure) throw new Error("synthetic-private-storage-detail");
+      } }) };
     },
   },
 }));
@@ -64,6 +70,7 @@ beforeEach(async () => {
   effects.tier = "pro";
   effects.unavailable = false;
   effects.revoked = false;
+  effects.readFailure = false; effects.writeFailure = false;
   effects.expiry = Date.now() + 60_000;
   effects.canonical.mockResolvedValue(null);
   vi.stubEnv("NODE_ENV", "production");
@@ -105,6 +112,10 @@ beforeEach(async () => {
   const { default: router } = await import("../src/routes/index");
   const app = express();
   app.use(express.json());
+  app.use((req, _res, next) => {
+    (req as any).log = { info: effects.log, warn: effects.log, error: effects.log };
+    next();
+  });
   app.use("/api", router);
   server = await new Promise(resolve => {
     const listening = app.listen(0, "127.0.0.1", () => resolve(listening));
@@ -174,7 +185,29 @@ describe("production paid route wiring, real gate/service/handlers with syntheti
     });
     expect(result.status).toBe(500);
     expect(JSON.stringify(result.body)).not.toContain(privateFixture);
+    expect(JSON.stringify(effects.log.mock.calls)).not.toContain(privateFixture);
     expect(effects.ai).not.toHaveBeenCalled();
     expect(effects.writes).not.toHaveBeenCalled();
+  });
+  it.each(["/coach-assessment", "/coach-ask", "/adjust-plan", "/alpine-assessment"])(
+    "%s provider exception is observable without exposing private diagnostics", async path => {
+      const marker = "synthetic-private-provider-detail";
+      effects.ai.mockRejectedValue(new Error(marker));
+      const result = await call(path, { summitGoal: goal, mountainName: "Synthetic summit",
+        question: "Synthetic question", remainingWeeks: [] });
+      expect(result.status).toBe(500);
+      expect(JSON.stringify(result.body)).not.toContain(marker);
+      expect(effects.log).toHaveBeenCalled();
+      expect(JSON.stringify(effects.log.mock.calls)).not.toContain(marker);
+      expect(effects.writes).not.toHaveBeenCalled();
+    });
+  it.each(["read", "write"])("alpine cache %s failure preserves a valid assessment and safe warning", async mode => {
+    effects.readFailure = mode === "read"; effects.writeFailure = mode === "write";
+    const result = await call("/alpine-assessment", { mountainName: "Synthetic summit" });
+    expect(result.status).toBe(200);
+    expect(effects.ai).toHaveBeenCalledOnce();
+    expect(effects.log).toHaveBeenCalled();
+    expect(JSON.stringify(effects.log.mock.calls)).not.toContain("synthetic-private-storage-detail");
+    expect(result.body).not.toHaveProperty("cached");
   });
 });
