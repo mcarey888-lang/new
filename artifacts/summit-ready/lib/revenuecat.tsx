@@ -177,10 +177,14 @@ function useSubscriptionContext() {
     const ticket = subscriptionIdentity.capture(userId);
     let active = true;
     let purchases: Awaited<ReturnType<typeof loadPurchases>> | null = null;
-    const handler = (info: import("react-native-purchases").CustomerInfo) => {
+    const handler = () => {
       if (!active || identifiedRevenueCatUserId !== userId) return;
       try { subscriptionIdentity.assert(ticket); } catch { return; }
-      queryClient.setQueryData(customerInfoKey, info);
+      // SDK broadcasts carry no reliable *current* Clerk owner. A queued old
+      // account event may reach the newly registered listener after a switch;
+      // originalAppUserId may also be an alias. Treat events only as hints and
+      // re-read through the identity-fenced query instead of caching the payload.
+      void queryClient.invalidateQueries({ queryKey: customerInfoKey, exact: true });
     };
     void getPurchasesForUser(userId)
       .then((Purchases) => {

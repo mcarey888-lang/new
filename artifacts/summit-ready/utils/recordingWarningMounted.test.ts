@@ -117,6 +117,35 @@ describe.each(expressions.map((expression, i) => [i === 0 ? "finished" : "record
       expect(mounted()).not.toContain(GPS_WARNING_TEXT);
     });
 
+    it("does not show a warning from the prior route for the same account", async () => {
+      await fail("point-storage-error");
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      expect(mounted()).toContain(GPS_WARNING_TEXT);
+      current = { userId: "warning-a", routeId: "route-b" };
+      await update("warning-a", "route-b");
+      expect(mounted()).not.toContain(GPS_WARNING_TEXT);
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      expect(mounted()).not.toContain(GPS_WARNING_TEXT);
+    });
+
+    it("does not let a delayed dismissal clear another owner's warning", async () => {
+      await fail("point-storage-error");
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      const delayed = deferred<void>();
+      vi.spyOn(gps, "dismiss").mockReturnValueOnce(delayed.promise);
+      const buttons = tree.root.findAllByType("Touch" as any);
+      // The finished branch has no dismissal control; exercise its actual
+      // visibility gate while the other recording owns an outstanding dismiss.
+      if (buttons.length) await act(async () => { buttons[0].props.onPress(); });
+      current = { userId: "warning-b", routeId: "route-b" };
+      await update("warning-b", "route-b");
+      await fail("background-task-error");
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      expect(mounted()).toContain(GPS_WARNING_TEXT);
+      await act(async () => { delayed.resolve(); });
+      expect(mounted()).toContain(GPS_WARNING_TEXT);
+    });
+
     it("defers visibility while backgrounded and refreshes on foreground without repeated reports", async () => {
       appState.currentState = "background";
       await fail("background-task-error");
