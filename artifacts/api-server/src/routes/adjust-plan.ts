@@ -112,10 +112,9 @@ Adjust the remaining weeks based on the ${rate}% completion rate.`.trim();
 
     const validated = AdjustResponseSchema.parse(parsed);
     res.json(validated);
-  } catch (err) {
-    req.log.error({ err }, "Plan adjustment failed");
-    const msg = err instanceof Error ? err.message : "Unknown error";
-    res.status(500).json({ error: `Adjustment failed: ${msg}` });
+  } catch {
+    req.log.error({ code: "PLAN_ADJUSTMENT_FAILED" }, "Plan adjustment failed");
+    res.status(500).json({ error: "Plan adjustment unavailable", code: "PLAN_ADJUSTMENT_FAILED" });
   }
 });
 

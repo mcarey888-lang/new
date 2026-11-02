@@ -141,10 +141,9 @@ Give an honest coaching assessment.`.trim();
     const validated = CoachResponseSchema.parse(parsed);
     coachCache.set(cacheKey, { data: validated, ts: Date.now() });
     res.json(validated);
-  } catch (err) {
-    req.log.error({ err }, "Coach assessment failed");
-    const msg = err instanceof Error ? err.message : "Unknown error";
-    res.status(500).json({ error: `Coach failed: ${msg}` });
+  } catch {
+    req.log.error({ code: "COACH_ASSESSMENT_FAILED" }, "Coach assessment failed");
+    res.status(500).json({ error: "Coach unavailable", code: "COACH_ASSESSMENT_FAILED" });
   }
 });
 
@@ -194,8 +193,8 @@ router.post("/coach-ask", async (req, res) => {
       return;
     }
     res.json({ answer });
-  } catch (err) {
-    req.log.error({ err }, "Coach ask failed");
+  } catch {
+    req.log.error({ code: "COACH_ASK_FAILED" }, "Coach ask failed");
     res.status(500).json({ error: "Coach unavailable" });
   }
 });

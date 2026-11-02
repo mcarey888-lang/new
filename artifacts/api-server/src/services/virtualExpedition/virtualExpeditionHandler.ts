@@ -1372,9 +1372,13 @@ export function createVirtualExpeditionHandler(
       return res.json(dependencies.transformResult ? dependencies.transformResult(result) : result);
     } catch (error) {
       timings.total = Math.round(performance.now() - startedAt);
-      log?.error?.({ err: error, timingsMs: timings }, "virtual-expedition failed");
-      const message = error instanceof Error ? error.message : "Unknown error";
-      return res.status(500).json({ error: `Virtual expedition failed: ${message}` });
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Please check your expedition search details.", code: "INVALID_EXPEDITION_INPUT" });
+      }
+      // Provider errors can contain credentials, request content or coordinates.
+      // Keep a useful failure event without serializing the raw error or input.
+      log?.error?.({ code: "VIRTUAL_EXPEDITION_FAILED", timingsMs: timings }, "virtual-expedition failed");
+      return res.status(500).json({ error: "Your expedition could not be prepared. Please retry.", code: "VIRTUAL_EXPEDITION_FAILED" });
     }
   };
 }
