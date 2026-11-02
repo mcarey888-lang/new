@@ -432,6 +432,7 @@ export function createVirtualExpeditionHandler(
       };
     }).log;
 
+    let parsingRequest = true;
     try {
       const input = z.object({
         mode: z.enum(["automatic", "manual", "manual_builder"]).optional().default("automatic"),
@@ -457,6 +458,7 @@ export function createVirtualExpeditionHandler(
           routeIdentityKey: z.string().trim().min(1).max(240),
         })).max(32).optional().default([]),
       }).parse(req.body);
+      parsingRequest = false;
       const manualMode = input.mode !== "automatic" || input.manualBuilder
         || input.builderMode === "manual";
       const userLocation = normalizeLocation(input.userLocation);
@@ -1372,7 +1374,7 @@ export function createVirtualExpeditionHandler(
       return res.json(dependencies.transformResult ? dependencies.transformResult(result) : result);
     } catch (error) {
       timings.total = Math.round(performance.now() - startedAt);
-      if (error instanceof z.ZodError) {
+      if (parsingRequest && error instanceof z.ZodError) {
         return res.status(400).json({ error: "Please check your expedition search details.", code: "INVALID_EXPEDITION_INPUT" });
       }
       // Provider errors can contain credentials, request content or coordinates.
