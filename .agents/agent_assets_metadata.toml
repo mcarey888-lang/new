@@ -1096,3 +1096,17 @@ mtime_ms = 1793621351867
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/b2eabca6-1fb1-41c3-9f4c-f4fcf59da200/19984913-f722-4e5d-a0cc-5da1afe795c7"
 storage_version_token = "1793621365966044"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "IRxAHiyAqqGIeWoJMsI8I"
+uri = "file://generated-artifacts/release-review-v5/summitready-portable-release-review.zip"
+type = "unspecified"
+title = "SummitReady — portable release source and history review"
+description = "Private review package for candidate da016777: sanitized self-contained source history, prior consolidated evidence, raw tests, Clerk/GitHub findings and synchronization plan. Not deployed."
+logical_id = "c7b89946-a1f6-49da-b638-c7fbcf7f8749"
+content_hash = "sha256:b2d7c87eeb214665508ed5d42c0a71d3c327a47339e916f8b72f150661aab7a9"
+size = 16742771
+mtime_ms = 1793636258776
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/c7b89946-a1f6-49da-b638-c7fbcf7f8749/ceb26e00-a2df-49b4-a0b1-f3bab8fe4b43"
+storage_version_token = "1793636289544485"
+content_type = "application/octet-stream"
