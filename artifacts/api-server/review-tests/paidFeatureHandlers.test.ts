@@ -138,6 +138,10 @@ function call(path: string, body: unknown = {}) {
     req.on("error", reject); req.end(JSON.stringify(body));
   });
 }
+function diagnosticBytes() {
+  return JSON.stringify(effects.log.mock.calls, (_key, value) =>
+    value instanceof Error ? { message: value.message, stack: value.stack } : value);
+}
 const goal = { mountainName: "Synthetic summit", elevationGain: 1200, distance: 8,
   difficulty: "hard", fitnessLevel: "moderate", summitDate: "2027-06-01", trainingDaysPerWeek: 3 };
 const paths = ["/coach-assessment", "/coach-ask", "/adjust-plan", "/alpine-assessment", "/virtual-expedition"];
@@ -185,7 +189,7 @@ describe("production paid route wiring, real gate/service/handlers with syntheti
     });
     expect(result.status).toBe(500);
     expect(JSON.stringify(result.body)).not.toContain(privateFixture);
-    expect(JSON.stringify(effects.log.mock.calls)).not.toContain(privateFixture);
+    expect(diagnosticBytes()).not.toContain(privateFixture);
     expect(effects.ai).not.toHaveBeenCalled();
     expect(effects.writes).not.toHaveBeenCalled();
   });
@@ -198,7 +202,7 @@ describe("production paid route wiring, real gate/service/handlers with syntheti
       expect(result.status).toBe(500);
       expect(JSON.stringify(result.body)).not.toContain(marker);
       expect(effects.log).toHaveBeenCalled();
-      expect(JSON.stringify(effects.log.mock.calls)).not.toContain(marker);
+      expect(diagnosticBytes()).not.toContain(marker);
       expect(effects.writes).not.toHaveBeenCalled();
     });
   it.each(["read", "write"])("alpine cache %s failure preserves a valid assessment and safe warning", async mode => {
@@ -207,7 +211,7 @@ describe("production paid route wiring, real gate/service/handlers with syntheti
     expect(result.status).toBe(200);
     expect(effects.ai).toHaveBeenCalledOnce();
     expect(effects.log).toHaveBeenCalled();
-    expect(JSON.stringify(effects.log.mock.calls)).not.toContain("synthetic-private-storage-detail");
+    expect(diagnosticBytes()).not.toContain("synthetic-private-storage-detail");
     expect(result.body).not.toHaveProperty("cached");
   });
 });
