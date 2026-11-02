@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Lock, Eye, EyeOff } from "lucide-react";
-
-const SESSION_KEY = "summit_admin_auth";
-const CORRECT_KEY = import.meta.env.VITE_ADMIN_KEY ?? "summitadmin2025";
+import { forgetAdminKey, rememberAdminKey, storedAdminKey, verifyAdminKey } from "../lib/adminAccess";
 
 interface AdminGuardProps {
   children: React.ReactNode;
@@ -10,33 +8,42 @@ interface AdminGuardProps {
 }
 
 /**
- * Gates access to admin pages behind a password prompt.
- * The entered key is held in sessionStorage so re-opening the same tab
- * doesn't require re-entry, but closing the browser clears it.
- *
- * Set VITE_ADMIN_KEY in environment variables to change the password.
+ * Server verifies the existing administrator key before mounting internal tools.
+ * No administrator secret or fallback password is compiled into the website.
  */
 export function AdminGuard({ children, title = "Admin Area" }: AdminGuardProps) {
   const [authed, setAuthed] = useState(false);
   const [input, setInput] = useState("");
   const [error, setError] = useState("");
   const [showPw, setShowPw] = useState(false);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
-    if (sessionStorage.getItem(SESSION_KEY) === CORRECT_KEY) {
-      setAuthed(true);
-    }
+    let active = true;
+    const key = storedAdminKey();
+    if (!key) return;
+    setChecking(true);
+    void verifyAdminKey(key).then(() => { if (active) setAuthed(true); })
+      .catch(() => { forgetAdminKey(); })
+      .finally(() => { if (active) setChecking(false); });
+    return () => { active = false; };
   }, []);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (input === CORRECT_KEY) {
-      sessionStorage.setItem(SESSION_KEY, CORRECT_KEY);
+    if (checking || !input) return;
+    setChecking(true);
+    try {
+      await verifyAdminKey(input);
+      rememberAdminKey(input);
       setAuthed(true);
       setError("");
-    } else {
-      setError("Incorrect access key.");
       setInput("");
+    } catch (failure) {
+      forgetAdminKey();
+      setError(failure instanceof Error ? failure.message : "Administrator verification failed.");
+    } finally {
+      setChecking(false);
     }
   }
 
@@ -80,9 +87,10 @@ export function AdminGuard({ children, title = "Admin Area" }: AdminGuardProps) 
 
           <button
             type="submit"
+            disabled={checking || !input}
             className="w-full bg-green-600 hover:bg-green-500 text-white font-semibold py-3 rounded-lg transition-colors"
           >
-            Unlock
+            {checking ? "Verifying…" : "Unlock"}
           </button>
         </form>
       </div>

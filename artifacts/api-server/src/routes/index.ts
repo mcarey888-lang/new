@@ -50,8 +50,16 @@ import communityRouter from "./community";
 import { requireAuth } from "../middlewares/requireAuth";
 import { requireMembership } from "../middlewares/requireMembership";
 import { membershipRouter } from "./membership";
+import { requireAdminKey } from "../middlewares/requireAdminKey";
+import { verificationAdminAuthorization } from "../middlewares/verificationAdminAuthorization";
 
 const router: IRouter = Router();
+router.use(verificationAdminAuthorization);
+// Non-sensitive challenge for the existing internal admin-key interface.
+router.get("/admin/access", requireAdminKey, (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ authorized: true });
+});
 
 router.use(privacyDeletionFence);
 router.use(membershipRouter);
@@ -134,10 +142,9 @@ router.use(canonicalHistoryRouter);
 router.use("/user", requireAuth({ json: true }));
 router.use(userRouter);
 
-// Mountain verification and admin pages are called from the landing site which
-// has no Clerk session. They are protected by rate limiting + CORS + a
-// frontend key-prompt (AdminGuard component). requireAuth is intentionally NOT
-// applied here to avoid breaking the internal admin UI.
+// Internal verification tools use the established server-validated admin key,
+// not a frontend prompt, CORS, or ordinary Clerk user authentication.
+// Each verification router enforces the guard before any handler.
 router.use(mountainVerificationRouter);
 router.use("/admin/hill-verification", hillVerificationAdminRouter);
 

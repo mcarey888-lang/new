@@ -3,8 +3,10 @@ import { z } from "zod";
 import { db } from "@workspace/db";
 import { mountainVerificationTests } from "@workspace/db/schema";
 import { desc, eq } from "drizzle-orm";
+import { requireAdminKey } from "../middlewares/requireAdminKey";
 
 const router: IRouter = Router();
+router.use(["/mountain-verification-test", "/mountain-verification-results"], requireAdminKey);
 
 // ── Geo helpers ────────────────────────────────────────────────────────────
 

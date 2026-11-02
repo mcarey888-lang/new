@@ -7,8 +7,12 @@ import {
   hillVerificationStats,
 } from "@workspace/db/schema";
 import { eq, desc, and, gte, sql } from "drizzle-orm";
+import { requireAdminKey } from "../middlewares/requireAdminKey";
 
 const router: IRouter = Router();
+// Authentication alone is not administrator authorization. Guard the router
+// before any handler can query or change another user's verification evidence.
+router.use(requireAdminKey);
 
 // ── GET /api/admin/hill-verification/sessions ────────────────────────────────
 // Returns recent tracked hill sessions for admin review

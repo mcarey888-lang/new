@@ -7,6 +7,7 @@ import { createExpeditionCatalogueLimiter, isExpeditionCatalogueRead } from "./m
 import pinoHttp from "pino-http";
 import { clerkMiddleware } from "@clerk/express";
 import router from "./routes";
+import { verificationAdminAuthorization } from "./middlewares/verificationAdminAuthorization";
 import { logger } from "./lib/logger";
 const app: Express = express();
 
@@ -230,6 +231,7 @@ app.use("/api/atlas/bulk",                   aiLimiter);
 
 // ── Clerk auth — parses JWT from Authorization header for all routes ──────────
 // requireAuth() is applied per-router in routes/index.ts for protected routes.
+app.use("/api", verificationAdminAuthorization);
 app.use(clerkMiddleware());
 
 mountRequestBodyParsers(app);
