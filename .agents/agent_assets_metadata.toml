@@ -1082,3 +1082,17 @@ mtime_ms = 1793617788560
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/ef81d775-6619-4ff3-aaa0-6629f5451244/b9c04269-3552-46bf-9cd0-bc6bff7ec4e2"
 storage_version_token = "1793617898918215"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "L7ga7rB3jsyFDHkChgAmB"
+uri = "file://generated-artifacts/release-review-v4/summitready-consolidated-source-review.zip"
+type = "unspecified"
+title = "SummitReady — consolidated isolated source review"
+description = "Undeployed candidate bbdcad182ac287a19f2313a737d1a42fa8557d51. Full source delta/context, corrected SDK listener, clean-state selected test evidence, historical admin/browser/HTTP evidence, reproduction instructions and remaining acceptance checklist."
+logical_id = "b2eabca6-1fb1-41c3-9f4c-f4fcf59da200"
+content_hash = "sha256:bdf33bb3e778d7eb437023208fdc4634b9672d014f5e7397a6925d6ddd9e92e4"
+size = 9589045
+mtime_ms = 1793621351867
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/b2eabca6-1fb1-41c3-9f4c-f4fcf59da200/19984913-f722-4e5d-a0cc-5da1afe795c7"
+storage_version_token = "1793621365966044"
+content_type = "application/octet-stream"
