@@ -1124,3 +1124,17 @@ mtime_ms = 1793637310405
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/20213c3b-4098-4a4c-b926-7e1cabdc50ee/f2fa4582-4bcd-4526-a696-d160a861a513"
 storage_version_token = "1793637321829546"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "IQESWD7JR4vH4HU8YdlKC"
+uri = "file://generated-artifacts/release-review-v6/SummitReady-ALPINE-LOGGING-d99d0a63e20d-SOURCE-HISTORY.zip"
+type = "unspecified"
+title = "NEW — SummitReady alpine logging review d99d0a63 — 23,785,164 bytes"
+description = "Undeployed successor d99d0a63e20d50533a0ff290af9418fdd61142e6. Narrow two-line production patch, regression sources/raw results, 36 sanitized history snapshots and prior review evidence. SHA-256 1fd27dad923c5b9db0aa4e370325dd24b3ac3a09d228a31fa388dbc5f3e822fc. Archive verified locally; Library download readback unavailable."
+logical_id = "6a8f672c-d4b1-4c8f-ae99-53507b007233"
+content_hash = "sha256:1fd27dad923c5b9db0aa4e370325dd24b3ac3a09d228a31fa388dbc5f3e822fc"
+size = 23785164
+mtime_ms = 1793641178061
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/6a8f672c-d4b1-4c8f-ae99-53507b007233/e384aa4a-f22e-4b7a-847c-f2a8d2d3ee2b"
+storage_version_token = "1793641211512001"
+content_type = "application/octet-stream"
