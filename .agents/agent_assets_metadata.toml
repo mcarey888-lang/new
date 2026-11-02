@@ -1054,3 +1054,17 @@ mtime_ms = 1793612724800
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/5b40aa13-20a3-4683-a806-e27570d83742/d35e8b5f-9022-4fd0-ad94-410a44708b9a"
 storage_version_token = "1793612730598691"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "liDUTy1LEQkZEaxDecxWJ"
+uri = "file://generated-artifacts/release-review-v2/summitready-second-candidate-source-review.zip"
+type = "unspecified"
+title = "SummitReady second candidate — source review package"
+description = "Private workspace review download: source patches, complete before/after files, test/context sources, new raw runner logs, HTTP/browser evidence, hashes and reproduction instructions. Credential elisions are documented. Nothing deployed or pushed."
+logical_id = "91ab39d6-e9c9-46ca-a34e-32d620a5b21e"
+content_hash = "sha256:43158d975827462e5774126d56397924f35dee2990c62d4a834de1d4dcd5eb8d"
+size = 9184004
+mtime_ms = 1793614720644
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/91ab39d6-e9c9-46ca-a34e-32d620a5b21e/291205e7-2c12-4b33-a63c-05827c75a856"
+storage_version_token = "1793614802354581"
+content_type = "application/octet-stream"
