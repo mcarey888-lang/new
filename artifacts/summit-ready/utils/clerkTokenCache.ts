@@ -60,7 +60,12 @@ export const clerkTokenCache = {
       );
       // A read started before sign-out or a newer save must not revive an old
       // credential when its native operation finally resolves.
-      return (revisions.get(key) ?? 0) === revision ? stored : memStore.get(key) ?? null;
+      if ((revisions.get(key) ?? 0) !== revision) return memStore.get(key) ?? null;
+      // A restored credential needs the same transient-storage protection as
+      // a freshly saved one. Populate memory only after the revision check:
+      // delayed reads must never resurrect a signed-out or switched account.
+      if (stored !== null) memStore.set(key, stored);
+      return stored;
     } catch {
       // Storage failure/timeout is not evidence of an invalid Clerk credential.
       // Keep durable storage intact; only explicit clear/sign-out deletes it.
