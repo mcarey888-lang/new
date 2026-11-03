@@ -95,8 +95,8 @@ router.post("/alpine-assessment", async (req, res) => {
         return;
       }
     }
-  } catch (err) {
-    req.log.warn({ err }, "Alpine cache read failed, falling back to AI");
+  } catch {
+    req.log.warn({ code: "ALPINE_CACHE_READ_FAILED" }, "Alpine cache read failed, falling back to AI");
   }
 
   try {
@@ -114,7 +114,7 @@ router.post("/alpine-assessment", async (req, res) => {
 
     const content = response.choices?.[0]?.message?.content;
     if (!content) {
-      req.log.error({ response: JSON.stringify(response).slice(0, 400) }, "Empty content from OpenAI");
+      req.log.error({ code: "ALPINE_AI_CONTENT_EMPTY" }, "Empty content from OpenAI");
       res.status(500).json({ error: "No response from AI" });
       return;
     }
@@ -130,7 +130,7 @@ router.post("/alpine-assessment", async (req, res) => {
     } catch {
       const match = cleaned.match(/\{[\s\S]*\}/);
       if (!match) {
-        req.log.error({ content: content.slice(0, 300) }, "Could not extract JSON from alpine response");
+        req.log.error({ code: "ALPINE_AI_JSON_NOT_FOUND" }, "Could not extract JSON from alpine response");
         res.status(500).json({ error: "Could not parse assessment" });
         return;
       }
@@ -158,15 +158,14 @@ router.post("/alpine-assessment", async (req, res) => {
           target: cachedAlpine.slug,
           set: { data: JSON.stringify(validated), cachedAt: new Date() },
         });
-    } catch (err) {
-      req.log.warn({ err }, "Alpine cache write failed");
+    } catch {
+      req.log.warn({ code: "ALPINE_CACHE_WRITE_FAILED" }, "Alpine cache write failed");
     }
 
     res.json(validated);
-  } catch (err) {
-    req.log.error({ err }, "Alpine assessment failed");
-    const msg = err instanceof Error ? err.message : "Unknown error";
-    res.status(500).json({ error: `Assessment failed: ${msg}` });
+  } catch {
+    req.log.error({ code: "ALPINE_ASSESSMENT_FAILED" }, "Alpine assessment failed");
+    res.status(500).json({ error: "Assessment unavailable", code: "ALPINE_ASSESSMENT_FAILED" });
   }
 });
 
