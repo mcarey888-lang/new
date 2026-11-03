@@ -121,6 +121,9 @@ export function selectReadinessNextAction(
   context: ReadinessActionContext,
 ): ReadinessNextAction | undefined {
   const { result } = context;
+  // A questionnaire baseline does not establish pillar gaps or a defensible
+  // activity-based projection. The real training plan still supplies sessions.
+  if (result.state === "estimated") return undefined;
   if (result.state === "unavailable") return undefined;
   const overloadDetected = context.overloadDetected === true;
   const candidates = [...context.candidates].sort((left, right) =>

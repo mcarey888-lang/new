@@ -8,7 +8,8 @@ export function createReadinessInput(
   summitGoal: SummitGoal,
   sessions: Session[],
   exploreHikes: ExploreHike[],
-  trainingPlan: TrainingWeek[]
+  trainingPlan: TrainingWeek[],
+  options: { includeProfileEstimate?: boolean } = {},
 ): ReadinessInput {
   const targetDemand = resolveReadinessTargetDemand({
     goal: releasedGoalMetadataFromSummitGoal(summitGoal),
@@ -63,6 +64,9 @@ export function createReadinessInput(
     asOf,
     target: targetDemand.target,
     evidence,
+    // No assessment timestamp is stored on legacy goals: do not backdate this
+    // profile into reconstructed history or use it as an activity.
+    fitnessBaseline: options.includeProfileEstimate === false ? undefined : summitGoal.fitnessBaseline,
     plan: {
       plannedSessionCount: trainingPlan.flatMap(w => w.sessions).length,
     }

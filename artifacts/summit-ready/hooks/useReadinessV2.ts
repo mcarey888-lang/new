@@ -35,10 +35,11 @@ export function useReadinessV2() {
       summitGoal,
       sessions,
       exploreHikes,
-      trainingPlan
+      trainingPlan,
+      { includeProfileEstimate: false },
     );
     const result7DaysAgo = evaluateReadiness(input7DaysAgo);
-    const trend = result.overallScore !== null && result7DaysAgo.overallScore !== null 
+    const trend = result.state !== "estimated" && result.overallScore !== null && result7DaysAgo.overallScore !== null
       ? result.overallScore - result7DaysAgo.overallScore 
       : null;
 

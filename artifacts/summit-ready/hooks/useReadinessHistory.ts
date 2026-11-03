@@ -40,6 +40,7 @@ export function useReadinessHistory(period: HistoryPeriod): ReadinessHistorySeri
       evaluate: (asOfIso) => {
         const input = createReadinessInput(
           ownerId, asOfIso, summitGoal, sessions, exploreHikes, trainingPlan,
+          { includeProfileEstimate: false },
         );
         return evaluateReadiness(input).overallScore ?? null;
       },

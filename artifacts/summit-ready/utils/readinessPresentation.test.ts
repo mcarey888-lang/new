@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  PILLAR_LABELS, PILLAR_ORDER, formatScore, pillarDetails, pillars, projection, readinessStatus,
+  PILLAR_LABELS, PILLAR_ORDER, STATUS_COPY, formatScore, pillarDetails, pillars, projection, readinessStatus,
 } from "./readinessPresentation";
 import type { ReadinessResult } from "./readinessV2";
 
@@ -8,6 +8,15 @@ const dim = (score: number | null) => ({ score, contributions: [], missingInputs
 const DEFAULTS: Record<string, number> = {
   endurance: 60, elevationCapacity: 55, consistency: 40, mountainExperience: 30,
 };
+
+describe("fitness-profile estimate presentation", () => {
+  it("labels even a high starting estimate as an estimate, not READY", () => {
+    expect(readinessStatus("estimated", 90)).toBe("estimated");
+    expect(STATUS_COPY.estimated.label).toBe("ESTIMATE");
+    expect(STATUS_COPY.estimated.detail).toContain("fitness profile");
+    expect(readinessStatus("estimated", null)).toBe("unavailable");
+  });
+});
 /* `??` would swallow an explicit null, which is the case under test, so key
    presence decides whether the default applies. */
 const result = (scores: Partial<Record<string, number | null>>): ReadinessResult => ({

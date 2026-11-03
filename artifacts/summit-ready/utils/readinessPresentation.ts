@@ -12,7 +12,7 @@
  */
 import type { ReadinessDimensionName, ReadinessResult, ReadinessState } from "./readinessV2";
 
-export type ReadinessDisplayStatus = "ready" | "nearly" | "building" | "pending" | "unavailable";
+export type ReadinessDisplayStatus = "ready" | "nearly" | "building" | "pending" | "unavailable" | "estimated";
 
 export interface PillarDisplay {
   key: ReadinessDimensionName;
@@ -40,7 +40,8 @@ export const STATUS_COPY: Record<ReadinessDisplayStatus, { label: string; detail
   nearly:      { label: "NEARLY",    detail: "Close. Keep the sessions going." },
   building:    { label: "BUILDING",  detail: "Still gathering evidence across all four pillars." },
   pending:     { label: "PENDING",   detail: "Waiting on your latest activity to be processed." },
-  unavailable: { label: "UNAVAILABLE", detail: "Readiness needs a summit goal and some recorded activity." },
+  estimated:   { label: "ESTIMATE",  detail: "Estimated from your fitness profile. Log training or hikes to build activity-based readiness." },
+  unavailable: { label: "UNAVAILABLE", detail: "Complete your fitness profile or log training or a hike to start your readiness score." },
 };
 
 /**
@@ -59,6 +60,7 @@ export function readinessStatus(
   if (!state || state === "unavailable" || overallScore === null || overallScore === undefined) {
     return "unavailable";
   }
+  if (state === "estimated") return "estimated";
   if (state === "degraded") return "building";
   if (overallScore >= 70) return "ready";
   if (overallScore >= 50) return "nearly";

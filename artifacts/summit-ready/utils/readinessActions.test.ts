@@ -3,6 +3,15 @@ import { evaluateReadiness, type ReadinessEvidence, type ReadinessInput } from "
 import { selectReadinessNextAction, type ReadinessActionCandidate } from "./readinessActions";
 
 const asOf = "2026-09-19T12:00:00.000Z";
+
+it("does not invent pillar coaching or an activity projection from a profile-only estimate", () => {
+  const profileInput: ReadinessInput = { ...input, evidence: [], fitnessBaseline: 50 };
+  expect(selectReadinessNextAction({
+    input: profileInput,
+    result: evaluateReadiness(profileInput),
+    candidates: [{ actionId: "synthetic", label: "Hill session", focusDimension: "elevationCapacity", projectedEvidence: evidence() }],
+  })).toBeUndefined();
+});
 const target = { mountainId: "sde:target", distanceKm: 16, ascentM: 1200, expectedDurationMinutes: 420 };
 const evidence = (overrides: Partial<ReadinessEvidence> = {}): ReadinessEvidence => ({
   evidenceId: "activity-1",

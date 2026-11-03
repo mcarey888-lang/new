@@ -28,6 +28,25 @@ describe("readinessAdapter", () => {
     expect(input.target.summitDate).toBe("2024-08-01");
   });
 
+  it("carries the questionnaire baseline without adding activities and omits it for historical evaluation", () => {
+    const goal = {
+      mountainName: "Mont Blanc", summitDate: "2027-03-31",
+      distance: 9, elevationGain: 2400, highestAltitude: 4809,
+      difficulty: "Alpine", fitnessLevel: "Average", location: "Test",
+      maxRadius: 30, equipment: ["none"], trainingDaysPerWeek: 3, hillDaysPerWeek: 1,
+      fitnessBaseline: 45,
+    } satisfies SummitGoal;
+    const snapshot = JSON.stringify(goal);
+    const current = createReadinessInput("synthetic-owner", "2026-11-03T12:00:00Z", goal, [], [], []);
+    const historical = createReadinessInput("synthetic-owner", "2026-10-27T12:00:00Z", goal, [], [], [], { includeProfileEstimate: false });
+    expect(evaluateReadiness(current).state).toBe("estimated");
+    expect(evaluateReadiness(current).overallScore).toBe(45);
+    expect(current.evidence).toEqual([]);
+    expect(historical.fitnessBaseline).toBeUndefined();
+    expect(evaluateReadiness(historical).overallScore).toBeNull();
+    expect(JSON.stringify(goal)).toBe(snapshot);
+  });
+
   it("should map sessions and explore hikes to evidence", () => {
     const goal: SummitGoal = {
       mountainName: "Matterhorn",

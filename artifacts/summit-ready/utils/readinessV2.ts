@@ -1,6 +1,6 @@
 export const READINESS_MODEL_VERSION = "readiness-v2.0.0" as const;
 
-export type ReadinessState = "available" | "degraded" | "unavailable";
+export type ReadinessState = "available" | "degraded" | "unavailable" | "estimated";
 export type ReadinessConfidence = "high" | "medium" | "low" | "none";
 export type ReadinessSource = "canonical_gps" | "tracked_gps" | "manual" | "indoor";
 export type ReadinessDimensionName =
@@ -72,6 +72,8 @@ export type ReadinessInput = {
   target: ReadinessTarget;
   evidence: readonly ReadinessEvidence[];
   plan?: ReadinessPlanContext;
+  /** Saved questionnaire score; self-reported, never completed activity evidence. */
+  fitnessBaseline?: number | null;
 };
 
 export type ReadinessDimension = {
@@ -235,6 +237,19 @@ export function evaluateReadiness(input: ReadinessInput): ReadinessResult {
   if (!finitePositive(target.ascentM)) missing.push("target_ascent_m");
   if (!included.length) {
     const empty = dimension(null, [], "No eligible completed evidence is available.");
+    const baseline = input.fitnessBaseline;
+    if (typeof baseline === "number" && Number.isFinite(baseline) && baseline >= 0 && baseline <= 100) {
+      return {
+        modelVersion: READINESS_MODEL_VERSION, state: "estimated", overallScore: round(baseline),
+        dimensions: { endurance: empty, elevationCapacity: empty, consistency: empty, mountainExperience: empty },
+        confidence: "low", includedEvidenceIds: [], excludedEvidence: excluded, strengths: [], gaps: [],
+        explanations: ["Estimated from your fitness profile. Log completed training or hikes to build activity-based readiness for your goal."],
+        missing, limitations: [
+          "This starting estimate is self-reported fitness, not verified readiness for the mountain or evidence of completed training.",
+          "Readiness is a training heuristic, not a safety or summit guarantee.",
+        ], asOf: input.asOf,
+      };
+    }
     return {
       modelVersion: READINESS_MODEL_VERSION, state: "unavailable", overallScore: null,
       dimensions: { endurance: empty, elevationCapacity: empty, consistency: empty, mountainExperience: empty },

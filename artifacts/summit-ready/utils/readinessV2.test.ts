@@ -35,6 +35,38 @@ describe("Readiness 2.0", () => {
     expect(result.confidence).toBe("none");
   });
 
+  it("uses the saved fitness profile as a labelled low-confidence starting estimate without inventing activity or pillars", () => {
+    const source = { ...input([]), fitnessBaseline: 42.4 };
+    const snapshot = JSON.stringify(source);
+    const result = evaluateReadiness(source);
+    expect(result.state).toBe("estimated");
+    expect(result.overallScore).toBe(42);
+    expect(result.confidence).toBe("low");
+    expect(result.explanations[0]).toContain("fitness profile");
+    expect(result.includedEvidenceIds).toEqual([]);
+    expect(result.strengths).toEqual([]);
+    expect(result.gaps).toEqual([]);
+    expect(Object.values(result.dimensions).every(d => d.score === null && d.evidenceIds.length === 0)).toBe(true);
+    expect(JSON.stringify(source)).toBe(snapshot);
+  });
+
+  it.each([undefined, null, NaN, Infinity, -1, 101])("does not invent a starting score for an absent or invalid profile (%s)", baseline => {
+    const result = evaluateReadiness({ ...input([]), fitnessBaseline: baseline });
+    expect(result.state).toBe("unavailable");
+    expect(result.overallScore).toBeNull();
+  });
+
+  it.each([0, 100])("keeps a valid boundary baseline (%s) an estimate, never verified readiness", baseline => {
+    const result = evaluateReadiness({ ...input([]), fitnessBaseline: baseline });
+    expect(result.state).toBe("estimated");
+    expect(result.overallScore).toBe(baseline);
+  });
+
+  it("keeps real activity scoring identical once eligible activity exists", () => {
+    const source = input([activity()]);
+    expect(evaluateReadiness({ ...source, fitnessBaseline: 99 })).toEqual(evaluateReadiness(source));
+  });
+
   it("returns a bounded degraded result for partial evidence and missing target facts", () => {
     const result = evaluateReadiness(input([activity()], {
       mountainId: "sde:target",

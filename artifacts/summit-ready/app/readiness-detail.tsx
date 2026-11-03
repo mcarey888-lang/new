@@ -55,6 +55,7 @@ const STATUS_TONE: Record<string, string> = {
   building: BASECAMP.accent,
   pending: BASECAMP.textDim,
   unavailable: BASECAMP.textDim,
+  estimated: BASECAMP.accent,
 };
 
 export default function ReadinessDetailScreen() {
@@ -115,7 +116,7 @@ function ReadinessDetailContent() {
             title={summitGoal ? "Readiness is not available yet" : "Set a summit goal first"}
             body={
               summitGoal
-                ? "Readiness needs a goal and some recorded activity before it can score you."
+                ? "Complete your fitness profile or log training or a hike to start your readiness score."
                 : "Readiness scores you against a specific mountain. Choose one and it starts working."
             }
             action={summitGoal ? undefined : "Set a summit goal"}
