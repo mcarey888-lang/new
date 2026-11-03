@@ -52,6 +52,17 @@ afterEach(() => {
 });
 
 describe("instance-scoped Clerk token storage", () => {
+  it.each(["ios", "android"])("retains a successfully restored %s credential if secure storage later fails", async platform => {
+    storage.platform.OS = platform;
+    storage.values.set(`${clerkTokenStoragePrefix(LIVE)}${CLIENT_KEY}`, "synthetic-restored-token");
+    const cache = await cacheFor(LIVE);
+    expect(await cache.getToken(CLIENT_KEY)).toBe("synthetic-restored-token");
+    storage.getItemAsync.mockRejectedValue(new Error("synthetic temporary secure-storage failure"));
+    expect(await cache.getToken(CLIENT_KEY)).toBe("synthetic-restored-token");
+    await cache.clearAll();
+    expect(await cache.getToken(CLIENT_KEY)).toBeNull();
+  });
+
   it("uses supported storage characters and distinct, stable namespaces", () => {
     expect(clerkTokenStoragePrefix(LIVE)).toMatch(/^[a-zA-Z0-9._-]+$/);
     expect(clerkTokenStoragePrefix(LIVE)).toBe(clerkTokenStoragePrefix(LIVE));
