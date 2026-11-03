@@ -132,24 +132,9 @@ function CompletionCinematicPlayback({
     videoOpacity.value = withTiming(1, { duration: 200 });
   }, []);
 
-  // ── Reset on every open ───────────────────────────────────────────────────
+  // ── Start this playthrough; state/refs are fresh on each mount ──────────────
   useEffect(() => {
     playbackActiveRef.current = true;
-    if (!visible) {
-      videoOpacity.value   = 0;
-      overlayOpacity.value = 0;
-      setOverlayMounted(false);
-      overlayShownRef.current = false;
-      videoReadyRef.current   = false;
-      return;
-    }
-
-    // Reset for new play-through
-    videoOpacity.value   = 0;
-    overlayOpacity.value = 0;
-    setOverlayMounted(false);
-    overlayShownRef.current = false;
-    videoReadyRef.current   = false;
 
     // Seek native video to start
       nativeVideoRef.current?.setPositionAsync(0)?.catch(() => {});

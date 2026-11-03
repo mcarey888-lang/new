@@ -99,8 +99,10 @@ describe("mounted actual completion cinematic with isolated media fixtures", () 
     await mount();
     expect(hasContinue()).toBe(true);
     expect(timings).toContainEqual({ value: 1, duration: 600 });
-    expect(JSON.stringify(tree.toJSON())).toContain("1,234m");
-    expect(JSON.stringify(tree.toJSON())).toContain("12.3km");
+    const displayedText = tree.root.findAllByType("Text")
+      .map(node => React.Children.toArray(node.props.children).join(""));
+    expect(displayedText).toContain("1,234m");
+    expect(displayedText).toContain("12.3km");
     await act(async () => { await button("🏆  Share Achievement").props.onPress(); });
     expect(share).toHaveBeenCalledWith(expect.objectContaining({
       message: expect.stringContaining("Synthetic summit"), title: "Expedition Complete!",
