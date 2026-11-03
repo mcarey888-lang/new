@@ -70,9 +70,27 @@ interface CompletionCinematicProps {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function CompletionCinematic({
+export function CompletionCinematic(props: CompletionCinematicProps) {
+  // Each open owns its media refs, callbacks and overlay state. Unmounting a
+  // closed playthrough prevents late media events from affecting the next one.
+  return (
+    <>
+      {Platform.OS === "web" && props.preload && !props.visible && (
+        <video
+          src={COMPLETION_VIDEO as string}
+          style={{ position: "absolute", width: 0, height: 0, opacity: 0 }}
+          preload="auto"
+          muted
+          playsInline
+        />
+      )}
+      {props.visible && <CompletionCinematicPlayback {...props} />}
+    </>
+  );
+}
+
+function CompletionCinematicPlayback({
   visible,
-  preload = false,
   expeditionName,
   totalElevationM,
   totalDistanceKm,
@@ -94,12 +112,13 @@ export function CompletionCinematic({
   const overlayStyle = useAnimatedStyle(() => ({ opacity: overlayOpacity.value }));
 
   const [overlayMounted, setOverlayMounted] = useState(false);
+  const playbackActiveRef                    = useRef(true);
   const overlayShownRef                      = useRef(false);
   const videoReadyRef                        = useRef(false);
 
   // ── Show overlay ──────────────────────────────────────────────────────────
   const triggerOverlay = useCallback(() => {
-    if (overlayShownRef.current) return;
+    if (!playbackActiveRef.current || overlayShownRef.current) return;
     overlayShownRef.current = true;
     setOverlayMounted(true);
     overlayOpacity.value = withTiming(1, { duration: 600 });
@@ -107,7 +126,7 @@ export function CompletionCinematic({
 
   // ── Fade video in once it is ready to play ────────────────────────────────
   const triggerVideoFadeIn = useCallback(() => {
-    if (videoReadyRef.current) return;
+    if (!playbackActiveRef.current || videoReadyRef.current) return;
     videoReadyRef.current = true;
     // 200 ms fade: quick crossfade — video is preloaded so it's ready instantly
     videoOpacity.value = withTiming(1, { duration: 200 });
@@ -115,6 +134,7 @@ export function CompletionCinematic({
 
   // ── Reset on every open ───────────────────────────────────────────────────
   useEffect(() => {
+    playbackActiveRef.current = true;
     if (!visible) {
       videoOpacity.value   = 0;
       overlayOpacity.value = 0;
@@ -135,15 +155,27 @@ export function CompletionCinematic({
       nativeVideoRef.current?.setPositionAsync(0)?.catch(() => {});
     // Seek web video to start and play
     if (webVideoRef.current) {
-      webVideoRef.current.currentTime = 0;
-      webVideoRef.current.play?.()?.catch(() => {});
+      // Seeking can be unavailable while metadata is loading; that alone is
+      // not playback failure. A rejected/thrown play, however, needs Continue.
+      try { webVideoRef.current.currentTime = 0; } catch {}
+      try {
+        webVideoRef.current.play?.()?.catch(triggerOverlay);
+      } catch {
+        triggerOverlay();
+      }
     }
-  }, [visible]);
+    return () => { playbackActiveRef.current = false; };
+  }, [visible, triggerOverlay]);
 
   // ── Native playback status ────────────────────────────────────────────────
   const handleNativeStatus = useCallback(
     (status: import("expo-av").AVPlaybackStatus) => {
-      if (!status.isLoaded) return;
+      if (!status.isLoaded) {
+        // isLoaded:false is also the normal loading state. Only an explicit
+        // native media error is evidence that playback failed.
+        if (status.error) triggerOverlay();
+        return;
+      }
 
       // Fade video in on first playing frame
       if (status.isPlaying) triggerVideoFadeIn();
@@ -178,23 +210,6 @@ export function CompletionCinematic({
 
   return (
     <>
-    {/*
-     * ── Preload video (web only) ────────────────────────────────────────────
-     * Mounts a zero-size hidden <video preload="auto"> while the cinematic
-     * zoom is still playing. The browser fetches and decodes the MP4 during
-     * the ~8 s zoom so it is already in cache when the modal opens — the
-     * visible video then gets `onCanPlay` almost immediately.
-     */}
-    {Platform.OS === "web" && preload && !visible && (
-      <video
-        src={COMPLETION_VIDEO as string}
-        style={{ position: "absolute", width: 0, height: 0, opacity: 0 }}
-        preload="auto"
-        muted
-        playsInline
-      />
-    )}
-
     <Modal
       visible={visible}
       transparent
@@ -229,6 +244,7 @@ export function CompletionCinematic({
               controls={false}
               loop={false}
               muted={false}
+              onError={triggerOverlay}
               onCanPlay={triggerVideoFadeIn}
               onTimeUpdate={(e: any) => {
                 const el  = e.currentTarget;
@@ -248,6 +264,7 @@ export function CompletionCinematic({
               isLooping={false}
               isMuted={false}
               onPlaybackStatusUpdate={handleNativeStatus}
+              onError={triggerOverlay}
               useNativeControls={false}
             />
           )}

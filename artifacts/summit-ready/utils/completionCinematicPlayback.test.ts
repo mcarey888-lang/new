@@ -213,7 +213,7 @@ describe("mounted actual completion cinematic with isolated media fixtures", () 
   });
   it("retains hidden web preload without starting a celebration", async () => {
     await mount("web", { visible: false, preload: true });
-    expect(video().props.preload).toBe("auto");
+    expect(tree.root.findAllByType("video").some(node => node.props.preload === "auto")).toBe(true);
     expect(hasContinue()).toBe(false);
     expect(media.play).not.toHaveBeenCalled();
   });
