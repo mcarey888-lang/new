@@ -1166,3 +1166,17 @@ mtime_ms = 1793758570320
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/288bd71b-1578-48a0-b337-c06eff72a353/3f4d0084-f057-4211-8fb2-d1768bd0d7ae"
 storage_version_token = "1793758593120642"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "VB5KUAMk2HUgPUFkqfI3z"
+uri = "file://generated-artifacts/persistent-staging-review/SummitReady-PERSISTENT-STAGING-4a7121dc3b10-PRIVATE-REVIEW.zip"
+type = "unspecified"
+title = "SummitReady — persistent secure staging 4a7121dc private review"
+description = "Private source delta/context and raw receipts; not deployed. Base 2eb59bfd, result 4a7121dc3b103b6fb8233d4907f3f42b4e6f215e. 191,687 bytes; SHA-256 b81ca583360d20f1bbee5953ac4eafdf56178b0a05fe05df9731a5589e0d7690. ZIP CRC and 92 manifest hashes verified locally; browser download not verified. Includes prior review ZIP; no credentials, databases or media."
+logical_id = "46a0f1d7-dace-4f5c-97cd-3fa11a994a63"
+content_hash = "sha256:b81ca583360d20f1bbee5953ac4eafdf56178b0a05fe05df9731a5589e0d7690"
+size = 191687
+mtime_ms = 1793772695408
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/46a0f1d7-dace-4f5c-97cd-3fa11a994a63/8ad09208-4942-4367-aebf-d6e4ec2e7952"
+storage_version_token = "1793772715151465"
+content_type = "application/octet-stream"
