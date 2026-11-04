@@ -1138,3 +1138,17 @@ mtime_ms = 1793641178061
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/6a8f672c-d4b1-4c8f-ae99-53507b007233/e384aa4a-f22e-4b7a-847c-f2a8d2d3ee2b"
 storage_version_token = "1793641211512001"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "4_EcN_Tsp2UpDNTP61pvT"
+uri = "file://generated-artifacts/release-review-final-46060bd9/SummitReady-FINAL-46060bd9345f-PRIVATE-SOURCE-HISTORY-EVIDENCE.zip"
+type = "unspecified"
+title = "SummitReady — FINAL 46060bd9 private source, history and evidence"
+description = "Undeployed candidate 46060bd9345fc394e7b88b62cc8d90a6b1542d23. 7,264,665 bytes. SHA-256 fd3851f0283a1c528ca349554340a951da89403a7efdedadd1373730887b750b. Sanitized selected-source snapshot history, exact original SHA mapping, comparisons, 66 retained execution receipts and owner handoff. No new application tests/builds or deployment."
+logical_id = "95093abf-8ccf-41bd-bb38-802c31320a93"
+content_hash = "sha256:fd3851f0283a1c528ca349554340a951da89403a7efdedadd1373730887b750b"
+size = 7264665
+mtime_ms = 1793752050550
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/95093abf-8ccf-41bd-bb38-802c31320a93/958e43dc-409c-4475-bd84-ab0185242a8f"
+storage_version_token = "1793752088119481"
+content_type = "application/octet-stream"
