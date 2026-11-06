@@ -1208,3 +1208,17 @@ mtime_ms = 1793978626566
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/53a0322c-15d4-4101-9f0e-8c3f7c0eaab3/df988152-cd8e-4235-800a-c00ae3daba58"
 storage_version_token = "1793978635087298"
 content_type = "text/html"
+
+[[outputs]]
+id = "O8hqmvpsXqdKjDNg8xHp6"
+uri = "file://generated-artifacts/staging-source-transfer/SummitReady-3e03da140bcd-PRIVATE-COMPLETE-BACKEND-SOURCE.zip"
+type = "unspecified"
+title = "SummitReady — PRIVATE complete staging backend source — 3e03da14"
+description = "Exact reviewed candidate source transfer for destination 0b1d3d94-7b45-4e73-8372-58ead3241d22. 56,313,739 bytes; SHA256 ccaf838daa11f8daff049fe02b11d6aef2326f1e483018b0dcf2623e933f664a. Includes 1,751 byte-identical source files, assets, lockfile, provenance, exhaustive exclusions and offline verifier. No credentials, database contents, runtime logs or original Git history. Existing-session Library delivery; no public hosting created."
+logical_id = "aac55e49-1728-4f30-a14d-38de2f23b80b"
+content_hash = "sha256:ccaf838daa11f8daff049fe02b11d6aef2326f1e483018b0dcf2623e933f664a"
+size = 56313739
+mtime_ms = 1793981349184
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/aac55e49-1728-4f30-a14d-38de2f23b80b/6f2536b7-7f00-444a-9885-e4ed67d34e84"
+storage_version_token = "1793981365830545"
+content_type = "application/octet-stream"
