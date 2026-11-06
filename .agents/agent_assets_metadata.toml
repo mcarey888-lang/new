@@ -1180,3 +1180,17 @@ mtime_ms = 1793772695408
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/46a0f1d7-dace-4f5c-97cd-3fa11a994a63/8ad09208-4942-4367-aebf-d6e4ec2e7952"
 storage_version_token = "1793772715151465"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "w_DU5pSkwS5Tjd_jNUbHz"
+uri = "file://generated-artifacts/managed-storage-review/SummitReady-MANAGED-STORAGE-3e03da140bcd-PRIVATE-REVIEW.zip"
+type = "unspecified"
+title = "SummitReady — managed storage correction 3e03da14 private review"
+description = "Separate staging successor: exact source delta, baseline context, synthetic test receipts, manifest hashes and hosting handoff. No hosted/runtime validation or deployment."
+logical_id = "21771ca2-1cf2-4485-8366-7d666c9f3b08"
+content_hash = "sha256:1d70557a5e2ac4578bfb822f79a3ed2c5144d9bc4d7823f2d5dc171250300c23"
+size = 83619
+mtime_ms = 1793974812484
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/21771ca2-1cf2-4485-8366-7d666c9f3b08/160501bd-254d-4f76-8cd6-f48d56c2cb85"
+storage_version_token = "1793974819141784"
+content_type = "application/octet-stream"
