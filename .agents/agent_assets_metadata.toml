@@ -1194,3 +1194,17 @@ mtime_ms = 1793974812484
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/21771ca2-1cf2-4485-8366-7d666c9f3b08/160501bd-254d-4f76-8cd6-f48d56c2cb85"
 storage_version_token = "1793974819141784"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "KlqMQIB9Fb6tonG0_9M0Y"
+uri = "file://generated-artifacts/staging-hosting-handoff/STAGING-HOSTING-STATUS.html"
+type = "html"
+title = "SummitReady — separate staging setup handoff and access blocker"
+description = "Exact preserved source identities, separate-project tooling limitation, secure configuration sequence and pending hosted acceptance checks. No resources provisioned or deployment performed."
+logical_id = "53a0322c-15d4-4101-9f0e-8c3f7c0eaab3"
+content_hash = "sha256:fc74586397ebac725c40df2fb890868869c3f910881fe012992b2e856787c050"
+size = 9127
+mtime_ms = 1793978626566
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/53a0322c-15d4-4101-9f0e-8c3f7c0eaab3/df988152-cd8e-4235-800a-c00ae3daba58"
+storage_version_token = "1793978635087298"
+content_type = "text/html"
