@@ -12,7 +12,10 @@ export default {
     { find: "@", replacement: resolve(root, "artifacts/summit-ready") },
   ] },
   define: { __DEV__: "true" },
-  test: { environment: "node", maxWorkers: 2, setupFiles: [
+  test: {
+    include: ["artifacts/summit-ready/utils/**/*.test.ts", "artifacts/api-server/review-tests/**/*.test.ts"],
+    exclude: ["**/node_modules/**", "**/.local/**", "**/dist/**"],
+    environment: "node", maxWorkers: 2, setupFiles: [
     resolve(root, "scripts/review/verification-setup.ts"),
   ] },
 };
