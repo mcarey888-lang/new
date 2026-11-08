@@ -11,5 +11,9 @@ export default {
     { find: "react-test-renderer", replacement: renderer },
     { find: /^react$/, replacement: createRequire(join(renderer, "package.json")).resolve("react") },
   ] : [] },
-  test: { environment: "node", maxWorkers: 1 },
+  test: {
+    include: ["artifacts/summit-ready/utils/completionCinematicPlayback.test.ts"],
+    exclude: ["**/node_modules/**", "**/.local/**"],
+    environment: "node", maxWorkers: 1,
+  },
 };

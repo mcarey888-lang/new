@@ -74,8 +74,9 @@ describe("stages stay real hills with real identities", () => {
     const body = code(read("app/(expedition)/base-camp.tsx"));
     expect(body).toMatch(/expeditionTrackNavigation\(nextHill, activeExpeditionId\)/);
     const handoff = code(read("utils/trackContext.ts"));
-    expect(handoff).toMatch(/routeIdentityKey: stage\.routeIdentityKey/);
-    expect(handoff).toMatch(/summitIdentityKey: stage\.summitIdentityKey/);
+    expect(handoff).toMatch(/stageKey: routeCompletionKey\(stage\)/);
+    expect(handoff).toMatch(/routeIdentityKey: ctx\.stage\.routeIdentityKey/);
+    expect(handoff).toMatch(/summitIdentityKey: ctx\.stage\.summitIdentityKey/);
     expect(handoff).toMatch(/trackingMode: "expedition-route"/);
   });
 
