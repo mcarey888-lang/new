@@ -166,12 +166,12 @@ describe("readiness gating", () => {
   });
 
   it("only shows a projection the engine actually produced", () => {
-    expect(panel).toMatch(/projection\(result\.overallScore, nextAction\?\.projectedImpact\?\.delta \?\? null\)/);
+    expect(panel).toMatch(/projection\(score, nextAction\?\.projectedImpact\?\.delta \?\? null\)/);
     expect(panel).toMatch(/isSubscribed && proj \?/);
   });
 
   it("never turns a missing score into a zero", () => {
-    expect(panel).toMatch(/result\.overallScore \?\? null/);
+    expect(panel).toMatch(/result\?\.overallScore \?\? null/);
     expect(panel).not.toMatch(/overallScore \?\? 0/);
   });
 });

@@ -138,9 +138,9 @@ describe("the subscription architecture is untouched", () => {
 
   it("still buys and restores through the existing hook", () => {
     expect(paywall).toMatch(/useSubscription\(\)/);
-    expect(paywall).toMatch(/await purchase\(selectedPkg\)/);
+    expect(paywall).toMatch(/await purchase\(activePkg\)/);
     expect(paywall).toMatch(/await restore\(\)/);
-    expect(paywall).toMatch(/offerings\?\.current/);
+    expect(paywall).toMatch(/offerings/);
   });
 
   it("still states the store's renewal and cancellation terms", () => {

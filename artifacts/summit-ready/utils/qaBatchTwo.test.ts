@@ -60,7 +60,7 @@ describe("recording and presentation safeguards", () => {
     );
   });
   it("clears primary navigation and uses a responsive web viewport", () => {
-    expect(read("components/SharedTrackScreen.tsx")).toContain("bottom: navigationHeight + 8");
+    expect(read("components/SharedTrackScreen.tsx")).toContain("bottom: navigationHeight + (expanded ? 8 : 48)");
     expect(read("components/SharedTabBar.tsx")).toContain('testID="primary-tab-bar"');
     expect(read("app/_layout.tsx")).toContain("height: 100dvh");
   });

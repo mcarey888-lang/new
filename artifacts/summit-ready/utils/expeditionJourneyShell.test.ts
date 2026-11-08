@@ -72,9 +72,11 @@ describe("stages stay real hills with real identities", () => {
 
   it("Basecamp still hands Track the stage's canonical identities", () => {
     const body = code(read("app/(expedition)/base-camp.tsx"));
-    expect(body).toMatch(/routeIdentityKey: nextHill\.routeIdentityKey/);
-    expect(body).toMatch(/summitIdentityKey: nextHill\.summitIdentityKey/);
-    expect(body).toMatch(/trackingMode: "expedition-route"/);
+    expect(body).toMatch(/expeditionTrackNavigation\(nextHill, activeExpeditionId\)/);
+    const handoff = code(read("utils/trackContext.ts"));
+    expect(handoff).toMatch(/routeIdentityKey: stage\.routeIdentityKey/);
+    expect(handoff).toMatch(/summitIdentityKey: stage\.summitIdentityKey/);
+    expect(handoff).toMatch(/trackingMode: "expedition-route"/);
   });
 
   it("Create Custom Expedition is preserved", () => {
