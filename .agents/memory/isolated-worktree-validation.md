@@ -16,3 +16,12 @@ actual module resolution and build referenced TypeScript declarations locally
 before final checks. Missing local declarations can produce TS6305 and cascading
 type errors; build them rather than hiding errors or falling back to editor
 outputs. Report any earlier mixed-source checks as superseded by isolated runs.
+
+Root-level test discovery must explicitly exclude retained review worktrees.
+
+**Why:** A substring test filter can select identical file names in every
+preserved worktree, producing misleading counts and mixed-revision results.
+
+**How to apply:** Use explicit include paths rooted at the intended source tree
+and exclude `.local` from root-level verification configurations. Attribute
+receipts to both the revision and the working-tree state.
