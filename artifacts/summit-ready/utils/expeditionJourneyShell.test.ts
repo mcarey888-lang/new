@@ -75,8 +75,8 @@ describe("stages stay real hills with real identities", () => {
     expect(body).toMatch(/expeditionTrackNavigation\(nextHill, activeExpeditionId\)/);
     const handoff = code(read("utils/trackContext.ts"));
     expect(handoff).toMatch(/stageKey: routeCompletionKey\(stage\)/);
-    expect(handoff).toMatch(/routeIdentityKey: ctx\.stage\.routeIdentityKey/);
-    expect(handoff).toMatch(/summitIdentityKey: ctx\.stage\.summitIdentityKey/);
+    expect(handoff).toMatch(/routeIdentityKey: context\.stage\.routeIdentityKey/);
+    expect(handoff).toMatch(/summitIdentityKey: context\.stage\.summitIdentityKey/);
     expect(handoff).toMatch(/trackingMode: "expedition-route"/);
   });
 
