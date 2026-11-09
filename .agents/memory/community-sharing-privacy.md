@@ -3,6 +3,24 @@ name: Community sharing privacy
 description: Product consent boundaries for community posts and user-shared routes.
 ---
 
+## Current sharing-default policy (2026-11-09)
+
+The owner superseded the older private-by-default/per-post-consent policy below:
+ask once with Public preselected for future posts and recorded routes, allow
+Only me, then remember the confirmed choice. Public still means signed-in
+SummitReady members. Preserve explicit existing audience preferences and all
+existing content; never bulk-publish old private posts or routes. Edit Profile
+should be concise. Profile identity is member-visible; private cover media is
+not automatically made public.
+
+**Why:** The owner requested public-by-default accounts/posts/routes, confirmed
+“New content only”, and found the old Edit Profile explanations too busy.
+
+**How to apply:** Use the account-scoped recording preference for future post
+defaults as well, but retain per-item overrides, media-upload completion checks,
+owner isolation and GPS start/end disclosure before first confirmation. The
+older private-default statements below are historical where they conflict.
+
 Member sharing is an opt-in, per-post audience choice between Only me and all signed-in SummitReady members. Existing activity, journal photos, qualified Elevation Bank totals, and location are never published automatically. An owned photo post must remain private until its media upload finishes; changing a private post to members requires an explicit confirmation.
 
 Photo selection must return clearly to the composer, with publishing performed

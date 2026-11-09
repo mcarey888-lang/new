@@ -21,6 +21,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { RootErrorFallback } from "@/components/RootErrorFallback";
 import { OfflineMapLifecycle } from "@/components/OfflineMapLifecycle";
 import { PrivacyChoices } from "@/components/PrivacyChoices";
+import { SharingDefaults } from "@/components/SharingDefaults";
 import { AppProvider } from "@/context/AppContext";
 import { ChallengesProvider } from "@/context/ChallengesContext";
 import { Stage8Provider } from "@/context/Stage8Context";
@@ -265,6 +266,7 @@ function RootApp() {
                             <OfflineMapLifecycle />
                             <RootLayoutNav />
                             <PrivacyChoices />
+                            <SharingDefaults />
                           </Stage8Provider>
                         </ChallengesProvider>
                       </AppProvider>

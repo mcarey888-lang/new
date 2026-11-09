@@ -1,5 +1,5 @@
 import React,{useState,useEffect,useRef} from "react";
-import {ScrollView,Text,TextInput,Pressable,Image,ActivityIndicator,Platform} from "react-native";
+import {ScrollView,Text,TextInput,Pressable,Image,ActivityIndicator,Platform,View} from "react-native";
 import {useUser,useAuth} from "@clerk/expo";
 import {tokenBelongsToUser} from "../utils/authRequest";
 import {router,useLocalSearchParams} from "expo-router";
@@ -7,7 +7,6 @@ import * as ImagePicker from "expo-image-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import {profileAvatarFile,uploadProfileCover} from "@/utils/profileImageTransfer";
 import {SRScreenHeader} from "@/components/ui";
-import {ActivityAudiencePicker} from "@/components/track/ActivityAudiencePicker";
 import {loadActivityAudience,saveActivityAudience,activityApiBase,type ActivityAudience} from "@/utils/activityAudience";
 import {BASECAMP} from "@/constants/tokens";
 import {editableDisplayName} from "@/utils/publicDisplayName";
@@ -74,7 +73,7 @@ export default function EditProfile(){
         assertOwner();setCover(null);
       }
       assertOwner();if(audience)await saveActivityAudience(owner,audience,()=>getToken({skipCache:true}));
-      await user.reload();assertOwner();setMessage("Profile saved. Your cover is private; your name and avatar identify your member posts.");
+      await user.reload();assertOwner();setMessage("Profile saved");
     }catch(e){if(ownerRef.current===owner)setError(e instanceof Error?e.message:"Profile save failed. Your selected images have been kept for retry.");}
     finally{saveInFlight.current=false;setBusy(false);}
   }
@@ -82,21 +81,28 @@ export default function EditProfile(){
     style={{minHeight:48,padding:14,borderWidth:1,borderColor:BASECAMP.panelBorder,borderRadius:8}}><Text style={{color:BASECAMP.accent}}>{label}</Text></Pressable>;
   return <ScrollView style={{backgroundColor:BASECAMP.ink}} contentContainerStyle={{padding:20,paddingTop:50,paddingBottom:80,gap:16}}>
     <SRScreenHeader title="Edit profile" onBack={()=>router.back()}/>
-    <Text style={{color:BASECAMP.textMuted}}>Your name/avatar identify you to members. Your cover photo is private and synced only to your account.</Text>
-    <Text style={{color:BASECAMP.textMuted}}>Without a name, you appear as SummitReady member. Only enter an email address here if you want other members to see it.</Text>
+    <Text style={{color:BASECAMP.textMuted}}>Your name and photo are visible to members.</Text>
     <TextInput accessibilityLabel="Profile display name" placeholder="Display name" value={name} onChangeText={setName} maxLength={80}
       style={{minHeight:48,padding:14,color:BASECAMP.textStrong,borderWidth:1,borderColor:BASECAMP.panelBorder}}/>
     <Text style={{color:BASECAMP.textStrong}}>Profile photo{requestedImage==="avatar"?" · selected":""}</Text>
     {avatar||user?.hasImage?<Image source={{uri:avatar?.uri??user!.imageUrl}} style={{width:100,height:100,borderRadius:50}}/>:null}
     {button("Change profile photo",()=>void pick("avatar"))}
-    <Text style={{color:BASECAMP.textStrong}}>You hero image · private{requestedImage==="cover"?" · selected":""}</Text>
+    <Text style={{color:BASECAMP.textStrong}}>Cover photo · only you{requestedImage==="cover"?" · selected":""}</Text>
     {cover?<Image source={{uri:cover.uri}} style={{width:"100%",height:160}}/>:null}
     {button("Change hero image",()=>void pick("cover"))}
-    <ActivityAudiencePicker audience={audience} onChange={setAudience}/>
+    <Text style={{color:BASECAMP.textStrong}}>New posts & recorded routes</Text>
+    <View style={{flexDirection:"row",gap:8}}>
+      {(["public","followers","private"] as const).map(value=><Pressable key={value} accessibilityRole="radio"
+        accessibilityState={{checked:audience===value}} onPress={()=>setAudience(value)} disabled={busy}
+        style={{flex:1,minHeight:48,padding:14,borderRadius:8,borderWidth:1,borderColor:audience===value?BASECAMP.accent:BASECAMP.panelBorder}}>
+        <Text style={{color:audience===value?BASECAMP.accent:BASECAMP.textStrong}}>{value==="public"?"Public":value==="followers"?"Followers":"Only me"}</Text>
+      </Pressable>)}
+    </View>
+    <Text style={{color:BASECAMP.textMuted,fontSize:12}}>Public: SummitReady members. Includes route start/end locations. Existing content is unchanged.</Text>
     {busy?<ActivityIndicator color={BASECAMP.accent}/>:null}
     {error?<Text accessibilityRole="alert" style={{color:BASECAMP.textStrong}}>{error}</Text>:null}
     {message?<Text accessibilityRole="alert" style={{color:BASECAMP.accent}}>{message}</Text>:null}
     {message?button("Return to You",()=>router.back()):null}
-    {button("Save profile and recording default",()=>void save())}
+    {button("Save changes",()=>void save())}
   </ScrollView>;
 }

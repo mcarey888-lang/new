@@ -1,12 +1,13 @@
 import { Camera, ChevronDown, Flag, ImagePlus, RefreshCw, Send, Trash2, LockKeyhole, X } from "lucide-react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Image as ExpoImage } from "expo-image";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { randomUUID } from "expo-crypto";
 import {useAuth} from "@clerk/expo";
 import { Alert, Image, type ImageSourcePropType, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { BASECAMP as DARK_BASECAMP, HIT, SP, TYPE } from "@/constants/tokens";
 import { PROFILE_FEED } from "@/constants/profileFeed";
+import { loadActivityAudience } from "@/utils/activityAudience";
 
 // Scope the light treatment to this feed, including composer and empty states.
 const BASECAMP = {
@@ -81,11 +82,21 @@ export function CommunityHub({ posts, minePosts, loading, error, busy, onRefresh
   const [text, setText] = useState("");
   const [draftId,setDraftId] = useState(()=>randomUUID());
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const {userId: draftOwner}=useAuth();
+  const {userId: draftOwner,getToken}=useAuth();
+  const tokenRef=useRef(getToken);tokenRef.current=getToken;
+  const audienceTouched=useRef(false);
   useEffect(()=>{
     setText("");setPhotoUri(null);setAudience("private");setComposing(false);
   },[draftOwner]);
   const [audience, setAudience] = useState<"private" | "members">("private");
+  useEffect(()=>{
+    let active=true;audienceTouched.current=false;
+    setAudience("private");
+    if(composing&&draftOwner)void loadActivityAudience(draftOwner,()=>tokenRef.current({skipCache:true})).then(value=>{
+      if(active&&!audienceTouched.current)setAudience(value==="public"?"members":"private");
+    }).catch(()=>{ /* Keep this draft private if the preference is unavailable. */ });
+    return()=>{active=false;};
+  },[draftOwner,composing]);
   // Changed content/audience is a new draft revision, not a retry of bytes
   // whose previous response may have been lost. Unchanged retries keep the ID.
   useEffect(()=>setDraftId(randomUUID()),[kind,text,photoUri,audience,draftBadge?.nonce]);
@@ -226,7 +237,7 @@ export function CommunityHub({ posts, minePosts, loading, error, busy, onRefresh
           <TouchableOpacity onPress={pickPhoto} disabled={busy || submitting} style={styles.photoButton} accessibilityRole="button" accessibilityLabel="Choose a photo" testID="community-pick-photo"><ImagePlus size={18} color={BASECAMP.accent} /><Text style={styles.photoButtonText}>Photo</Text></TouchableOpacity>
           <TouchableOpacity onPress={() => setAudienceOpen(!audienceOpen)} style={styles.audienceButton} accessibilityRole="button" accessibilityLabel={`Audience: ${audienceLabel(audience)}`} testID="community-audience"><LockKeyhole size={14} color={BASECAMP.textMuted} /><Text style={styles.audienceText}>{audienceLabel(audience)}</Text><ChevronDown size={14} color={BASECAMP.textMuted} /></TouchableOpacity>
         </View>
-        {audienceOpen && <View style={styles.options}>{(["private", "members"] as const).map(v => <TouchableOpacity key={v} style={styles.option} onPress={() => { setAudience(v); setAudienceOpen(false); }} accessibilityRole="button" accessibilityLabel={`Set audience to ${audienceLabel(v)}`}><Text style={styles.optionText}>{audienceLabel(v)}</Text></TouchableOpacity>)}</View>}
+        {audienceOpen && <View style={styles.options}>{(["private", "members"] as const).map(v => <TouchableOpacity key={v} style={styles.option} onPress={() => { audienceTouched.current=true;setAudience(v); setAudienceOpen(false); }} accessibilityRole="button" accessibilityLabel={`Set audience to ${audienceLabel(v)}`}><Text style={styles.optionText}>{audienceLabel(v)}</Text></TouchableOpacity>)}</View>}
         <Text style={styles.privacy}>Photos on your device are never added automatically.</Text>
         <TouchableOpacity onPress={submit} disabled={busy || submitting || (!text.trim() && !photoUri)} style={[styles.submit, (busy || submitting || (!text.trim() && !photoUri)) && styles.disabled]} accessibilityRole="button" accessibilityLabel="Post to selected audience" testID="community-submit"><Send size={16} color={BASECAMP.accentInk} /><Text style={styles.submitText}>{submitting ? "Posting…" : "Post"}</Text></TouchableOpacity>
         {submitError && <Text style={styles.submitError} accessibilityRole="alert" testID="community-submit-error">{submitError}</Text>}
