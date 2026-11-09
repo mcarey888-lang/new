@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import { optionalAllowed, privacyReady, optionalRequest, releaseOptionalRequest, initialiseNativePrivacy } from "./privacy";
+import { nativeAnalyticsAvailable } from "./nativeAnalyticsAvailable";
 
 /**
  * Consent-gated native usage analytics. Reddit remains Android-only and has
@@ -90,7 +91,7 @@ async function getAnalyticsInstance() {
 /** Consent-gated Firebase event with a deliberately narrow parameter allowlist. */
 export async function logAnalyticsEvent(name: string, params?: EventParams): Promise<void> {
   await privacyReady;
-  if (Platform.OS === "web" || !optionalAllowed("analytics")) return;
+  if (!nativeAnalyticsAvailable() || !optionalAllowed("analytics")) return;
   try {
     const analytics = await getAnalyticsInstance();
     if (!optionalAllowed("analytics")) return;
@@ -108,7 +109,7 @@ export async function logAnalyticsEvent(name: string, params?: EventParams): Pro
 /** Consent-gated native screen_view. */
 export async function logScreenView(screenName: string, screenClass?: string): Promise<void> {
   await privacyReady;
-  if (Platform.OS === "web" || !optionalAllowed("analytics")) return;
+  if (!nativeAnalyticsAvailable() || !optionalAllowed("analytics")) return;
   try {
     const analytics = await getAnalyticsInstance();
     if (!optionalAllowed("analytics")) return;

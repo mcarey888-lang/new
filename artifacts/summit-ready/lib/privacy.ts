@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Platform } from "react-native";
+import { nativeAnalyticsAvailable } from "./nativeAnalyticsAvailable";
 import { PRIVACY_KEY, parsePrivacyChoice, permits, type PrivacyChoice } from "../utils/privacyConsent";
 
 let choice: PrivacyChoice | null = null;
@@ -24,7 +24,7 @@ export function optionalRequest(): AbortController {
 export function releaseOptionalRequest(controller: AbortController) { requests.delete(controller); }
 
 async function configureNative(expectedRevision: number): Promise<void> {
-  if (Platform.OS === "web") return;
+  if (!nativeAnalyticsAvailable()) return;
   const sdk = (await import("@react-native-firebase/analytics")).default();
   await sdk.setAnalyticsCollectionEnabled(false);
   // Google advertising identifiers and signals remain off even when Reddit
@@ -63,7 +63,7 @@ export async function privacyErasureIdentifiers(): Promise<Record<string, string
   const result: Record<string, string> = {};
   const reddit = await AsyncStorage.getItem("analytics_install_id_v1").catch(() => null);
   if (reddit) result.redditInstallationId = reddit;
-  if (Platform.OS !== "web" && optionalAllowed("analytics")) {
+  if (nativeAnalyticsAvailable() && optionalAllowed("analytics")) {
     try {
       const sdk = (await import("@react-native-firebase/analytics")).default();
       const id = await sdk.getAppInstanceId();

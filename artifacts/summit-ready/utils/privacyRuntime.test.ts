@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mock = vi.hoisted(() => ({
   platform: "android",
+  executionEnvironment: "standalone",
+  appOwnership: null as string | null,
+  firebaseLoaded: vi.fn(),
   failWrite: false,
   store: new Map<string, string>(),
   sdk: {
@@ -12,6 +15,10 @@ const mock = vi.hoisted(() => ({
   },
 }));
 vi.mock("react-native", () => ({ Platform: { get OS() { return mock.platform; } } }));
+vi.mock("expo-constants", () => ({ default: {
+  get executionEnvironment() { return mock.executionEnvironment; },
+  get appOwnership() { return mock.appOwnership; },
+} }));
 vi.mock("expo-crypto", () => ({ randomUUID: () => "00000000-0000-4000-8000-000000000001" }));
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: {
   getItem: async (key: string) => mock.store.get(key) ?? null,
@@ -22,13 +29,45 @@ vi.mock("@react-native-async-storage/async-storage", () => ({ default: {
   removeItem: async (key: string) => { mock.store.delete(key); },
   multiRemove: async (keys: string[]) => keys.forEach(key => mock.store.delete(key)),
 } }));
-vi.mock("@react-native-firebase/analytics", () => ({ default: () => mock.sdk }));
+vi.mock("@react-native-firebase/analytics", () => {
+  mock.firebaseLoaded();
+  if (mock.executionEnvironment === "storeClient" || mock.appOwnership === "expo") {
+    throw new Error("Native module RNFBAppModule not found");
+  }
+  return { default: () => mock.sdk };
+});
 beforeEach(() => {
   vi.resetModules(); vi.clearAllMocks(); mock.store.clear();
   mock.platform = "android"; mock.failWrite = false;
+  mock.executionEnvironment = "standalone"; mock.appOwnership = null;
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true })));
 });
 describe("SDK and relay runtime consent (mock SDKs; no real measurement)", () => {
+  it.each(["android", "ios"])("never imports Firebase in %s Expo Go, including after consent", async platform => {
+    mock.platform = platform;
+    mock.executionEnvironment = "storeClient";
+    const privacy = await import("../lib/privacy");
+    const analytics = await import("../lib/analytics");
+    await privacy.initialiseNativePrivacy();
+    await privacy.savePrivacyChoice(true, false);
+    await analytics.logAnalyticsEvent("login", { method: "email" });
+    await analytics.logScreenView("Basecamp");
+    expect(await privacy.privacyErasureIdentifiers()).toEqual({});
+    await privacy.savePrivacyChoice(false, false);
+    expect(mock.firebaseLoaded).not.toHaveBeenCalled();
+    expect(mock.sdk.logEvent).not.toHaveBeenCalled();
+    expect(mock.sdk.logScreenView).not.toHaveBeenCalled();
+    expect(privacy.optionalAllowed("analytics")).toBe(false);
+  });
+  it("recognises the legacy Expo Go ownership marker before importing Firebase", async () => {
+    mock.appOwnership = "expo";
+    const privacy = await import("../lib/privacy");
+    await privacy.initialiseNativePrivacy();
+    await privacy.savePrivacyChoice(true, false);
+    const analytics = await import("../lib/analytics");
+    await analytics.logAnalyticsEvent("login");
+    expect(mock.firebaseLoaded).not.toHaveBeenCalled();
+  });
   it("treats an upgraded install with malformed or absent consent as no consent", async () => {
     mock.store.set("summitready_privacy_choice_v1", '{"version":0,"analytics":true}');
     const privacy = await import("../lib/privacy");

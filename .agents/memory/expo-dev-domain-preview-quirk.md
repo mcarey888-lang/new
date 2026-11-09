@@ -62,3 +62,14 @@ however, does not make a private container address reachable by cloud emulators.
 Metro binds locally. The owner requires Android and iOS native previews alongside
 the browser preview. Verify each consumer separately; a phone-shaped browser
 preview does not satisfy the native requirement.
+
+Expo Go previews must skip RNFirebase module evaluation, not merely catch a
+failed dynamic import. Keep Firebase consent, event, screen-view and erasure
+identifier paths behind the same runtime availability check.
+
+**Why:** After the public native connection repair, the owner confirmed Android
+and web opened, but Android displayed `RNFBAppModule not found`. Metro can show
+that error overlay even when the importing promise is caught.
+
+**How to apply:** Detect Expo Go before importing Firebase; retain Firebase in
+installed native builds. A passing mocked test is not proof of emulator rendering.
