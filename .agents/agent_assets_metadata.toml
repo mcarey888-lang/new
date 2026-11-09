@@ -1264,3 +1264,31 @@ mtime_ms = 1794241991945
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/aa5661b2-02ca-4268-9ceb-205bb3e9aea0/3279ed0e-b0e7-4f3e-a833-95c0a1c19532"
 storage_version_token = "1794242007637622"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "J3IIsC6plrHkNJDSA91ox"
+uri = "file://generated-artifacts/mobile-build-input/SummitReady-ORIGINAL-750c2d88-MOBILE-BUILD-INPUT-PRIVATE.zip"
+type = "unspecified"
+title = "SummitReady — ORIGINAL 750c2d88 mobile BUILD INPUT — private"
+description = "Original Git source snapshot with assets, workspace dependencies, lockfile, per-file hashes and handoff. Required Firebase service configuration is excluded for secure owner supply. Not a Git-history bundle."
+logical_id = "c3ea4e61-159e-420d-823f-f6438573b049"
+content_hash = "sha256:6421dbc47a7b9f625229cf8a45461c90c4ec7d60e61ece0e45d6295e4aa29e47"
+size = 34589005
+mtime_ms = 1794246573581
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/c3ea4e61-159e-420d-823f-f6438573b049/5f75a6af-9728-4343-a9ea-042bb706bf43"
+storage_version_token = "1794246598284400"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "-WmrKKii_vmNOTwBYIRDd"
+uri = "file://generated-artifacts/mobile-build-input/SummitReady-750c2d88-BUILD-METADATA-PRIVATE.zip"
+type = "unspecified"
+title = "SummitReady — 750c2d88 build identity metadata — 850 bytes"
+description = "Small non-secret metadata extract: original commit/tree/parent, correct Expo project, app root, profile, API/Clerk modes and required secure inputs."
+logical_id = "2d306c46-80b0-4b5f-b374-c6941a27dd5a"
+content_hash = "sha256:9403247466a494b8b8f45602eb79cfb70d61e8ce3262f61bfac22cae2ad2af5e"
+size = 850
+mtime_ms = 1794246574231
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/2d306c46-80b0-4b5f-b374-c6941a27dd5a/9fe79458-7427-46a6-a8e7-02984a63ca34"
+storage_version_token = "1794246599171396"
+content_type = "application/octet-stream"
