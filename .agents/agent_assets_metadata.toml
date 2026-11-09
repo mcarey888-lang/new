@@ -1236,3 +1236,31 @@ mtime_ms = 1794180400183
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/c77abb8d-7c96-4949-a347-0f976fc3d6d1/282c86e3-3122-400d-8656-3a19a21c8134"
 storage_version_token = "1794180438718382"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Yqr7GHGMwCiqBWUtzROmD"
+uri = "file://generated-artifacts/editor-release-review/SummitReady-ORIGINAL-EDITOR-7d73cd24-COMBINED-VERIFIED-PRIVATE.zip"
+type = "unspecified"
+title = "SummitReady — 7d73cd24 combined verified original-editor review"
+description = "Private source delta from original editor 407dc51c to tested 7d73cd24, both preview fixes, source identities, raw current/prior receipts, hashes and reproduction instructions. 750,679 bytes. SHA256 2899ae6890a50074145f39a96f9d0e97551d97af85a2153c45809104651fff30."
+logical_id = "c413292f-ea1c-42f0-b177-e98bc77b6335"
+content_hash = "sha256:2899ae6890a50074145f39a96f9d0e97551d97af85a2153c45809104651fff30"
+size = 750679
+mtime_ms = 1794241991837
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/c413292f-ea1c-42f0-b177-e98bc77b6335/e3c1e9da-388a-47ea-a5e9-fa7d92b102f5"
+storage_version_token = "1794242006201056"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "xhIOIRYSSB9yydP5rsr88"
+uri = "file://generated-artifacts/editor-release-review/SummitReady-7d73cd24-PREVIEW-BYTE-EXACT-PRIVATE.zip"
+type = "unspecified"
+title = "SummitReady — 7d73cd24 byte-exact preview source"
+description = "Compact Git-exact preview/analytics/privacy source and tests as gzip JSON and base64, per-file hashes, preview diff and instructions. 33,776 bytes. SHA256 d7ed7d7b210d7ca2cdec004772d4cda776d2ba68679aa384442c322a313911e2."
+logical_id = "aa5661b2-02ca-4268-9ceb-205bb3e9aea0"
+content_hash = "sha256:d7ed7d7b210d7ca2cdec004772d4cda776d2ba68679aa384442c322a313911e2"
+size = 33776
+mtime_ms = 1794241991945
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/aa5661b2-02ca-4268-9ceb-205bb3e9aea0/3279ed0e-b0e7-4f3e-a833-95c0a1c19532"
+storage_version_token = "1794242007637622"
+content_type = "application/octet-stream"

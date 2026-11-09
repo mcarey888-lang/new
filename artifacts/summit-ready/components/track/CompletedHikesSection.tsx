@@ -1,13 +1,12 @@
 import React, { useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
-import { ChevronRight, Footprints } from "lucide-react-native";
+import { ChevronRight, Footprints, MoreHorizontal } from "lucide-react-native";
 import { useApp, type ExploreHike } from "@/context/AppContext";
 import { useAuth } from "@clerk/expo";
-import { listRecordedHikeBackups } from "@workspace/api-client-react";
 import { authenticatedJsonHeaders } from "@/utils/authRequest";
 import { BASECAMP, TYPE } from "@/constants/tokens";
-import { activityApiBase, ACTIVITY_AUDIENCES } from "@/utils/activityAudience";
+import { activityApiBase } from "@/utils/activityAudience";
 import { deletedRecordingIds } from "@/utils/recordedHikeDeletion";
 
 /** Local completed activities must remain accessible while server sync is down. */
@@ -17,6 +16,7 @@ export function CompletedHikesSection() {
   const owner = useRef(userId);
   owner.current = userId;
   const [restoring, setRestoring] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
   const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
   async function restoreBackups() {
     if (!userId) { setRestoreMessage("Sign in to restore your private backups."); return; }
@@ -63,27 +63,31 @@ export function CompletedHikesSection() {
     b.date.localeCompare(a.date)), [exploreHikes]);
   return (
     <View style={styles.section} testID="you-completed-hikes">
-      <Text style={styles.kicker}>YOUR RECORDED ACTIVITIES</Text>
-      <Text style={styles.title}>Completed hikes</Text>
-      <Text style={styles.message}>Your saved recordings, including hikes waiting to sync. Each hike has its own sharing audience.</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Restore missing recorded hikes from private backups" disabled={restoring}
+      <View style={styles.toolbar}>
+        <Text style={styles.count}>{isLoading ? "" : `${hikes.length} completed ${hikes.length === 1 ? "hike" : "hikes"}`}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Completed hikes options"
+          accessibilityState={{ expanded: showOptions }} testID="completed-hikes-options"
+          onPress={() => setShowOptions(value => !value)} style={styles.options}>
+          <MoreHorizontal size={22} color={BASECAMP.textMuted} />
+        </Pressable>
+      </View>
+      {showOptions && <Pressable accessibilityRole="button" accessibilityLabel="Restore missing recorded hikes from private backups" disabled={restoring}
         onPress={() => { void restoreBackups(); }} style={{ paddingVertical: 12 }}>
         <Text style={{ ...TYPE.body, color: BASECAMP.accent }}>{restoring ? "Restoring…" : "Restore missing hikes from backup"}</Text>
-      </Pressable>
+      </Pressable>}
       {restoreMessage && <Text accessibilityRole="alert" style={styles.message}>{restoreMessage}</Text>}
       {isLoading ? <ActivityIndicator color={BASECAMP.accent} accessibilityLabel="Loading completed hikes" />
-        : hikes.length === 0 ? <Text style={styles.message}>Your completed hikes will appear here after you save them.</Text>
+        : hikes.length === 0 ? <Text style={styles.message}>No completed hikes yet.</Text>
         : hikes.map(hike => (
           <Pressable key={hike.id} style={styles.row}
             testID={`you-completed-hike-${hike.id}`}
             accessibilityRole="button" accessibilityLabel={`Open completed hike: ${hike.name}`}
             onPress={() => router.push({ pathname: "/hike-detail", params: { id: hike.id } })}>
-            <Footprints size={20} color={BASECAMP.accent} />
+            <View style={styles.icon}><Footprints size={24} color={BASECAMP.accent} /></View>
             <View style={styles.copy}>
-              <Text style={styles.name}>{hike.name}</Text>
-              <Text style={styles.meta}>{new Date(hike.date).toLocaleDateString("en-GB")} · {hike.distance.toFixed(2)} km · {Math.round(hike.elevationGain)} m ascent · {hike.timeTaken} min</Text>
-              <Text style={styles.meta}>{hike.backupRevision && hike.backedUpRevision === hike.backupRevision ? "Account backup confirmed" : "Saved on this device"}</Text>
-              <Text style={styles.meta}>{hike.sharingIntentConfirmed ? ACTIVITY_AUDIENCES.find(a => a.value === hike.audience)?.label ?? "Only me" : "Only me · legacy sharing choice not confirmed"}</Text>
+              <Text style={styles.name} numberOfLines={2}>{hike.name}</Text>
+              <Text style={styles.meta}>{new Date(hike.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</Text>
+              <Text style={styles.stats}>{hike.distance.toFixed(1)} km · {Math.round(hike.elevationGain).toLocaleString("en-GB")} m ascent</Text>
             </View>
             <ChevronRight size={18} color={BASECAMP.textMuted} />
           </Pressable>
@@ -93,12 +97,15 @@ export function CompletedHikesSection() {
 }
 
 const styles = StyleSheet.create({
-  section: { marginBottom: 20, backgroundColor: BASECAMP.glass, padding: 14, borderRadius: 16 },
-  kicker: { ...TYPE.eyebrow, color: BASECAMP.textDim, marginBottom: 7 },
-  title: { ...TYPE.title, color: BASECAMP.text, fontSize: 21 },
+  section: { marginBottom: 20 },
+  toolbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
+  count: { ...TYPE.caption, color: BASECAMP.textMuted },
+  options: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" },
   message: { ...TYPE.body, color: BASECAMP.textMuted, paddingVertical: 8 },
-  row: { minHeight: 76, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderTopWidth: 1, borderColor: BASECAMP.hairline },
+  row: { minHeight: 104, flexDirection: "row", alignItems: "center", gap: 12, padding: 16, marginBottom: 12, backgroundColor: BASECAMP.glass, borderRadius: 16, borderWidth: 1, borderColor: BASECAMP.hairline },
+  icon: { width: 48, height: 56, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: BASECAMP.accentDim },
   copy: { flex: 1, minWidth: 0 },
   name: { ...TYPE.body, color: BASECAMP.textStrong, fontFamily: "Inter_600SemiBold" },
   meta: { ...TYPE.caption, color: BASECAMP.textMuted, marginTop: 4 },
+  stats: { ...TYPE.caption, color: BASECAMP.text, marginTop: 8 },
 });

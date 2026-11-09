@@ -3,17 +3,17 @@ import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 describe("completed hike library and recording integration", () => {
-  it("shows local recordings alongside plans without requiring successful server sync", () => {
+  it("shows completed local recordings without requiring successful server sync or mixing in plans", () => {
     const account = read("app/(tabs)/account.tsx");
     expect(account).toContain("<CompletedHikesSection />");
-    expect(account).toContain('title="Planned routes"');
+    expect(account).not.toContain('title="Planned routes"');
     const section = read("components/track/CompletedHikesSection.tsx");
     expect(section).toContain("exploreHikes");
     expect(section).toContain('pathname: "/hike-detail"');
     expect(section).toContain("params: { id: hike.id }");
-    expect(section).toContain("Account backup confirmed");
-    expect(section).not.toContain("Private backup confirmed");
-    expect(section).toContain("hike.backedUpRevision === hike.backupRevision");
+    expect(section).not.toContain("Account backup confirmed");
+    expect(section).toContain("Restore missing hikes from backup");
+    expect(section).toContain("if (owner.current !== originalOwner) return;");
     // Cloud restoration is explicit; opening an existing local row never
     // requires a route API lookup or a successful cloud sync.
     expect(section).not.toMatch(/listRoutes/);

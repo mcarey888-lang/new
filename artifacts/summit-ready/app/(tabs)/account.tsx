@@ -81,7 +81,6 @@ import {
 } from "@/components/profile/PrimaryProfilePresentation";
 import { CommunityHub, type CommunityHubProps } from "@/components/profile/CommunityHub";
 import { DemoCommunityPreview } from "@/components/profile/DemoCommunityPreview";
-import { SavedRoutesSection } from "@/components/track/SavedRoutesSection";
 import { CompletedHikesSection } from "@/components/track/CompletedHikesSection";
 import { useCommunity } from "@/hooks/useCommunity";
 import { useSavedDemoYear } from "@/hooks/useSavedDemoYear";
@@ -615,12 +614,6 @@ export function PrimaryProfileScreen({ screenName = "account", community: suppli
         {tab === "saved" && !showSettings && (
           <View style={styles.feedContent}>
             <CompletedHikesSection />
-            <SavedRoutesSection
-              title="Planned routes"
-              kicker="MY ROUTES"
-              description="Routes you’ve created and saved. Only you can see this library."
-              testID="you-saved-hikes"
-            />
           </View>
         )}
 

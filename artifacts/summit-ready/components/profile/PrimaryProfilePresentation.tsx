@@ -13,7 +13,6 @@ import { useAuth } from "@clerk/expo";
 import { router,useFocusEffect } from "expo-router";
 import { Platform } from "react-native";
 import { activityApiBase } from "@/utils/activityAudience";
-import { CommunityRecordingLibrary } from "@/components/track/CommunityRecordingLibrary";
 
 export type PrimaryProfileTab = "feed" | "saved" | "profile" | "achievements" | "photos" | "stats";
 
@@ -235,7 +234,6 @@ export function PrimaryProfilePresentation({
           style={styles.tabsInner}
         />
       </View>
-      {selectedTab==="saved" ? <CommunityRecordingLibrary saved /> : null}
     </>
   );
 }

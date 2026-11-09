@@ -77,6 +77,16 @@ discussing how other members should discover shared routes.
 interpret this navigation requirement as permission to expose private saved
 routes to other members.
 
+The You → Saved hikes tab is for completed personal hikes only, presented as
+concise cards—not community search, planned-route libraries or explanatory panels.
+Keep recovery available as a secondary option and preserve underlying data.
+
+**Why:** The owner explicitly found the mixed library too busy and requested
+“just cards with hikes i have completed.”
+
+**How to apply:** Keep community discovery in its existing discovery screens and
+planning in its own workflow; do not reintroduce them above/below completed cards.
+
 Community route discovery should also be accessible from Explore, with a separate
 member-route section on each catalogue mountain's information page. Mountain
 association must be explicit, not inferred from similar names or nearby starts.
