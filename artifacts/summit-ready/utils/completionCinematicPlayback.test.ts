@@ -16,6 +16,7 @@ const compiled = ts.transpileModule(source, { compilerOptions: {
 const platform = { OS: "web" };
 const timings: Array<{ value: number; duration: number }> = [];
 const share = vi.fn();
+const shareImage = vi.fn();
 const nativeSeek = vi.fn();
 const NativeVideo = React.forwardRef((props, ref) => {
   React.useImperativeHandle(ref, () => ({ setPositionAsync: nativeSeek }), []);
@@ -24,7 +25,7 @@ const NativeVideo = React.forwardRef((props, ref) => {
 const imports = {
   react: React,
   "react-native": {
-    Platform: platform, Share: { share },
+    Platform: platform, Share: { share }, Alert: { alert: vi.fn() },
     Modal: "Modal", View: "View", Text: "Text", TouchableOpacity: "TouchableOpacity",
     StyleSheet: { create: value => value, absoluteFill: {} },
   },
@@ -39,6 +40,15 @@ const imports = {
   },
   "@/constants/theme": { T: {} },
   "../assets/videos/completion.mp4": "synthetic-completion.mp4",
+  "./ExpeditionShareCard": { ExpeditionShareCard: React.forwardRef((props, ref) => {
+    React.useImperativeHandle(ref, () => ({ syntheticCard: true }), []);
+    React.useEffect(() => { props.onReady?.(); }, []);
+    return React.createElement("ShareCard", props);
+  }) },
+  "../utils/achievementShare": {
+    ACHIEVEMENT_DOWNLOAD_URL: "https://summitready.uk",
+    shareAchievementImage: (...args) => shareImage(...args),
+  },
 };
 const module = { exports: {} };
 new Function("require", "module", "exports", compiled)((name: string) => {
@@ -81,6 +91,7 @@ beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   timings.length = 0;
   share.mockReset().mockResolvedValue(undefined);
+  shareImage.mockReset().mockResolvedValue("shared");
   nativeSeek.mockReset().mockResolvedValue(undefined);
   onContinue = vi.fn();
   media = { currentTime: 0, play: vi.fn().mockResolvedValue(undefined) };
@@ -103,9 +114,13 @@ describe("mounted actual completion cinematic with isolated media fixtures", () 
       .map(node => React.Children.toArray(node.props.children).join(""));
     expect(displayedText).toContain("1,234m");
     expect(displayedText).toContain("12.3km");
-    await act(async () => { await button("🏆  Share Achievement").props.onPress(); });
+    await act(async () => { await button("Share Achievement").props.onPress(); });
+    expect(shareImage).toHaveBeenCalledWith("web", expect.objectContaining({ syntheticCard: true }),
+      "Synthetic expedition", expect.any(Function), 640);
+    expect(share).not.toHaveBeenCalled();
+    await act(async () => { await button("Share download link").props.onPress(); });
     expect(share).toHaveBeenCalledWith(expect.objectContaining({
-      message: expect.stringContaining("Synthetic summit"), title: "Expedition Complete!",
+      message: expect.stringContaining("https://summitready.uk"),
     }));
     await act(async () => { button("Continue").props.onPress(); });
     expect(onContinue).toHaveBeenCalledOnce();

@@ -108,3 +108,4 @@
 - [Privacy disclosure boundary](privacy-disclosure-boundary.md) — distinguish pseudonymous measurement, native SDK uncertainty and actual erasure scope; policy text does not create consent.
 - [Readiness profile estimate](readiness-profile-estimate.md) — Pro questionnaire completion should unlock a labelled starting estimate, never fabricated activity or historical progress.
 - [Isolated worktree validation](isolated-worktree-validation.md) — reuse third-party installs, but resolve workspace libraries and generated declarations from the review worktree itself.
+- [Achievement sharing intent](achievement-sharing-intent.md) — completion sharing should send branded achievement artwork, not text alone; retain a usable app-discovery address.

@@ -25,6 +25,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { ResizeMode, Video } from "expo-av";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Alert,
   Modal,
   Platform,
   Share,
@@ -40,6 +41,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { T } from "@/constants/theme";
+import { ExpeditionShareCard } from "./ExpeditionShareCard";
+import { ACHIEVEMENT_DOWNLOAD_URL, shareAchievementImage } from "../utils/achievementShare";
 
 // Metro resolves require() to:
 //   native → numeric asset ID
@@ -115,6 +118,12 @@ function CompletionCinematicPlayback({
   const playbackActiveRef                    = useRef(true);
   const overlayShownRef                      = useRef(false);
   const videoReadyRef                        = useRef(false);
+  const shareCardRef = useRef<View>(null);
+  const shareBusyRef = useRef(false);
+  const shareCardHeightRef = useRef(640);
+  const [sharing, setSharing] = useState(false);
+  const [shareCardReady, setShareCardReady] = useState(false);
+  const [shareCardFailed, setShareCardFailed] = useState(false);
 
   // ── Show overlay ──────────────────────────────────────────────────────────
   const triggerOverlay = useCallback(() => {
@@ -177,19 +186,42 @@ function CompletionCinematicPlayback({
 
   // ── Share ─────────────────────────────────────────────────────────────────
   const handleShare = useCallback(async () => {
+    if (shareBusyRef.current) return;
+    if (!shareCardReady || !shareCardRef.current) {
+      Alert.alert("Achievement image", shareCardFailed
+        ? "The artwork could not load. Please close and reopen this celebration to try again."
+        : "The artwork is still preparing. Please try again in a moment.");
+      return;
+    }
+    shareBusyRef.current = true;
+    setSharing(true);
+    try {
+      const result = await shareAchievementImage(
+        Platform.OS, shareCardRef.current, expeditionName, () => playbackActiveRef.current,
+        shareCardHeightRef.current,
+      );
+      if (result === "downloaded" && playbackActiveRef.current) {
+        Alert.alert("Achievement image downloaded", "Your PNG is ready to attach in WhatsApp or another app.");
+      }
+    } catch {
+      if (playbackActiveRef.current) Alert.alert("Could not share image", "Please try again. You can still use Share download link below.");
+    } finally {
+      shareBusyRef.current = false;
+      if (playbackActiveRef.current) setSharing(false);
+    }
+  }, [expeditionName, shareCardReady, shareCardFailed]);
+
+  const handleShareLink = useCallback(async () => {
     try {
       await Share.share({
-        message:
-          `🏔️ I just completed the ${expeditionName} expedition on SummitReady!\n` +
-          `Elevation climbed: ${Math.round(totalElevationM).toLocaleString()}m\n` +
-          `Distance covered: ${totalDistanceKm.toFixed(1)}km` +
-          (summitNames.length > 0 ? `\nSummits climbed: ${summitNames.join(", ")}` : ""),
-        title: "Expedition Complete!",
+        title: "SummitReady",
+        message: `I completed ${expeditionName} on SummitReady! Get the app: ${ACHIEVEMENT_DOWNLOAD_URL}`,
+        ...(Platform.OS === "ios" ? { url: ACHIEVEMENT_DOWNLOAD_URL } : {}),
       });
     } catch {
-      // cancelled
+      if (playbackActiveRef.current) Alert.alert("Could not share link", "Please try again.");
     }
-  }, [expeditionName, summitNames, totalDistanceKm, totalElevationM]);
+  }, [expeditionName]);
 
   // ─────────────────────────────────────────────────────────────────────────
 
@@ -208,6 +240,23 @@ function CompletionCinematicPlayback({
        * video fade-in, giving a seamless cinematic crossfade.
        */}
       <View style={styles.root}>
+        {/* A static, image-only export. Kept mounted behind an opaque layer:
+            no buttons, private account details, native video or device chrome
+            can accidentally appear in the captured PNG. */}
+        {overlayMounted && <>
+        <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          style={{ position: "absolute", top: 0, left: 0, width: 360 }}>
+          <ExpeditionShareCard ref={shareCardRef}
+            expeditionName={expeditionName} totalElevationM={totalElevationM}
+            totalDistanceKm={totalDistanceKm} summitNames={summitNames}
+            downloadUrl={ACHIEVEMENT_DOWNLOAD_URL}
+            onReady={() => setShareCardReady(true)}
+            onError={() => setShareCardFailed(true)}
+            onLayout={event => { shareCardHeightRef.current = event.nativeEvent.layout.height; }}
+          />
+        </View>
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: T.bg }]} />
+        </>}
 
         {/* ── Video — fades in once ready, covers edge-to-edge ──────────── */}
         <Animated.View style={[StyleSheet.absoluteFill, videoStyle]}>
@@ -302,9 +351,17 @@ function CompletionCinematicPlayback({
               <TouchableOpacity
                 style={styles.shareBtn}
                 onPress={handleShare}
+                disabled={sharing}
+                accessibilityRole="button"
+                accessibilityLabel="Share achievement image"
+                accessibilityState={{ busy: sharing, disabled: sharing }}
                 activeOpacity={0.8}
               >
-                <Text style={styles.shareBtnText}>🏆  Share Achievement</Text>
+                <Text style={styles.shareBtnText}>{sharing ? "Preparing image…" : "Share Achievement"}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleShareLink} accessibilityRole="button"
+                accessibilityLabel="Share app download link" style={{ paddingVertical: 12 }}>
+                <Text style={{ color: T.green, textAlign: "center", fontSize: 13 }}>Share download link</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
