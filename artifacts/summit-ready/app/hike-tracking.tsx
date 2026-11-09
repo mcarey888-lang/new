@@ -1706,7 +1706,7 @@ function HikeTrackingScreenBody() {
         rawGPSFixes: rawGPSFixes.current,
         recordingEvents: recordingEvents.current,
         activityId: routeId,
-        countsTowardTraining: false,
+        countsTowardTraining: trackedExpedition?.countsHikesTowardTraining === true,
         expeditionId: hillMeta.expeditionId ?? undefined,
         canonicalRouteId: canonicalRouteContext?.routeId,
         canonicalRouteVersion: canonicalRouteContext?.routeVersion,

@@ -1,3 +1,4 @@
+import { Alert, Platform } from "react-native";
 import { useRecordingAuth as useAuth, useLocalRecording } from "./LocalRecordingContext";
 import { useRecordingMembership } from "@/lib/revenuecat";
 import { privateRecordedHikeBackup } from "../utils/recordedHikeRecovery";
@@ -232,6 +233,16 @@ export interface SummitGoal {
  * so users can maintain many adventures simultaneously.
  * Every field answers: "Will this still be meaningful five years from now?"
  */
+function askCountTowardTraining(goalName: string): Promise<boolean> {
+  const title = "Count these hikes toward your training?";
+  const body = `Hikes you record on this expedition can raise your readiness for ${goalName}. Real recorded ascent counts; simulated progress never does.`;
+  if (Platform.OS === "web") return Promise.resolve(typeof window !== "undefined" && window.confirm(`${title}\n\n${body}`));
+  return new Promise(resolve => Alert.alert(title, body, [
+    { text: "Don't count", style: "cancel", onPress: () => resolve(false) },
+    { text: "Count them", onPress: () => resolve(true) },
+  ], { cancelable: false }));
+}
+
 export interface SavedExpedition {
   id: string;
   /** Signature Challenge ID if sourced from the catalogue. */
@@ -260,6 +271,8 @@ export interface SavedExpedition {
     distanceBasis: "one_way_approach" | "listed_route";
   }>;
   expeditionStatus: "saved" | "active" | "complete";
+  /** User's answer when a live training goal existed at start; absent means never asked (counts nothing). */
+  countsHikesTowardTraining?: boolean;
   virtualHikeProgress: {
     elevationGained: number;
     distanceCovered: number;
@@ -1431,6 +1444,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     data: Omit<SavedExpedition, "id" | "savedAt" | "completedRoutes" | "expeditionStatus" | "virtualHikeProgress">
   ): Promise<string> => {
     await authorizeNewAction(membershipRef.current, "expedition", data.challengeId ?? "custom");
+    let countsHikesTowardTraining = data.countsHikesTowardTraining;
+    if (countsHikesTowardTraining === undefined && trainingGoal && membershipRef.current.training) {
+      countsHikesTowardTraining = await askCountTowardTraining(trainingGoal.mountainName);
+    }
     const id = `exp_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
     const now = new Date().toISOString();
 
@@ -1440,6 +1457,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       savedAt: now,
       startedAt: now,
       alpineExperience: undefined,
+      countsHikesTowardTraining,
       completedRoutes: [],
       expeditionStatus: "active",
       virtualHikeProgress: { elevationGained: 0, distanceCovered: 0, hikesLogged: 0 },
