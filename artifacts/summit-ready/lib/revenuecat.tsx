@@ -10,6 +10,7 @@ import { loadPurchases } from "@/lib/revenuecatSdk";
 import { verifiedTrialDays } from "@/utils/membershipTrial";
 import { createSubscriptionIdentity } from "@/utils/subscriptionIdentity";
 import { MEMBERSHIP, accessFromEntitlements, cachedEntitlementIds, canUseExpedition, tierForPackage, type MembershipTier } from "@workspace/membership";
+import { useLocalRecording } from "@/context/LocalRecordingContext";
 
 const REVENUECAT_TEST_API_KEY = process.env.EXPO_PUBLIC_REVENUECAT_TEST_API_KEY;
 const REVENUECAT_IOS_API_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY;
@@ -342,6 +343,14 @@ function useSubscriptionContext() {
 
 type SubscriptionContextValue = ReturnType<typeof useSubscriptionContext>;
 const Context = createContext<SubscriptionContextValue | null>(null);
+
+/** No SDK, cached purchase or server authority in the restricted recorder. */
+export function useRecordingMembership() {
+  const subscription = useContext(Context);
+  const local = useLocalRecording();
+  if (!local && !subscription) throw new Error("Recording requires a subscription context outside local mode");
+  return { access: local ? accessFromEntitlements([]) : subscription!.access };
+}
 
 export function SubscriptionProvider({ children }: { children: React.ReactNode }) {
   const value = useSubscriptionContext();

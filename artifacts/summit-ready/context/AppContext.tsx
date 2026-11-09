@@ -1,4 +1,5 @@
-import { useAuth } from "@clerk/expo";
+import { useRecordingAuth as useAuth, useLocalRecording } from "./LocalRecordingContext";
+import { useRecordingMembership } from "@/lib/revenuecat";
 import { privateRecordedHikeBackup } from "../utils/recordedHikeRecovery";
 import { trainingFormRecoveryKey } from "@/hooks/useTrainingFormRecovery";
 import { enqueueSyncPending, retrySyncOutbox } from "../utils/syncOutbox";
@@ -14,7 +15,6 @@ import { generatePlan, parseDurationMidpoint } from "@/utils/planGenerator";
 import { restoreTrainingPlan } from "@/utils/trainingPlanRestore";
 import { repairDurations } from "@/utils/hikeDurationMigration";
 import { calculateReadiness as calculateReadinessRaw, diagnoseScoreStagnation, ScoreInsight } from "@/utils/readinessScore";
-import { useSubscription } from "@/lib/revenuecat";
 import { logMembershipOnce } from "@/lib/membershipAnalytics";
 import { MEMBERSHIP } from "@workspace/membership";
 import { assertMembership, authorizeNewAction } from "@/lib/membershipActions";
@@ -730,7 +730,8 @@ const DEMO_SESSIONS: Session[] = [
 ];
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const membership = useSubscription();
+  const localRecording = useLocalRecording();
+  const membership = useRecordingMembership();
   const membershipRef = useRef(membership.access);
   membershipRef.current = membership.access;
   const calculateReadiness = (...args: Parameters<typeof calculateReadinessRaw>) => {
@@ -2513,14 +2514,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       submitWeekSessions, hillsInPlan, addHillToPlan, myHills, addToMyHills, removeFromMyHills, addToNearbyHills, updateGoalLocation, setSessionReps, setSessionEffort, sessionEfforts, sessionDayOverrides, setSessionDayOverride, clearSessionDayOverride, updatePlanSession,
       unlockedAchievements, newlyUnlocked, clearNewlyUnlocked,
       completedGoals,
-      appMode, exploreHikes, setAppMode, logExploreHike, updateExploreHike, deleteExploreHike, backUpExploreHike,
+      appMode: localRecording ? "explore" : appMode, exploreHikes, setAppMode, logExploreHike, updateExploreHike, deleteExploreHike, backUpExploreHike,
       savedTrailIds, completedTrailIds, customRoutes,
       saveTrail, unsaveTrail, completeTrail, uncompleteTrail, addCustomRoute, deleteCustomRoute,
       reloadApp,
       scoreStagnation, clearScoreStagnation,
       patchGoal,
-      shellMode, setShellMode,
-      expeditions, activeExpeditionId,
+      shellMode: localRecording ? "training" : shellMode, setShellMode,
+      expeditions: localRecording ? [] : expeditions, activeExpeditionId: localRecording ? null : activeExpeditionId,
       activeExpedition: expeditions.find(e => e.id === activeExpeditionId) ?? null,
       startExpedition, setActiveExpedition, patchExpedition, completeExpedition,
     }}>

@@ -13,13 +13,13 @@ import {
   WifiOff,
 } from "lucide-react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { useSubscription } from "@/lib/revenuecat";
+import { useRecordingMembership } from "@/lib/revenuecat";
 import * as Location from "expo-location";
 import * as Crypto from "expo-crypto";
 import * as TaskManager from "expo-task-manager";
 import * as Haptics from "expo-haptics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useAuth } from "@clerk/expo";
+import { useRecordingAuth as useAuth, useLocalRecording } from "@/context/LocalRecordingContext";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppState,
@@ -264,6 +264,7 @@ export default function HikeTrackingScreen() {
 }
 
 function HikeTrackingScreenBody() {
+  const localRecording = useLocalRecording();
   const insets = useSafeAreaInsets();
   const { getToken, userId } = useAuth();
   const [activityAudience, setActivityAudience] = useState<ActivityAudience | null>(null);
@@ -289,11 +290,11 @@ function HikeTrackingScreenBody() {
   };
   const { appMode, shellMode, addSession, logExploreHike, trainingPlan, togglePlanSession, completedPlanSessions,
           summitGoal, patchExpedition, activeExpeditionId, expeditions, exploreHikes } = useApp();
-  const { access } = useSubscription();
+  const { access } = useRecordingMembership();
   const { lastConsequence: stage8LastConsequence } = useStage8();
   const elevationBankQuery = useGetElevationBank({
     query: {
-      enabled: Boolean(userId),
+      enabled: Boolean(userId) && !localRecording,
       staleTime: 15_000,
       retry: false,
       queryKey: ["/api/elevation-bank"],
@@ -301,7 +302,7 @@ function HikeTrackingScreenBody() {
   });
 
   // ── Hill session metadata (optional — passed when launched from a plan hill session) ──
-  const params = useLocalSearchParams<{
+  const routeParams = useLocalSearchParams<{
     hillSessionKey?: string;
     hillName?: string;
     targetReps?: string;
@@ -329,6 +330,7 @@ function HikeTrackingScreenBody() {
     canonicalRouteName?: string;
     recordingMountainId?: string;
   }>();
+  const params = localRecording ? { restore: "1", trackingMode: "freehike" } as typeof routeParams : routeParams;
   const personalRoute = usePersonalRouteTracking(params.plannedRouteId);
   // Association only: unlike canonical route params, this never gates free recording.
   const recordingMountainIdRef = useRef(
@@ -636,6 +638,7 @@ function HikeTrackingScreenBody() {
 
   // Connectivity is advisory only. Tracking never waits for this probe.
   useEffect(() => {
+    if (localRecording) { setIsOffline(true); return; }
     let cancelled = false;
     let wasOffline = false;
     async function checkConnectivity() {
@@ -1648,7 +1651,8 @@ function HikeTrackingScreenBody() {
         setConfirmFinish(false);
         // Restored hikes are often opened with replace(), with no back stack.
         // An explicit destination also prevents returning to a stale summary.
-        router.replace(shellMode === "expedition" ? "/(expedition)/track" : "/(tabs)/explore");
+        if (localRecording) localRecording.leave();
+        else router.replace(shellMode === "expedition" ? "/(expedition)/track" : "/(tabs)/explore");
       } catch (failure) {
         statusRef.current = previousStatus === "tracking" ? "paused" : previousStatus;
         setStatus(statusRef.current);
@@ -1799,7 +1803,8 @@ function HikeTrackingScreenBody() {
         }
         if (canonicalRouteContext) await clearCanonicalRouteHandoff(canonicalRouteContext);
         await clearActiveHike(userId ?? undefined);
-        router.replace("/(tabs)/hikes" as any);
+        if (localRecording) localRecording.leave();
+        else router.replace("/(tabs)/hikes" as any);
       } else if (hillMeta.trackingMode === "expedition-route" && trackedExpedition) {
         // In expedition mode ask "Did you complete this route?" before leaving.
         setShowExpeditionPrompt(true);
@@ -1807,7 +1812,8 @@ function HikeTrackingScreenBody() {
         // In training mode navigate straight to hike history as before.
         if (canonicalRouteContext) await clearCanonicalRouteHandoff(canonicalRouteContext);
         await clearActiveHike(userId ?? undefined);
-        router.replace("/(tabs)/hikes" as any);
+        if (localRecording) localRecording.leave();
+        else router.replace("/(tabs)/hikes" as any);
       }
     } catch {
       saveInFlightRef.current = false;
@@ -2067,7 +2073,13 @@ function HikeTrackingScreenBody() {
         style={[StyleSheet.absoluteFill, { top: mapTopInset }]}
         testID="recording-map-viewport"
       >
-        {restoreCheckpointPending ? (
+        {localRecording || isOffline ? (
+            <View style={{ flex: 1, backgroundColor: T.bg, alignItems: "center", justifyContent: "center", padding: 24 }}>
+              <Text style={{ color: T.text }}>Map unavailable offline — GPS still records</Text>
+              {localRecording && <Text style={{ color: T.textMuted, marginTop: 8 }}>Local recording only. Online session not verified; reconnect and sign in to sync.</Text>}
+              <Text style={{ color: T.textMuted, marginTop: 8 }}>No saved route is required for a free hike. Keep a separate navigation aid.</Text>
+            </View>
+          ) : restoreCheckpointPending ? (
             <View style={{ flex: 1, backgroundColor: "#08111f" }} />
           ) : (
             <TrackMap
@@ -2095,6 +2107,11 @@ function HikeTrackingScreenBody() {
       >
         <TouchableOpacity
           onPress={() => {
+            if (localRecording) {
+              if (isTracking || isPaused) Alert.alert("Recording in progress", "Finish or discard this hike before leaving the local recorder.");
+              else localRecording.leave();
+              return;
+            }
             if (isTracking || isPaused) {
               backgroundedRef.current = true; // keep bg task alive
             }
@@ -2169,7 +2186,7 @@ function HikeTrackingScreenBody() {
             <Text style={s.nameHintText}>Optional — you can start without it and rename later.</Text>
           )}
 
-          {!canonicalRouteIntent ? (
+          {!canonicalRouteIntent && !localRecording && !isOffline ? (
             <>
               {/* ── Nearby community route picker ── */}
               <View style={s.orRow}>

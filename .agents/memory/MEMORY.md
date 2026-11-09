@@ -109,3 +109,4 @@
 - [Readiness profile estimate](readiness-profile-estimate.md) — Pro questionnaire completion should unlock a labelled starting estimate, never fabricated activity or historical progress.
 - [Isolated worktree validation](isolated-worktree-validation.md) — reuse third-party installs, but resolve workspace libraries and generated declarations from the review worktree itself.
 - [Achievement sharing intent](achievement-sharing-intent.md) — completion sharing should send branded achievement artwork, not text alone; retain a usable app-discovery address.
+- [Offline recording authority](offline-recording-authority.md) — local owner permits mapless recording, never server sign-in or paid access; connectivity must not interrupt a hike.

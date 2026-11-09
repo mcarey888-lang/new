@@ -388,6 +388,13 @@ export function PrimaryProfileScreen({ screenName = "account", community: suppli
     await discardActiveHike();
     try { await logoutRevenueCat(); } catch {}
     queryClient.clear();
+    if (Platform.OS !== "web") {
+      try { await (await import("@/utils/offlineOwnerRuntime")).offlineOwner.clear(); }
+      catch {
+        Alert.alert("Sign out needs attention", "This device could not remove local recording access. Please retry sign out.");
+        return;
+      }
+    }
     try { await signOut(); } catch {}
     router.replace("/");
   }
@@ -478,6 +485,13 @@ export function PrimaryProfileScreen({ screenName = "account", community: suppli
         const userKeys = allKeys.filter(k => k.includes(userId));
         if (userKeys.length > 0) await AsyncStorage.multiRemove(userKeys);
       } catch { localCleanupFailed = true; }
+    }
+    if (Platform.OS !== "web") {
+      try { await (await import("@/utils/offlineOwnerRuntime")).offlineOwner.clear(); }
+      catch {
+        Alert.alert("Sign out needs attention", "This device could not remove local recording access. Please retry sign out.");
+        return;
+      }
     }
     try { await signOut(); } catch {}
     setDeletingAccount(false);
