@@ -1348,3 +1348,17 @@ mtime_ms = 1794297381153
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/7a436efe-4648-4e77-9e00-663fa0289d1b/fd0aa548-1722-4dcc-9d7d-969ba132413e"
 storage_version_token = "1794297394129923"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "_g01xbb9iIN-IZBiEDUV3"
+uri = "file://generated-artifacts/account-cleanup-404946d6/SummitReady-account-cleanup-dc6e47aa-PRIVATE-review.zip"
+type = "unspecified"
+title = "SummitReady — account cleanup fixes dc6e47aa"
+description = "Review ZIP with exact final source and baseline context, unified diff, source hashes, raw selected-test/typecheck/build receipts, and remaining operational gates. 30,560 bytes; SHA-256 761c5bdac1189c2c564700fc44e910d3c8c5d9e624e52badf592fef6e71fbd8b."
+logical_id = "d65d198a-55da-45cc-babd-dffcccf3d303"
+content_hash = "sha256:761c5bdac1189c2c564700fc44e910d3c8c5d9e624e52badf592fef6e71fbd8b"
+size = 30560
+mtime_ms = 1794340394992
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/d65d198a-55da-45cc-babd-dffcccf3d303/3deaf7ac-0775-401e-8370-1d1df8ccb863"
+storage_version_token = "1794340409945647"
+content_type = "application/octet-stream"
