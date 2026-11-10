@@ -1320,3 +1320,31 @@ mtime_ms = 1794270761407
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/4172988c-a5a2-4a88-b266-74c59242ee22/621c489e-33ff-450c-88d2-111ebb0bc3c5"
 storage_version_token = "1794270786375581"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "txcTg0mrWavZSSy-Lwyc5"
+uri = "file://generated-artifacts/summit-routes/summit-routes-100-peaks-2026-11-10.csv"
+type = "table"
+title = "Summit Routes — 100-summit evaluation"
+description = "Per-summit source matches, proximity and topology screening. Public-source research only; no routes approved for navigation."
+logical_id = "387290e6-d9ab-4643-997b-173347015d6c"
+content_hash = "sha256:01e9a65b67013455cee70fed09fdacf5401b7d3cf4d08a27e983ebbd4aa6144a"
+size = 16650
+mtime_ms = 1794297381142
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/387290e6-d9ab-4643-997b-173347015d6c/5d7e659d-5282-4039-b513-bdb77ccf795b"
+storage_version_token = "1794297393067872"
+content_type = "text/csv"
+
+[[outputs]]
+id = "AjNlKsEKiwZHmTdYObF4k"
+uri = "file://generated-artifacts/summit-routes/summit-routes-100-peaks-evidence-2026-11-10.json"
+type = "unspecified"
+title = "Summit Routes — source and methodology evidence"
+description = "Frozen input hashes, relation IDs/versions, deduplication findings, screening criteria and limitations for the 100-summit assessment."
+logical_id = "7a436efe-4648-4e77-9e00-663fa0289d1b"
+content_hash = "sha256:f67245a5467b9881c10f128109d2eb18403c33e20ed20f8feecc6899da97d1da"
+size = 118436
+mtime_ms = 1794297381153
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/7a436efe-4648-4e77-9e00-663fa0289d1b/fd0aa548-1722-4dcc-9d7d-969ba132413e"
+storage_version_token = "1794297394129923"
+content_type = "application/octet-stream"
