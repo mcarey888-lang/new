@@ -14,6 +14,9 @@ import {
   Bug, Users, Zap,
 } from "lucide-react";
 
+const APP_STORE_URL = "https://apps.apple.com/app/id6774733078";
+const GOOGLE_PLAY_URL = "https://play.google.com/store/apps/details?id=uk.summitready.app";
+
 function Hero() {
   return (
     <section className="relative min-h-[100svh] flex flex-col justify-end overflow-hidden">
@@ -53,7 +56,7 @@ function Hero() {
           </p>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
-            <a href="https://testflight.apple.com/join/PbT6NbZn" target="_blank" rel="noopener noreferrer" className="group">
+            <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className="group">
               <div className="flex items-center gap-3 bg-black/85 border border-white/15 text-white font-semibold rounded-lg px-5 h-[52px] min-w-[186px] justify-center transition-colors duration-200 group-hover:bg-black">
                 <svg className="w-7 h-7 shrink-0" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
@@ -65,7 +68,7 @@ function Hero() {
               </div>
             </a>
 
-            <a href="https://play.google.com/store/apps/details?id=uk.summitready.app" target="_blank" rel="noopener noreferrer" className="group">
+            <a href={GOOGLE_PLAY_URL} target="_blank" rel="noopener noreferrer" className="group">
               <div className="flex items-center gap-3 bg-black/85 border border-white/15 text-white font-semibold rounded-lg px-5 h-[52px] min-w-[186px] justify-center transition-colors duration-200 group-hover:bg-black">
                 <svg className="w-7 h-7 shrink-0" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M3.18 23.76c.3.17.64.22.98.16L15.5 12 11.34 7.84 3.18 23.76zm16.4-11.02L16.7 11.2 12.5 12l4.2.8 2.88-1.54c.82-.46.82-1.6 0-2.06zM3.54.24C3.2.18 2.86.23 2.56.4c-.6.34-.6 1.2 0 1.54l8.16 15.92L15.5 12 3.54.24zm12.86 8.34l-2.9-1.6-4.2.8 4.2.8 2.9-1.6z"/>
@@ -446,10 +449,9 @@ function GetStarted() {
         </p>
 
         <div className="flex flex-col sm:flex-row gap-4 justify-center mb-10">
-          <div className="relative">
+          <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className="transition-all hover:scale-105 active:scale-95">
             <div
-              aria-disabled="true"
-              className="flex items-center gap-3 bg-white/40 text-black/50 font-semibold rounded-2xl px-6 py-4 shadow-lg min-w-[200px] justify-center cursor-not-allowed select-none"
+              className="flex items-center gap-3 bg-white/40 text-black font-semibold rounded-2xl px-6 py-4 shadow-lg min-w-[200px] justify-center"
             >
               <svg className="w-7 h-7 shrink-0" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
@@ -459,12 +461,9 @@ function GetStarted() {
                 <div className="text-base leading-none">App Store</div>
               </div>
             </div>
-            <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 bg-primary text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full whitespace-nowrap">
-              Coming soon
-            </span>
-          </div>
+          </a>
 
-          <a href="https://play.google.com/store/apps/details?id=uk.summitready.app" target="_blank" rel="noopener noreferrer" className="transition-all hover:scale-105 active:scale-95">
+          <a href={GOOGLE_PLAY_URL} target="_blank" rel="noopener noreferrer" className="transition-all hover:scale-105 active:scale-95">
             <div className="flex items-center gap-3 bg-white/40 text-black font-semibold rounded-2xl px-6 py-4 shadow-lg min-w-[200px] justify-center">
               <svg className="w-7 h-7 shrink-0" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M3.18 23.76c.3.17.64.22.98.16L15.5 12 11.34 7.84 3.18 23.76zm16.4-11.02L16.7 11.2 12.5 12l4.2.8 2.88-1.54c.82-.46.82-1.6 0-2.06zM3.54.24C3.2.18 2.86.23 2.56.4c-.6.34-.6 1.2 0 1.54l8.16 15.92L15.5 12 3.54.24zm12.86 8.34l-2.9-1.6-4.2.8 4.2.8 2.9-1.6z"/>
@@ -483,8 +482,6 @@ function GetStarted() {
   );
 }
 
-const BETA_TEST_URL = "https://testflight.apple.com/join/PbT6NbZn";
-
 function BetaTesters() {
   return (
     <section id="beta" className="py-28 bg-background relative border-t border-white/5 overflow-hidden">
@@ -497,13 +494,13 @@ function BetaTesters() {
         <div className="text-center mb-14">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 text-xs font-bold text-primary mb-6 uppercase tracking-widest">
             <Bug className="w-3.5 h-3.5" />
-            Early Access · Beta Testing
+            Community feedback
           </div>
           <h2 className="text-3xl md:text-5xl font-display font-bold text-white mb-5 tracking-tight">
             Help shape SummitReady.
           </h2>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            SummitReady is in active beta on iOS and Android. We're looking for hikers and mountain enthusiasts to test the app and report bugs — your feedback directly shapes the product.
+            Download SummitReady on iOS or Android and tell us what you think. Your feedback helps us improve the app for hikers and mountain enthusiasts.
           </p>
         </div>
 
@@ -513,7 +510,7 @@ function BetaTesters() {
               <Smartphone className="w-5 h-5 text-primary" />
             </div>
             <h3 className="font-bold text-white text-lg">iOS &amp; Android</h3>
-            <p className="text-sm text-muted-foreground leading-relaxed">Install directly from TestFlight (iOS) or Google Play (Android). No sideloading needed.</p>
+            <p className="text-sm text-muted-foreground leading-relaxed">Install directly from the App Store (iOS) or Google Play (Android). No sideloading needed.</p>
           </div>
           <div className="bg-white/3 border border-white/8 rounded-2xl p-7 flex flex-col gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center">
@@ -527,18 +524,18 @@ function BetaTesters() {
               <Users className="w-5 h-5 text-primary" />
             </div>
             <h3 className="font-bold text-white text-lg">Shape the product</h3>
-            <p className="text-sm text-muted-foreground leading-relaxed">Beta testers get early access to premium features and their feedback directly influences what we build next.</p>
+            <p className="text-sm text-muted-foreground leading-relaxed">Share your feedback and help influence what we build next.</p>
           </div>
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-          <a href={BETA_TEST_URL} target="_blank" rel="noopener noreferrer">
+          <a href="#get-started">
             <Button size="lg" className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold rounded-full px-10 h-14 text-base transition-all hover:scale-105 active:scale-95 shadow-[0_0_25px_rgba(62,207,117,0.3)]">
-              Apply to Beta Test
+              Download SummitReady
               <ArrowRight className="ml-2 w-5 h-5" />
             </Button>
           </a>
-          <p className="text-sm text-muted-foreground">iOS via TestFlight · Android via Google Play · Free to join</p>
+          <p className="text-sm text-muted-foreground">iOS via App Store · Android via Google Play · Free to download</p>
         </div>
       </div>
     </section>
