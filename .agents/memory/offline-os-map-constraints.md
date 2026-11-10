@@ -44,3 +44,15 @@ reads, so merging stores can silently renew licensed imagery.
 
 **How to apply:** Measure performance on phones before optimizing. Any replacement
 must preserve independent expiry authority and must not use file mtime as tile age.
+
+Phase 2 must cover the actual installed hike-tracking screen, not merely a
+separate route-preview map. Downloaded 2D must draw without remote HTML, scripts,
+styles, base layers or terrain. Retain the online 3D option separately.
+
+**Why:** The owner explicitly requested reliable installed-app map rendering
+after finding that a native tile cache alone did not make the recorder offline.
+
+**How to apply:** Test Android and iPhone cold starts in airplane mode, with real
+file-image drawing, not only a JavaScript export or an unrelated map screenshot.
+Be explicit about the current GB/day-map licence; no permanent global provider
+has been approved by this request.

@@ -26,6 +26,45 @@ beforeEach(async () => {
   store = new OsDayCacheStore(root, files, "https://fixture.invalid/tiles", () => clock);
 });
 afterEach(async () => { await fs.rm(root, { recursive: true, force: true }); });
+
+describe("tracker local-renderer integration", () => {
+  it("bounds total temporary display bytes and releases the budget only after deletion", async () => {
+    // Inject size accounting, not actual giant images; no provider/network is used.
+    const actualSize = files.size;
+    files.size = async path => path.includes("/tiles/") && await actualSize(path) !== null
+      ? 2 * 1024 * 1024 : actualSize(path);
+    files.download = async (_url, path) => { await fs.writeFile(path, png); return 2 * 1024 * 1024; };
+    await store.downloadRoute(route, "online");
+    const a = await store.display(route), b = await store.display(route);
+    expect(a.copiedBytes + b.copiedBytes).toBeLessThanOrEqual(256 * 1024 * 1024);
+    await expect(store.display(route)).rejects.toThrow("display storage is full");
+    await store.release(a);
+    await expect(store.display(route)).resolves.toHaveProperty("copiedBytes", b.copiedBytes);
+  });
+  it("copies real downloaded PNG files into a route-scoped local lease and works after restart without requests", async () => {
+    const selected = [route[0], { latitude: 56.797, longitude: -5.004 }];
+    await store.downloadRoute(selected, "online");
+    const requests = downloads;
+    const restarted = new OsDayCacheStore(root, files, "https://fixture.invalid/tiles", () => clock);
+    const lease = await restarted.display(selected);
+    expect(downloads).toBe(requests);
+    expect(lease.copiedBytes).toBeGreaterThan(0);
+    const tile = tilesForRoute(selected)[0];
+    expect(await fs.readFile(`${lease.path}${tileKey(tile.z, tile.x, tile.y)}`)).toEqual(png);
+    clock += CACHE_WINDOW_MS;
+    await restarted.sweep();
+    expect(await fs.stat(lease.path).catch(() => null)).toBeNull();
+    expect((await restarted.display(selected)).copiedBytes).toBe(0);
+    expect(downloads).toBe(requests);
+  });
+  it("clears downloaded/renderer bytes and refuses to claim readiness afterwards", async () => {
+    await store.downloadRoute(route, "online");
+    const lease = await store.display(route);
+    await store.clear();
+    expect(await fs.stat(lease.path).catch(() => null)).toBeNull();
+    expect((await store.snapshot()).size).toBe(0);
+  });
+});
 describe("native day-cache plumbing using actual temporary disk files", () => {
   it("downloads route tiles and reuses fresh verified bytes", async () => {
     const cache = await store.downloadRoute(route, "online");

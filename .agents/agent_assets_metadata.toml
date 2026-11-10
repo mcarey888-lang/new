@@ -1306,3 +1306,17 @@ mtime_ms = 1794246872861
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/cbf9ff68-0b5b-420c-8cb1-9c9ff9051182/34d40c0b-a023-467c-9e97-22c1499b7306"
 storage_version_token = "1794246881660797"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "P4xygZJNqStrv1d8aXG9D"
+uri = "file://docs/reviews/OFFLINE-MAPS-PHASE-TWO.md"
+type = "text"
+title = "SummitReady — Phase 2 offline maps implementation and test report"
+description = "Implemented behavior, storage and 22-hour OS limits, retained automated test evidence, and the pending Android/iPhone airplane-mode acceptance checklist."
+logical_id = "4172988c-a5a2-4a88-b266-74c59242ee22"
+content_hash = "sha256:cead06ad4f1f2fac3c6f3f7c6c7b42d167288aa025ca676a953be08cbc565480"
+size = 9565
+mtime_ms = 1794270761407
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/4172988c-a5a2-4a88-b266-74c59242ee22/621c489e-33ff-450c-88d2-111ebb0bc3c5"
+storage_version_token = "1794270786375581"
+content_type = "text/markdown"

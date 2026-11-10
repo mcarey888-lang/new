@@ -49,6 +49,7 @@ export class OsDayCacheStore {
   private queue: Promise<unknown> = Promise.resolve();
   private initialized = false;
   private sequence = 0;
+  private displayBytes = new Map<string, number>();
   constructor(
     readonly root: string,
     private files: TileFiles,
@@ -109,6 +110,7 @@ export class OsDayCacheStore {
       const createdAt = Number(name.split("-")[0]);
       if (!Number.isFinite(createdAt) || createdAt > this.now() || this.now() - createdAt >= CACHE_WINDOW_MS) {
         await this.files.remove(`${this.root}display/${name}/`);
+        this.displayBytes.delete(`${this.root}display/${name}/`);
       }
     }
     // An interrupted native writer must not leave unindexed staged OS bytes forever.
@@ -145,7 +147,7 @@ export class OsDayCacheStore {
   sweep(): Promise<Map<string, CachedTile>> { return this.snapshot(); }
 
   /** A separate directory prevents native cache writes/mtime changes from renewing age. */
-  display(): Promise<DisplayLease> {
+  display(route?: readonly RoutePoint[]): Promise<DisplayLease> {
     return this.serial(async () => {
       const cache = await this.checked();
       const createdAt = this.now();
@@ -153,16 +155,23 @@ export class OsDayCacheStore {
       await this.files.mkdir(path);
       let expiresAt = createdAt + CACHE_WINDOW_MS;
       let copiedBytes = 0;
+      const renderCache = new Map<string, CachedTile>();
+      const selected = route ? new Set(tilesForRoute(route).map(t => tileKey(t.z, t.x, t.y))) : null;
       try {
         for (const [key, record] of cache) {
+          if (selected && !selected.has(key)) continue;
           if (!record.bytes || !isFresh(record, createdAt + 1000)) continue;
+          if ([...this.displayBytes.values()].reduce((a, b) => a + b, 0) + copiedBytes + record.bytes > MAX_BYTES)
+            throw new Error("Temporary map display storage is full. Close another map and retry.");
           expiresAt = Math.min(expiresAt, record.fetchedAt + CACHE_WINDOW_MS);
           await this.files.mkdir(`${path}${record.z}/${record.x}/`);
           await this.files.copy(`${this.root}tiles/${key}`, `${path}${key}`);
           copiedBytes += record.bytes;
+          renderCache.set(key, record);
         }
         if (this.now() < createdAt || this.now() >= expiresAt) throw new Error("OS map display expired while preparing.");
-        return { path, createdAt, expiresAt, cache, copiedBytes };
+        this.displayBytes.set(path, copiedBytes);
+        return { path, createdAt, expiresAt, cache: selected ? renderCache : cache, copiedBytes };
       } catch (error) {
         await this.files.remove(path);
         throw error;
@@ -170,7 +179,22 @@ export class OsDayCacheStore {
     });
   }
   release(lease: DisplayLease): Promise<void> {
-    return this.serial(() => this.files.remove(lease.path));
+    return this.serial(async () => {
+      await this.files.remove(lease.path);
+      this.displayBytes.delete(lease.path);
+    });
+  }
+  clear(): Promise<void> {
+    return this.serial(async () => {
+      await this.init();
+      await this.files.remove(`${this.root}display/`);
+      await this.files.remove(`${this.root}tiles/`);
+      await this.files.remove(`${this.root}pending/`);
+      this.displayBytes.clear();
+      this.held.clear();
+      await this.files.mkdir(`${this.root}tiles/`);
+      await this.manifest();
+    });
   }
   async downloadRoute(
     route: readonly RoutePoint[], connectivity: Connectivity,

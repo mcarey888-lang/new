@@ -2,14 +2,20 @@ import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import NetInfo from "@react-native-community/netinfo";
 import * as FS from "expo-file-system/legacy";
-import { OsDayCacheStore, netConnectivity, type DisplayLease, type TileFiles } from "@/utils/osDayCacheStore";
+import { OsDayCacheStore, osRouteSupported, netConnectivity, type DisplayLease, type TileFiles } from "@/utils/osDayCacheStore";
 import type { Connectivity } from "@/utils/tileSource";
 import type { RoutePoint } from "@/utils/offRoute";
 import { OsTileRateLimitError } from "@/utils/osTileRetry";
 
 const API = process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}/api` : "/api";
 export const OS_TILE_TEMPLATE = `${API}/map-tiles/os-outdoor/{z}/{x}/{y}.png`;
-const files: TileFiles = {
+/** Leave recording/recovery headroom; a map must not consume the last disk space. */
+export async function reserveOfflineMapSpace() {
+  const free = await FS.getFreeDiskStorageAsync();
+  if (!Number.isFinite(free) || free < 66 * 1024 * 1024)
+    throw new Error("Not enough storage for maps. Free some space; at least 64 MiB is reserved for recordings.");
+}
+export const osTileFiles: TileFiles = {
   mkdir: path => FS.makeDirectoryAsync(path, { intermediates: true }),
   read: path => FS.readAsStringAsync(path),
   write: (path, text) => FS.writeAsStringAsync(path, text),
@@ -23,8 +29,13 @@ const files: TileFiles = {
   },
   remove: path => FS.deleteAsync(path, { idempotent: true }),
   move: (from, to) => FS.moveAsync({ from, to }),
-  copy: (from, to) => FS.copyAsync({ from, to }),
+  copy: async (from, to) => {
+    await reserveOfflineMapSpace();
+    await FS.copyAsync({ from, to });
+  },
   download: async (url, to, signal) => {
+    if (signal?.aborted) throw new Error("Map download cancelled.");
+    await reserveOfflineMapSpace();
     if (signal?.aborted) throw new Error("Map download cancelled.");
     // OS proxy returns no-store; do not inherit browser/server cache age.
     const task = FS.createDownloadResumable(url, to, { headers: { "Cache-Control": "no-cache" } });
@@ -57,9 +68,10 @@ const files: TileFiles = {
     }
   },
 };
-const store = FS.documentDirectory
-  ? new OsDayCacheStore(`${FS.documentDirectory}os-day-maps/`, files, `${API}/map-tiles/os-outdoor`)
+export const osDayMapStore = FS.documentDirectory
+  ? new OsDayCacheStore(`${FS.documentDirectory}os-day-maps/`, osTileFiles, `${API}/map-tiles/os-outdoor`)
   : null;
+const store = osDayMapStore;
 const listeners = new Set<() => void>();
 let boot: Promise<unknown> | null = null;
 const notify = () => listeners.forEach(fn => fn());
@@ -71,6 +83,10 @@ export function startOsDayMaps(): Promise<unknown> {
   if (!boot) boot = sweepOsDayMaps().catch(error => { boot = null; throw error; });
   return boot;
 }
+export async function clearOsDayMaps() {
+  if (!store) throw new Error("Native document storage is unavailable.");
+  try { await store.clear(); } finally { notify(); }
+}
 export async function downloadOsRoute(
   route: readonly RoutePoint[], connectivity: Connectivity,
   progress?: (fraction: number) => void, signal?: AbortSignal,
@@ -79,7 +95,7 @@ export async function downloadOsRoute(
   try { return await store.downloadRoute(route, connectivity, progress, signal); }
   finally { notify(); }
 }
-export function useOsDayMap() {
+export function useOsDayMap(route?: readonly RoutePoint[]) {
   const [lease, setLease] = useState<DisplayLease | null>(null);
   const [connectivity, setConnectivity] = useState<Connectivity>("offline");
   const [error, setError] = useState<string | null>(null);
@@ -108,7 +124,7 @@ export function useOsDayMap() {
       try {
         await startOsDayMaps();
         const preparingAt = performance.now();
-        const next = await store!.display();
+        const next = await store!.display(route && !osRouteSupported(route) ? [] : route);
         if (__DEV__) console.info("OS day-map display prepared", {
           elapsedMs: Math.round(performance.now() - preparingAt),
           copiedBytes: next.copiedBytes,
@@ -134,6 +150,6 @@ export function useOsDayMap() {
           Date.now() < current.createdAt)) void prepare();
     }, 1000);
     return () => { closed = true; hide(); clearInterval(clock); app.remove(); };
-  }, [revision, connectivity]);
+  }, [revision, connectivity, route]);
   return { lease, connectivity, error };
 }

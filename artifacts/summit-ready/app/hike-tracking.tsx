@@ -20,7 +20,8 @@ import * as TaskManager from "expo-task-manager";
 import * as Haptics from "expo-haptics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRecordingAuth as useAuth, useLocalRecording } from "@/context/LocalRecordingContext";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { OfflineTrackMap } from "@/components/track/OfflineTrackMap";
 import {
   AppState,
   AppStateStatus,
@@ -835,6 +836,7 @@ function HikeTrackingScreenBody() {
   // ── Send a community reference route to the map as a ghost overlay ────────
   const sendRouteOverlay = useCallback(async (routeId: string) => {
     if (canonicalRouteIntent) return;
+    setReferenceNavigationRoute([]);
     try {
       const token = await getToken({ skipCache: true });
       const path = params.communityOwner ? `/activity-community/${encodeURIComponent(params.communityOwner)}/${encodeURIComponent(routeId)}` : `/tracked-routes/${encodeURIComponent(routeId)}`;
@@ -848,11 +850,20 @@ function HikeTrackingScreenBody() {
          Taking it from here rather than re-fetching means the line on screen
          and the line in the alert can never disagree. */
       followedRouteRef.current = pts.map(q => ({ latitude: q.lat, longitude: q.lon }));
+      setReferenceNavigationRoute(followedRouteRef.current);
       recordingMapRef.current?.send({ type: "recPlanned", points });
     } catch { /* best-effort */ }
   }, [canonicalRouteIntent]);
 
   const followedRouteRef = useRef<Array<{ latitude: number; longitude: number }>>([]);
+  const [referenceNavigationRoute, setReferenceNavigationRoute] = useState<Array<{ latitude: number; longitude: number }>>([]);
+  // Navigation geometry only: never replaces measured GPS or completion evidence.
+  const offlineNavigationRoute = useMemo(() => canonicalRouteIntent
+    ? canonicalRouteContext?.geometry.coordinates.map(([longitude, latitude]) => ({ latitude, longitude })) ?? []
+    : personalRoute.id
+      ? personalRoute.context?.route.geometry.map(point => ({ latitude: point.lat, longitude: point.lng })) ?? []
+      : referenceNavigationRoute,
+  [canonicalRouteIntent, canonicalRouteContext, personalRoute.id, personalRoute.context, referenceNavigationRoute]);
   const offRouteMemoryRef = useRef<OffRouteMemory>(initialOffRouteMemory());
   const [offRoute, setOffRoute] = useState<OffRouteReading | null>(null);
   const referenceRouteSentRef = useRef(false);
@@ -2073,6 +2084,13 @@ function HikeTrackingScreenBody() {
         style={[StyleSheet.absoluteFill, { top: mapTopInset }]}
         testID="recording-map-viewport"
       >
+        <OfflineTrackMap owner={userId} name={routeName} route={offlineNavigationRoute}
+          offline={Boolean(localRecording) || isOffline}
+          recorded={trackPoints.current.map(p => ({ latitude: p.lat, longitude: p.lon }))}
+          position={trackPoints.current.length ? {
+            latitude: trackPoints.current[trackPoints.current.length - 1].lat,
+            longitude: trackPoints.current[trackPoints.current.length - 1].lon,
+          } : initialPosRef.current ? { latitude: initialPosRef.current.lat, longitude: initialPosRef.current.lon } : null}>
         {localRecording || isOffline ? (
             <View style={{ flex: 1, backgroundColor: T.bg, alignItems: "center", justifyContent: "center", padding: 24 }}>
               <Text style={{ color: T.text }}>Map unavailable offline — GPS still records</Text>
@@ -2089,6 +2107,7 @@ function HikeTrackingScreenBody() {
               onMessage={handleRecordingMapMessage}
             />
         )}
+        </OfflineTrackMap>
       </View>
 
       {/* ── Top gradient for header readability ── */}
