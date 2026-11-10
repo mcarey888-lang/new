@@ -42,6 +42,8 @@ import { useScreenView } from "@/lib/analytics";
 import { planPhaseSpans, planWeekDays, weekDateRange, weeksUntilPlanStart } from "@/utils/basecampPresentation";
 import { appendApprovedImageRevision, mountainImageUri, sessionImageSubject } from "@/utils/mountainImage";
 import { exerciseCardArtwork } from "@/utils/exerciseArtwork";
+import { resolveSessionHill, sessionHillTitle } from "@/utils/hillDetailNavigation";
+import { hillSessionPrescription, hillSessionSelection } from "@/utils/hillSessionPrescription";
 import { useReadinessV2 } from "@/hooks/useReadinessV2";
 import { getCurrentWeek, parseDurationMidpoint } from "@/utils/planGenerator";
 import { useSubscription } from "@/lib/revenuecat";
@@ -1264,19 +1266,13 @@ function PlanScreenContent() {
     setHillPickerOpen(true);
   }
 
-  function handleHillSelect(hill: NearbyHill) {
+  async function handleHillSelect(hill: NearbyHill) {
     if (activeSession) {
       const week = trainingPlan.find(w => w.weekNumber === activeSession.weekNum);
       const session = week?.sessions[activeSession.sessionIdx];
-      // Fit reps to keep total gain close to the session's target, not the hill's default
-      const sessionTarget = session?.targetElevation ?? hill.elevation * hill.repeats;
-      const adjustedReps = Math.max(1, Math.round(sessionTarget / Math.max(1, hill.elevation)));
-      const adjustedHill: NearbyHill = { ...hill, repeats: adjustedReps, totalElevation: adjustedReps * hill.elevation };
-      assignHillToSession(activeSession.weekNum, activeSession.sessionIdx, adjustedHill);
-      updatePlanSession(activeSession.weekNum, activeSession.sessionIdx, {
-        label: `Hill Repeats — ${hill.name}`,
-        targetElevation: adjustedHill.totalElevation,
-      });
+      const selection = hillSessionSelection(session, hill);
+      await assignHillToSession(activeSession.weekNum, activeSession.sessionIdx, selection.hill);
+      await updatePlanSession(activeSession.weekNum, activeSession.sessionIdx, selection.updates);
     }
     setHillPickerOpen(false);
     setActiveSession(null);
@@ -1521,11 +1517,13 @@ function PlanScreenContent() {
   const selectedIsDone = selectedSessionKey ? !!completedPlanSessions[selectedSessionKey] : false;
   // Prefer explicit assignment; fall back to the plan generator's hill for this week
   const selectedHill = viewedWeek && selectedSessionIdx !== undefined
-    ? (assignedHills[`${viewedWeek.weekNumber}-${selectedSessionIdx}`]
-        ?? (selectedSession?.type !== "cardio" && viewedWeek.hills[0]
-            ? { ...viewedWeek.hills[0], emoji: "⛰️", surface: "Mixed", grade: "Moderate" }
-            : undefined))
+    ? resolveSessionHill(selectedSession, viewedWeek,
+        assignedHills[selectedSession?.id ?? `${viewedWeek.weekNumber}-${selectedSessionIdx}`],
+        summitGoal.preferredHills ?? [])
     : undefined;
+  const selectedPrescription = selectedHill
+    ? hillSessionPrescription(selectedSession?.targetElevation ?? 0, selectedHill.elevation)
+    : null;
   /* The cropped right half of exercise artwork has no large baked-in title.
      Non-exercise sessions continue to show their assigned hill or objective. */
   const missionArtwork = exerciseCardArtwork(selectedSession);
@@ -1875,7 +1873,7 @@ function PlanScreenContent() {
                             <SRStatusPill label="Completed" tone={BASECAMP.accent} />
                           ) : null}
                         </View>
-                        <Text style={dash.missionTitle} numberOfLines={2}>{selectedSession.label}</Text>
+                        <Text style={dash.missionTitle} numberOfLines={2}>{sessionHillTitle(selectedSession.type, selectedSession.label, selectedHill?.name)}</Text>
                       </View>
 
                       <TouchableOpacity
@@ -1895,7 +1893,7 @@ function PlanScreenContent() {
                         <>
                           <SRFactDivider />
                           <Text style={dash.missionFact} numberOfLines={1}>
-                            {selectedSession.targetElevation.toLocaleString()} m gain
+                            {(selectedPrescription?.plannedGain ?? selectedSession.targetElevation).toLocaleString()} m {selectedPrescription ? "planned gain" : "gain"}
                           </Text>
                         </>
                       )}
@@ -1925,7 +1923,7 @@ function PlanScreenContent() {
                               params: {
                                 hillSessionKey: selectedSessionKey,
                                 hillName: selectedHill?.name ?? selectedSession.label,
-                                targetReps: String(viewedWeek.hills[0]?.repeats ?? 2),
+                                targetReps: String(selectedPrescription?.reps ?? viewedWeek.hills[0]?.repeats ?? 2),
                                 estimatedGainPerRep: String(selectedHill?.elevation ?? Math.round((selectedSession.targetElevation || 0) / Math.max(1, viewedWeek.hills[0]?.repeats ?? 2))),
                                 estimatedTotalGain: String(selectedSession.targetElevation ?? 0),
                               },

@@ -35,6 +35,7 @@ import { assignSessionsToDays, DAY_FULL } from "@/utils/dayAssignment";
 import { parseDurationMidpoint } from "@/utils/planGenerator";
 import { useSubscription } from "@/lib/revenuecat";
 import { hillDetailNavigation, isMappedTrainingHill, sessionHillTitle, resolveSessionHill } from "@/utils/hillDetailNavigation";
+import { hillSessionPrescription, hillSessionSelection } from "@/utils/hillSessionPrescription";
 
 const API_BASE = process.env.EXPO_PUBLIC_DOMAIN
   ? `https://${process.env.EXPO_PUBLIC_DOMAIN}/api`
@@ -320,22 +321,9 @@ function SessionDetailContent() {
 
   const handleHillSelect = useCallback(async (hill: NearbyHill) => {
     setHillPickerOpen(false);
-    // The session's ascent target stays fixed. Round UP so full hill climbs meet
-    // or exceed it; the hill's default repeats are not a prescription.
-    const sessionTarget = session?.targetElevation && session.targetElevation > 0
-      ? session.targetElevation : hill.elevation;
-    const adjustedReps = Math.max(1, Math.ceil(sessionTarget / Math.max(1, hill.elevation)));
-    const adjustedHill: NearbyHill = { ...hill, repeats: adjustedReps, totalElevation: adjustedReps * hill.elevation };
-    const description =
-      `Head to ${adjustedHill.name} (${adjustedHill.elevation}m gain per rep). ` +
-      `Your target is ${sessionTarget}m of ascent. Complete ${adjustedReps} rep${adjustedReps !== 1 ? "s" : ""} for approximately ${adjustedHill.totalElevation}m gain. ` +
-      `Focus on a steady pace on the ascent and controlled steps on the descent to build the leg strength you'll need on summit day.`;
-    await assignHillToSession(weekNum, sessionIdx, adjustedHill);
-    await updatePlanSession(weekNum, sessionIdx, {
-      targetElevation: sessionTarget, description,
-      label: sessionHillTitle(session?.type ?? "hill", session?.label ?? "", hill.name),
-      hillName: hill.name,
-    });
+    const selection = hillSessionSelection(session, hill);
+    await assignHillToSession(weekNum, sessionIdx, selection.hill);
+    await updatePlanSession(weekNum, sessionIdx, selection.updates);
   }, [weekNum, sessionIdx, session?.targetElevation, session?.type, session?.label, assignHillToSession, updatePlanSession]);
 
   const EXERCISE_LABEL: Record<GymExercise, string> = {
@@ -397,10 +385,13 @@ function SessionDetailContent() {
     : (session?.targetElevation && session.type !== "cardio"
         ? Math.round(session.targetElevation / Math.max(1, week?.hills[0]?.repeats ?? 2))
         : 0);
+  const hillPrescription = mappedHill
+    ? hillSessionPrescription(session?.targetElevation ?? 0, mappedHill.elevation)
+    : null;
   const targetReps = assignedHill
-    ? assignedHill.repeats
+    ? hillPrescription?.reps ?? assignedHill.repeats
     : (week?.hills[0]?.repeats ?? 2);
-  const estimatedTotalGain = session?.targetElevation ?? 0;
+  const estimatedTotalGain = hillPrescription?.plannedGain ?? session?.targetElevation ?? 0;
 
   const pc = PHASE_COLOR[week?.phase ?? "Base"] ?? T.green;
   const tc = session ? typeColor(session.type) : T.blue;
@@ -585,7 +576,7 @@ function SessionDetailContent() {
                   <>
                     <SRFactDivider />
                     <Text style={s.heroFact} numberOfLines={1}>
-                      {session.targetElevation.toLocaleString()} m gain
+                      {estimatedTotalGain.toLocaleString()} m {hillPrescription ? "planned gain" : "gain"}
                     </Text>
                   </>
                 )}
@@ -636,8 +627,8 @@ function SessionDetailContent() {
                 <Stat value={session.duration} label="Duration" />
                 {session.targetElevation > 0 && (
                   <Stat
-                    value={`${session.targetElevation.toLocaleString()} m`}
-                    label="Elevation"
+                    value={`${estimatedTotalGain.toLocaleString()} m`}
+                    label={hillPrescription ? "Planned gain" : "Elevation"}
                     tone={BASECAMP.accent}
                   />
                 )}
@@ -658,6 +649,9 @@ function SessionDetailContent() {
                 ) : null}
               </View>
             </SRPanel>
+            {hillPrescription && (
+              <Text style={s.heroFact}>Training target: {hillPrescription.targetGain.toLocaleString()} m · Full climbs: {hillPrescription.plannedGain.toLocaleString()} m</Text>
+            )}
             <View style={s.setupList}>
               {(session.type === "hill" || session.type === "bigDay") && (
                 <SetupRow
