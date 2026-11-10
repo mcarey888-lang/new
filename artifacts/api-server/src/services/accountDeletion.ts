@@ -1,9 +1,9 @@
-import { db, pool } from "@workspace/db";
+import { db, privacyLockPool } from "@workspace/db";
 import { getAuth, clerkClient } from "@clerk/express";
 import { sql } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { deleteCommunityPhoto, listOwnedCommunityMedia } from "../routes/community";
-import { advanceAccountDeletion, type DeletionState } from "./accountDeletionFlow";
+import { advanceAccountDeletion, mergeErasureIdentifiers, type DeletionState } from "./accountDeletionFlow";
 import { deleteRevenueCatCustomer } from "./membershipAccess";
 
 /** Known owner columns only. Child ledgers must precede RESTRICT parents.
@@ -35,11 +35,17 @@ export async function eraseOwnedRecords(owner: string) {
     const columns = new Set(inventory.rows.map((row: any) => `${row.table_name}.${row.column_name}`));
     // Erase legacy GPS/training payloads BEFORE canonical FK SET NULL would
     // destroy the ownership link. Direct owner IDs cover older unlinked rows.
-    if (columns.has("tracked_hill_sessions.canonical_activity_id")) {
-      await tx.execute(sql`DELETE FROM tracked_hill_sessions
-        WHERE user_id=${owner} OR canonical_activity_id IN
+    const gpsPredicates = [];
+    if (columns.has("tracked_hill_sessions.user_id")) {
+      gpsPredicates.push(sql`user_id=${owner}`);
+    }
+    if (columns.has("tracked_hill_sessions.canonical_activity_id") &&
+        columns.has("canonical_activities.id") && columns.has("canonical_activities.owner_user_id")) {
+      gpsPredicates.push(sql`canonical_activity_id IN
         (SELECT id FROM canonical_activities WHERE owner_user_id=${owner})`);
     }
+    if (gpsPredicates.length) await tx.execute(sql`DELETE FROM tracked_hill_sessions
+      WHERE ${sql.join(gpsPredicates, sql` OR `)}`);
     for (const [table, candidates] of OWNER_DELETIONS) {
       const available = candidates.filter(column => columns.has(`${table}.${column}`));
       if (!available.length) continue; // Versioned optional tables, not query errors.
@@ -52,7 +58,10 @@ export async function eraseOwnedRecords(owner: string) {
 export async function runAccountDeletion(owner: string, erasureIdentifiers?: Record<string, string>) {
   // A session advisory lock serialises retries; the job itself is committed
   // independently so a crash cannot discard the media/provider retry ledger.
-  const lock = await pool.connect();
+  // Never hold CRUD-pool capacity while waiting for a session lock: the
+  // checkpoint/transaction below needs that capacity to finish.
+  const lock = await privacyLockPool.connect();
+  let discardLock = false;
   let requestId: string | undefined;
   try {
     await lock.query("SELECT pg_advisory_lock(hashtextextended($1, 0))", [`erasure:${owner}`]);
@@ -61,7 +70,6 @@ export async function runAccountDeletion(owner: string, erasureIdentifiers?: Rec
       const state: DeletionState = {
         media: [],
         completed: [],
-        erasureIdentifiers,
         providers: {
           revenuecat: "pending_review", firebase: "pending_review", reddit: "pending_review",
           ai_support_logs_backups: "pending_review", legacy_unattributed_records: "pending_review",
@@ -75,6 +83,7 @@ export async function runAccountDeletion(owner: string, erasureIdentifiers?: Rec
     const save = async (state: DeletionState) => {
       await db.execute(sql`UPDATE privacy_deletion_jobs SET state=${JSON.stringify(state)}::jsonb,updated_at=now() WHERE id=${job.id}`);
     };
+    if (mergeErasureIdentifiers(job.state, erasureIdentifiers)) await save(job.state);
     // The request already exists durably if listing storage now fails.
     if (!job.state.completed.includes("media_inventory") && !job.state.completed.includes("records")) {
       const photos = await db.execute(sql`SELECT photo_path AS path FROM community_posts WHERE owner_user_id=${owner}
@@ -100,8 +109,13 @@ export async function runAccountDeletion(owner: string, erasureIdentifiers?: Rec
   } catch (cause) {
     throw Object.assign(new Error("Account erasure incomplete", { cause }), { requestId });
   } finally {
-    try { await lock.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [`erasure:${owner}`]); }
-    finally { lock.release(); }
+    try {
+      const unlocked = await lock.query("SELECT pg_advisory_unlock(hashtextextended($1, 0)) AS unlocked", [`erasure:${owner}`]);
+      discardLock = unlocked.rows[0]?.unlocked !== true;
+    } catch {
+      // Unknown session-lock state must never return to the reusable pool.
+      discardLock = true;
+    } finally { lock.release(discardLock); }
   }
 }
 export async function deleteAccountHandler(req: Request, res: Response) {
@@ -119,8 +133,11 @@ export async function deleteAccountHandler(req: Request, res: Response) {
       message: "Your account and associated live app records/media have been removed. Provider erasure and retained-record review may remain pending. Account deletion does not cancel a store subscription.",
     });
   } catch (error) {
-    req.log.error({ err: error }, "Account deletion incomplete; durable request retained for retry");
     const requestId = (error as { requestId?: string })?.requestId;
+    req.log.error({
+      event: "account_deletion_incomplete",
+      requestRecorded: typeof requestId === "string" && /^[a-f0-9-]{36}$/i.test(requestId),
+    }, "Account deletion incomplete; request persistence must be checked before retry");
     res.status(503).json({
       deleted: false, requestId, requestRecorded: Boolean(requestId),
       error: `Deletion is incomplete and may have removed some data. ${requestId ? `Your request is retained for retry; reference ${requestId}.` : "We could not confirm that your request was saved."} Please retry Delete account or contact support; we have not marked erasure complete.`,

@@ -12,6 +12,23 @@ export type DeletionOperations = {
   removeIdentity(): Promise<void>;
   removeRevenueCat(): Promise<void>;
 };
+/** Enrich pending erasure matching only; never overwrite first evidence or
+ * resurrect identifiers after the relevant provider has been resolved. */
+export function mergeErasureIdentifiers(state: DeletionState, incoming?: Record<string, string>): boolean {
+  let changed = false;
+  for (const [key, provider] of [
+    ["redditInstallationId", "reddit"], ["firebaseAppInstanceId", "firebase"],
+  ]) {
+    const value = incoming?.[key];
+    if (state.providers[provider] !== "pending_review" ||
+        typeof value !== "string" || !/^[a-zA-Z0-9:_-]{1,160}$/.test(value) ||
+        Object.prototype.hasOwnProperty.call(state.erasureIdentifiers ?? {}, key)) continue;
+    state.erasureIdentifiers ??= {};
+    state.erasureIdentifiers[key] = value;
+    changed = true;
+  }
+  return changed;
+}
 /** Checkpoint after each idempotent operation. Never report complete erasure
  * merely because the sign-in account was removed. Failed paths stay retryable. */
 export async function advanceAccountDeletion(state: DeletionState, ops: DeletionOperations) {
