@@ -1,5 +1,7 @@
 export * from "./activity-sharing";
 export * from "./privacy-deletion-jobs";
+export * from "./openai-measurement";
+export * from "./openai-measurement-clicks";
 export * from "./conversations";
 export * from "./messages";
 export * from "./seeded-trails";

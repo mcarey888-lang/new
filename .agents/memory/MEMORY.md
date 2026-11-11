@@ -11,7 +11,7 @@
 - [Clerk production bundle alignment](clerk-eas-build-key.md) — EAS and Replit-hosted native bundles must use the same reachable production Clerk instance.
 - [Clerk iOS startup order](clerk-ios-startup-order.md) — load Clerk before native analytics/subscriptions; bound Keychain waits and namespace tokens across instances.
 - [Android MergeJavaResWorkAction fix](android-merge-java-res.md) — Two conflicts fixed: async-storage version clash (pnpm override to 2.2.0) + META-INF MANIFEST.MF clash (expo-build-properties packagingOptions.pickFirst).
-- [Hill verification DB build step](hill-verification-db-build.md) — After adding new tables to lib/db/src/schema, must run `cd lib/db && pnpm exec tsc --build` before API server typecheck; `pnpm run typecheck:libs` at root fails due to pre-existing integrations-openai-ai-server errors blocking all libs.
+- [Schema declaration builds](hill-verification-db-build.md) — Rebuild declarations before checking API consumers; static schema verification never requires a database push.
 - [Clerk dummy resources root cause](clerk-dummy-resources.md) — "undefined is not a function" on auth screens: dummy `signUp/signIn = {}` objects; guard needs `isLoaded && typeof method === 'function'`, not just `!signUp`.
 - [iOS pod install failures](ios-build-failures.md) — newArchEnabled:true + useFrameworks:static are mutually exclusive in RN 0.73+; expo-build-properties must match SDK version (~0.14.0 for SDK 54).
 - [withTimeout generic inference with any](withtimeout-any-inference.md) — generic timeout wrapper around an any-typed Clerk call infers T as unknown; cast result `as any` at each call site.
