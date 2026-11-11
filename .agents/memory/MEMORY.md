@@ -110,3 +110,4 @@
 - [Isolated worktree validation](isolated-worktree-validation.md) — reuse third-party installs, but resolve workspace libraries and generated declarations from the review worktree itself.
 - [Achievement sharing intent](achievement-sharing-intent.md) — completion sharing should send branded achievement artwork, not text alone; retain a usable app-discovery address.
 - [Offline recording authority](offline-recording-authority.md) — local owner permits mapless recording, never server sign-in or paid access; connectivity must not interrupt a hike.
+- [OpenAI measurement safety](openai-measurement-policy.md) — separate opt-in, original click provenance and verified paid facts; credentials alone never activate reporting.

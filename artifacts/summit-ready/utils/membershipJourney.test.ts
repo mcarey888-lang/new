@@ -24,7 +24,9 @@ describe("tier journeys stay separate", () => {
     const context = app("context/AppContext.tsx");
     const track = app("components/SharedTrackScreen.tsx");
     expect(tracker).toContain("useState(false)");
-    expect(tracker).toContain("countsTowardTraining: false");
+    // Expedition-to-training import is an explicit, later owner-approved choice;
+    // an ordinary free hike has no opted-in expedition and remains false.
+    expect(tracker).toContain("countsTowardTraining: trackedExpedition?.countsHikesTowardTraining === true");
     expect(context).toContain("countsTowardTraining: hike.countsTowardTraining === true");
     expect(tracker).toContain("if (access.training && addToPlan && trainingPlan");
     expect(track).toContain('"Recording only"');

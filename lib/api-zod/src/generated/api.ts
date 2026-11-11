@@ -8,6 +8,24 @@
 import * as zod from "zod";
 
 /**
+ * @summary Optional consent and Play-referrer lifecycle reporting; disabled pending verification
+ */
+export const updateOpenaiMeasurementBodyOpprefMax = 1024;
+
+export const UpdateOpenaiMeasurementBody = zod.object({
+  action: zod.enum(["grant", "withdraw", "lifecycle"]),
+  generation: zod.string().uuid(),
+  choiceAt: zod.number(),
+  consentVersion: zod.enum(["openai-android-v1"]).optional(),
+  oppref: zod
+    .string()
+    .min(1)
+    .max(updateOpenaiMeasurementBodyOpprefMax)
+    .optional(),
+  installedAt: zod.number().optional(),
+});
+
+/**
  * @summary Download the OpenStreetMap-derived UK hill database under ODbL
  */
 

@@ -79,6 +79,7 @@ import type {
   MountainParkingLookupInput,
   MountainParkingLookupResult,
   MountainWeather,
+  OpenaiMeasurementInput,
   PrivateRecordedHikeBackupInput,
   ReportCommunityPost201,
   RouteCandidateInput,
@@ -92,6 +93,7 @@ import type {
   SearchVirtualExpedition200,
   UpdateAdminExpedition200,
   UpdateCommunityPostVisibility200,
+  UpdateOpenaiMeasurement202,
   UploadCommunityPostPhoto200,
   VirtualExpeditionSearchInput,
 } from "./api.schemas";
@@ -104,6 +106,96 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Optional consent and Play-referrer lifecycle reporting; disabled pending verification
+ */
+export const getUpdateOpenaiMeasurementUrl = () => {
+  return `/api/openai-measurement`;
+};
+
+export const updateOpenaiMeasurement = async (
+  openaiMeasurementInput: OpenaiMeasurementInput,
+  options?: RequestInit,
+): Promise<UpdateOpenaiMeasurement202> => {
+  return customFetch<UpdateOpenaiMeasurement202>(
+    getUpdateOpenaiMeasurementUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(openaiMeasurementInput),
+    },
+  );
+};
+
+export const getUpdateOpenaiMeasurementMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOpenaiMeasurement>>,
+    TError,
+    { data: BodyType<OpenaiMeasurementInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateOpenaiMeasurement>>,
+  TError,
+  { data: BodyType<OpenaiMeasurementInput> },
+  TContext
+> => {
+  const mutationKey = ["updateOpenaiMeasurement"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateOpenaiMeasurement>>,
+    { data: BodyType<OpenaiMeasurementInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return updateOpenaiMeasurement(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateOpenaiMeasurementMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateOpenaiMeasurement>>
+>;
+export type UpdateOpenaiMeasurementMutationBody =
+  BodyType<OpenaiMeasurementInput>;
+export type UpdateOpenaiMeasurementMutationError = ErrorType<void>;
+
+/**
+ * @summary Optional consent and Play-referrer lifecycle reporting; disabled pending verification
+ */
+export const useUpdateOpenaiMeasurement = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateOpenaiMeasurement>>,
+    TError,
+    { data: BodyType<OpenaiMeasurementInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateOpenaiMeasurement>>,
+  TError,
+  { data: BodyType<OpenaiMeasurementInput> },
+  TContext
+> => {
+  return useMutation(getUpdateOpenaiMeasurementMutationOptions(options));
+};
 
 /**
  * @summary Download the OpenStreetMap-derived UK hill database under ODbL

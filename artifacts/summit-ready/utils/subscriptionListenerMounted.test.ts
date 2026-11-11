@@ -29,6 +29,9 @@ vi.mock("@/lib/analytics", () => ({
   logAnalyticsEvent: vi.fn(),
 }));
 vi.mock("@/lib/membershipAnalytics", () => ({ onceMembershipAnalytics: vi.fn() }));
+vi.mock("@/utils/membershipTrial", async () => import("./membershipTrial"));
+vi.mock("@/utils/subscriptionIdentity", async () => import("./subscriptionIdentity"));
+vi.mock("@/context/LocalRecordingContext", () => ({ useLocalRecording: () => null }));
 
 describe("mounted subscription SDK listener ownership", () => {
   let tree: ReactTestRenderer, client: QueryClient, api: typeof import("../lib/revenuecat");
@@ -46,6 +49,7 @@ describe("mounted subscription SDK listener ownership", () => {
   }
   beforeEach(async () => {
     vi.resetModules(); vi.clearAllMocks(); vi.useFakeTimers();
+    vi.stubGlobal("__DEV__", false);
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     for (const key of ["TEST", "IOS", "ANDROID"])
       vi.stubEnv(`EXPO_PUBLIC_REVENUECAT_${key}_API_KEY`, "synthetic-local-only");
@@ -69,7 +73,7 @@ describe("mounted subscription SDK listener ownership", () => {
   });
   afterEach(async () => {
     if (tree) await act(async () => tree.unmount());
-    client?.clear(); vi.useRealTimers(); vi.unstubAllEnvs();
+    client?.clear(); vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals();
   });
 
   it("ignores an old removed callback after switching accounts", async () => {

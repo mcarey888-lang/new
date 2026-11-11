@@ -5,6 +5,35 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type OpenaiMeasurementInputAction =
+  (typeof OpenaiMeasurementInputAction)[keyof typeof OpenaiMeasurementInputAction];
+
+export const OpenaiMeasurementInputAction = {
+  grant: "grant",
+  withdraw: "withdraw",
+  lifecycle: "lifecycle",
+} as const;
+
+export type OpenaiMeasurementInputConsentVersion =
+  (typeof OpenaiMeasurementInputConsentVersion)[keyof typeof OpenaiMeasurementInputConsentVersion];
+
+export const OpenaiMeasurementInputConsentVersion = {
+  "openai-android-v1": "openai-android-v1",
+} as const;
+
+export interface OpenaiMeasurementInput {
+  action: OpenaiMeasurementInputAction;
+  generation: string;
+  choiceAt: number;
+  consentVersion?: OpenaiMeasurementInputConsentVersion;
+  /**
+   * @minLength 1
+   * @maxLength 1024
+   */
+  oppref?: string;
+  installedAt?: number;
+}
+
 export interface LocalHillSourcePeak {
   /** @minimum 1 */
   id: number;
@@ -1079,6 +1108,10 @@ export interface CanonicalHistoryResponse {
   reason: string | null;
   items: CanonicalHistoryItem[];
 }
+
+export type UpdateOpenaiMeasurement202 = {
+  status: string;
+};
 
 export type GetMembershipAccessParams = {
   refresh?: boolean;

@@ -9,6 +9,8 @@ import { deleteRevenueCatCustomer } from "./membershipAccess";
 /** Known owner columns only. Child ledgers must precede RESTRICT parents.
  * Do not match globally reused legacy source IDs or mountain catalogue rows. */
 export const OWNER_DELETIONS: Array<[string, string[]]> = [
+  ["openai_measurement_clicks", ["owner_user_id"]],
+  ["openai_measurement", ["owner_user_id"]],
   ["community_reports", ["reporter_user_id", "target_owner_user_id"]],
   ["community_comments", ["owner_user_id"]], ["community_likes", ["user_id"]],
   ["community_post_likes", ["user_id"]], ["community_posts", ["owner_user_id"]],
@@ -71,7 +73,7 @@ export async function runAccountDeletion(owner: string, erasureIdentifiers?: Rec
         media: [],
         completed: [],
         providers: {
-          revenuecat: "pending_review", firebase: "pending_review", reddit: "pending_review",
+          revenuecat: "pending_review", firebase: "pending_review", reddit: "pending_review", openai: "pending_review",
           ai_support_logs_backups: "pending_review", legacy_unattributed_records: "pending_review",
         },
       };

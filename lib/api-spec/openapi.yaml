@@ -15,6 +15,38 @@ tags:
   - name: community
     description: Authenticated SummitReady member sharing
 paths:
+  /openai-measurement:
+    post:
+      operationId: updateOpenaiMeasurement
+      tags: [measurement]
+      summary: Optional consent and Play-referrer lifecycle reporting; disabled pending verification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenaiMeasurementInput"
+      responses:
+        "202":
+          description: Processed; acceptance is not proof of attribution or vendor delivery
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+        "400":
+          description: Invalid request
+        "401":
+          description: Sign-in required
+        "403":
+          description: Stale or mismatched consent
+        "404":
+          description: Measurement disabled
+        "503":
+          description: Optional measurement unavailable
   /local-hills/source:
     get:
       operationId: getLocalHillSource
@@ -1263,6 +1295,28 @@ paths:
 
 components:
   schemas:
+    OpenaiMeasurementInput:
+      type: object
+      additionalProperties: false
+      required: [action, generation, choiceAt]
+      properties:
+        action:
+          type: string
+          enum: [grant, withdraw, lifecycle]
+        generation:
+          type: string
+          format: uuid
+        choiceAt:
+          type: integer
+        consentVersion:
+          type: string
+          enum: [openai-android-v1]
+        oppref:
+          type: string
+          minLength: 1
+          maxLength: 1024
+        installedAt:
+          type: integer
     LocalHillSourcePeak:
       type: object
       required: [id, name, aliases, lat, lng, ele]

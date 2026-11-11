@@ -1,21 +1,24 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Crypto from "expo-crypto";
 import { nativeAnalyticsAvailable } from "./nativeAnalyticsAvailable";
 import { PRIVACY_KEY, parsePrivacyChoice, permits, type PrivacyChoice } from "../utils/privacyConsent";
 
 let choice: PrivacyChoice | null = null;
 let loaded = false;
+let writingChoice = false;
 let revision = 0;
 const listeners = new Set<() => void>();
 const requests = new Set<AbortController>();
 let nativeQueue = Promise.resolve();
 export const privacySnapshot = () => choice;
 export const privacyLoaded = () => loaded;
+export const privacyChoiceSettled = () => !writingChoice;
 export const subscribePrivacy = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 };
 const notify = () => listeners.forEach(listener => listener());
-export const optionalAllowed = (purpose: "analytics" | "advertising") => permits(choice, purpose);
+export const optionalAllowed = (purpose: "analytics" | "advertising" | "openai") => permits(choice, purpose);
 export function optionalRequest(): AbortController {
   const controller = new AbortController();
   requests.add(controller);
@@ -73,14 +76,16 @@ export async function privacyErasureIdentifiers(): Promise<Record<string, string
   return result;
 }
 
-export async function savePrivacyChoice(analytics: boolean, advertising: boolean): Promise<void> {
+export async function savePrivacyChoice(analytics: boolean, advertising: boolean, openai = false, owner?: string): Promise<void> {
   await privacyReady;
   // Fence JS emission and abort outstanding relay requests before asynchronous
   // storage/SDK operations. No past events are replayed after an opt-in.
   revision += 1;
+  writingChoice = true;
   requests.forEach(controller => controller.abort());
   requests.clear();
-  choice = { version: 1, analytics, advertising };
+  choice = { version: 1, analytics, advertising, openai: openai && !!owner,
+    openaiOwner: owner, openaiGeneration: Crypto.randomUUID(), openaiChoiceAt: Date.now() };
   notify();
   try {
     // Remove a prior grant first: a failed write must not resurrect that grant
@@ -90,11 +95,15 @@ export async function savePrivacyChoice(analytics: boolean, advertising: boolean
     await AsyncStorage.setItem(PRIVACY_KEY, JSON.stringify(choice));
     if (!advertising) await AsyncStorage.multiRemove(["analytics_install_id_v1", "reddit_first_open_sent_v1"]);
   } catch (error) {
-    choice = { version: 1, analytics: false, advertising: false };
+    choice = { version: 1, analytics: false, advertising: false, openai: false,
+      openaiOwner: owner, openaiGeneration: choice.openaiGeneration, openaiChoiceAt: choice.openaiChoiceAt };
     revision += 1;
     notify();
     await queueNative().catch(() => {});
     await AsyncStorage.removeItem(PRIVACY_KEY).catch(() => {});
     throw error;
+  } finally {
+    writingChoice = false;
+    notify();
   }
 }
