@@ -1376,3 +1376,17 @@ mtime_ms = 1794412984576
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/562b33f4-2942-4715-871d-ef6280398eab/f2c0c324-9adf-4c6e-b3a9-890e4ee02672"
 storage_version_token = "1794413013715548"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "DfLoSJSrkKiKPZEznpWU7"
+uri = "file://generated-artifacts/openai-consent-age-correction/SummitReady-OpenAI-Consent-Age-cdafce1b-DISABLED-PRIVATE-review.zip"
+type = "unspecified"
+title = "SummitReady — Consent-age correction cdafce1b — DISABLED private review"
+description = "39,415 bytes. SHA-256 ab2ab4a9f1d160ba6389a2126cf28efeadd849ecd6d01681c3e7ce68eb82b00e. Exact source/baseline bytes, focused production diff, 32-case regression source, pre-fix reproductions and final receipts. Transmission remains off."
+logical_id = "006ecf6d-4236-4de8-8eff-de7a7a6c3012"
+content_hash = "sha256:ab2ab4a9f1d160ba6389a2126cf28efeadd849ecd6d01681c3e7ce68eb82b00e"
+size = 39415
+mtime_ms = 1794419020444
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/006ecf6d-4236-4de8-8eff-de7a7a6c3012/4bca99f7-bc50-455e-aba8-a1279427aa60"
+storage_version_token = "1794419041834065"
+content_type = "application/octet-stream"
