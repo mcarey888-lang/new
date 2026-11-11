@@ -186,7 +186,7 @@ describe("retention / replay / payment safety", () => {
       body: { event: { ...f.receipt, type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT",
         currency: null, price_in_purchased_currency: null } },
     }, res);
-    expect(res.sendStatus).toHaveBeenCalledWith(202);
+    expect(res.sendStatus).toHaveBeenCalledWith(200);
     expect(f.state.paymentSuppressed).toBe(true);
   });
 });

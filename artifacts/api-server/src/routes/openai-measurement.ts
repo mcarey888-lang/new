@@ -65,8 +65,11 @@ export function createMeasurementRouter(b: Boundary, auth = (req: Request) => ge
     const parsed = receiptSchema.safeParse(req.body?.event);
     if (!parsed.success) { res.sendStatus(400); return; }
     try {
-      await measurement.receipt(parsed.data.app_user_id, parsed.data);
-      res.sendStatus(202);
+      const status = await measurement.receipt(parsed.data.app_user_id, parsed.data);
+      // RevenueCat requires exactly 200, including permanently ignored receipts
+      // and duplicates. A mid-request disable is not a processed receipt.
+      if (status === "disabled") { res.sendStatus(503); return; }
+      res.sendStatus(200);
     } catch { res.sendStatus(503); } // Provider retry is safe; stable milestone IDs.
   });
   return router;

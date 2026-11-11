@@ -1,0 +1,16 @@
+{
+  "purpose": "Owner-verified public identifiers for configuration preparation only; not active server settings",
+  "verifiedBy": "Owner",
+  "verifiedOn": "2026-11-11",
+  "pixelId": "BWvrXKTQfPFiueDVfLvYwN",
+  "revenueCatAndroidAppId": "appddabe2ce2e",
+  "androidPackage": "uk.summitready.app",
+  "products": [
+    "summit_ready_expeditions_annual:annual-base",
+    "summit_ready_expeditions_monthly:monthly-base",
+    "summit_ready_premium_annual:annual-base",
+    "summit_ready_premium_monthly:monthly-base"
+  ],
+  "credentialSource": "Existing original-project OPENAI_ADS_CAPI_KEY secret; never copy into this file",
+  "transmissionMustRemainDisabled": true
+}
