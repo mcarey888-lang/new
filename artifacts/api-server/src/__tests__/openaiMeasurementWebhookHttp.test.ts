@@ -18,7 +18,7 @@ function fixture() {
   const claims = new Set<string>();
   const b: Boundary = {
     enabled: () => true, now: () => now,
-    locked: vi.fn(async (_owner, run) => run(state, async () => {}, async key => {
+    locked: vi.fn(async (_owner, run) => run(state, async () => {}, async (key: string) => {
       claims.add(key); return true;
     })),
     userCreatedAt: vi.fn(async () => now - 1500), send: vi.fn(async () => {}),

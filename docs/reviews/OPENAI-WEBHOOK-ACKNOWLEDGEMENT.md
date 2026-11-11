@@ -38,6 +38,9 @@ calls. They cover all four owner-verified products in the public setup JSON,
 duplicate milestone/claim prevention, failure-then-retry, auth denial, invalid
 payloads, suppressed refunds and both disable paths. Fixture amounts are synthetic,
 not store-price verification. Existing unit refund expectation is updated to 200.
+The first 120 runtime checks passed; TypeScript then caught one missing type
+annotation in the new test fixture. That annotation was corrected without any
+runtime behavior change. The package retains the failed and final check receipts.
 
 ## ONE real synthetic validation-only connection check
 
