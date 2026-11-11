@@ -1390,3 +1390,17 @@ mtime_ms = 1794419020444
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/006ecf6d-4236-4de8-8eff-de7a7a6c3012/4bca99f7-bc50-455e-aba8-a1279427aa60"
 storage_version_token = "1794419041834065"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "TLWfrETAtKHd-roAYhh-i"
+uri = "file://generated-artifacts/openai-operations-preparation/SummitReady-OpenAI-Operations-2cdec0f5-DISABLED-PRIVATE-delta.zip"
+type = "unspecified"
+title = "SummitReady — ChatGPT measurement preparation 2cdec0f5 — PRIVATE"
+description = "Exact original before/after source, full 28-file patch, 242 passing checks and build/typecheck receipts, per-file SHA256 manifest and remaining external setup gates. Transmission remains disabled."
+logical_id = "baacc983-864f-4d27-80b4-267e20832b92"
+content_hash = "sha256:cd48e066fd7d2d03eb3ca5fd26e082e3db1520a4ed2012e22db9de140739294b"
+size = 170076
+mtime_ms = 1794423834584
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/baacc983-864f-4d27-80b4-267e20832b92/a4f2fa30-317d-4aa2-886d-b01771da0016"
+storage_version_token = "1794423854952784"
+content_type = "application/octet-stream"
