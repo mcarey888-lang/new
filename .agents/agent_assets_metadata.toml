@@ -1404,3 +1404,17 @@ mtime_ms = 1794423834584
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/baacc983-864f-4d27-80b4-267e20832b92/a4f2fa30-317d-4aa2-886d-b01771da0016"
 storage_version_token = "1794423854952784"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "1GsYrUmL569dJiEtmfNNV"
+uri = "file://generated-artifacts/openai-webhook-ack/SummitReady-OpenAI-Webhook-3b997bac-DISABLED-PRIVATE-delta.zip"
+type = "unspecified"
+title = "SummitReady — RevenueCat acknowledgement fix and OpenAI validation — PRIVATE"
+description = "Five-file exact before/after delta, full patch, 120 passing checks, initial/final typecheck receipts, one safe HTTP 200 validate-only receipt and per-file hashes. Real conversion transmission remains locked off."
+logical_id = "4c99499f-5eec-43f9-a31e-b67dbfe69e23"
+content_hash = "sha256:8bea1e744aafa230cc2b4cd12ea282a1291f88c6eb1e5cc3280028b9a5e51765"
+size = 33987
+mtime_ms = 1794424525452
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/4c99499f-5eec-43f9-a31e-b67dbfe69e23/fc7c37f7-78ac-4346-b27d-362c0554e3cd"
+storage_version_token = "1794424548703917"
+content_type = "application/octet-stream"
