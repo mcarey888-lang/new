@@ -1362,3 +1362,17 @@ mtime_ms = 1794340394992
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/d65d198a-55da-45cc-babd-dffcccf3d303/2c6d621b-5ca8-41fb-9747-1c764e328ec9"
 storage_version_token = "1794343740458778"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "YZiXykFbc3exl5bIGP7kz"
+uri = "file://generated-artifacts/openai-measurement-01613a92/SummitReady-OpenAI-Measurement-01613a92-DISABLED-PRIVATE-review.zip"
+type = "unspecified"
+title = "SummitReady — OpenAI measurement 01613a92 — DISABLED private review"
+description = "Exact original source delta, baseline bytes, per-file hashes and raw synthetic test receipts. 522,513 bytes; SHA-256 4e9e1ed5c53b21a4b57f00180a645fcbd7ff9a68c0a04d604bf3048202bacd89. Not a full app build archive; no live credentials or customer records."
+logical_id = "562b33f4-2942-4715-871d-ef6280398eab"
+content_hash = "sha256:4e9e1ed5c53b21a4b57f00180a645fcbd7ff9a68c0a04d604bf3048202bacd89"
+size = 522513
+mtime_ms = 1794412984576
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/562b33f4-2942-4715-871d-ef6280398eab/f2c0c324-9adf-4c6e-b3a9-890e4ee02672"
+storage_version_token = "1794413013715548"
+content_type = "application/octet-stream"
