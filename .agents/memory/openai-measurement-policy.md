@@ -16,3 +16,14 @@ and explicitly prohibited live reporting during implementation preparation.
 authorised device/provider and privacy review. Treat provider-verified paid
 facts separately from access entitlements and client analytics. Withdrawal
 stops future optional reporting but cannot recall data already delivered.
+
+Consent choices do not expire merely because conversion events have a seven-day
+reporting window. Preserve their actual timestamp/generation and order them per
+owner; accept a chronologically newer delayed withdrawal, never re-date a choice.
+
+**Why:** Event-age limits must not block later genuine first payments or allow
+an offline withdrawal to be ignored because it arrived after seven days.
+
+**How to apply:** Validate choice timestamps and monotonic ordering independently
+from conversion freshness. Require exact stored generation/time for confirmations;
+keep stale-grant replay protection and the conversion event-age limit intact.

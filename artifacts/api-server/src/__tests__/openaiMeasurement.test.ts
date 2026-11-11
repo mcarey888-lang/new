@@ -13,7 +13,7 @@ let run: ReturnType<typeof createOpenAIMeasurement>;
 const receipt = (changes: Partial<Receipt> = {}): Receipt => ({
   id: "synthetic-event", app_id: "synthetic-play-app", app_user_id: owner, type: "INITIAL_PURCHASE",
   environment: "PRODUCTION", store: "PLAY_STORE", product_id: "synthetic-monthly",
-  transaction_id: "synthetic-transaction", purchased_at_ms: now + 3000, event_timestamp_ms: now + 3000,
+  transaction_id: "synthetic-transaction", purchased_at_ms: now + 2000, event_timestamp_ms: now + 2000,
   period_type: "NORMAL", price_in_purchased_currency: 4.99, currency: "GBP", ...changes,
 });
 beforeEach(() => {
@@ -84,7 +84,7 @@ describe("actual conversion service, synthetic provider/persistence boundaries",
     expect(states.get(owner)!.oppref).toBeUndefined();
     expect(states.get(owner)!.events.every(e => !e.payload && e.status === "cancelled")).toBe(true);
     b.send = vi.fn(async () => {});
-    await run.intake(owner, { ...grant, choiceAt: now + 2 });
+    await run.intake(owner, { ...grant, generation: "22345678-1234-4234-8234-123456789012", choiceAt: now + 2 });
     expect(b.send).not.toHaveBeenCalled();
   });
   it("retries ambiguous CAPI delivery using the same ID after persistence survives service recreation", async () => {

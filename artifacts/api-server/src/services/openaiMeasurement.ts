@@ -43,8 +43,11 @@ export function validReference(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 1024 &&
     !/[\s\u0000-\u001f\u007f]/.test(value);
 }
+function validPastTimestamp(at: number, now: number) {
+  return Number.isSafeInteger(at) && at > 0 && at <= now;
+}
 export function fresh(at: number, now: number) {
-  return Number.isSafeInteger(at) && at <= now + 60_000 && at >= now - MAX_AGE;
+  return validPastTimestamp(at, now) && at >= now - MAX_AGE;
 }
 function event(state: MeasurementState, owner: string, key: string, type: Conversion["type"],
   at: number, data: Conversion["data"]) {
@@ -75,7 +78,17 @@ export function createOpenAIMeasurement(b: Boundary) {
     }) {
       if (!b.enabled()) return "disabled";
       return b.locked(owner, async (state, save, claim) => {
-        if (!fresh(input.choiceAt, b.now()) || input.choiceAt < state.choiceAt) return "denied";
+        // Consent is ordered, not a conversion event with a seven-day lifetime.
+        // An unchanged grant may confirm a fresh purchase months later, and a
+        // newer offline withdrawal must still supersede an older stored grant.
+        // Never replace its actual choice timestamp with the receipt time.
+        if (!validPastTimestamp(input.choiceAt, b.now()) || input.choiceAt < state.choiceAt ||
+            (input.installedAt !== undefined && !validPastTimestamp(input.installedAt, b.now()))) return "denied";
+        // Confirmations must match the stored choice/generation pair; a new
+        // grant needs a new generation, not a refreshed timestamp on the old one.
+        if ((input.action === "lifecycle" && input.choiceAt !== state.choiceAt) ||
+            (input.action === "grant" && input.generation === state.generation &&
+              input.choiceAt !== state.choiceAt)) return "denied";
         if (input.action === "grant" && !state.consent && input.choiceAt === state.choiceAt) return "denied";
         if (input.action === "withdraw") {
           state.consent = false; state.generation = input.generation; state.choiceAt = input.choiceAt;
@@ -123,7 +136,9 @@ export function createOpenAIMeasurement(b: Boundary) {
       if (!b.enabled()) return "disabled";
       if (receipt.app_user_id !== owner || !owner.startsWith("user_") ||
           receipt.app_id !== b.appId || receipt.environment !== "PRODUCTION" ||
-          receipt.store !== "PLAY_STORE" || !b.products.has(receipt.product_id)) return "ignored";
+          receipt.store !== "PLAY_STORE" || !b.products.has(receipt.product_id) ||
+          !validPastTimestamp(receipt.purchased_at_ms, b.now()) ||
+          !validPastTimestamp(receipt.event_timestamp_ms, b.now())) return "ignored";
       // Ambiguous aliases are not guessed. Transfers/restores are not new buyers.
       if ([receipt.original_app_user_id, ...(receipt.aliases ?? [])]
         .some(id => id?.startsWith("user_") && id !== owner)) return "ignored";
