@@ -1418,3 +1418,17 @@ mtime_ms = 1794424525452
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/4c99499f-5eec-43f9-a31e-b67dbfe69e23/fc7c37f7-78ac-4346-b27d-362c0554e3cd"
 storage_version_token = "1794424548703917"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Ef1cL_JD1TI8heKK-9WKQ"
+uri = "file://generated-artifacts/openai-schema-integration/SummitReady-OpenAI-Schema-ac6e2632-DISABLED-PRIVATE-delta.zip"
+type = "unspecified"
+title = "SummitReady — Measurement schema integration ac6e2632 — PRIVATE"
+description = "Exact before/after files, patch, generated SQL, 141 passing checks, compiler receipts and hashes. Preparation only: no existing database or provider contacted; both transmission locks remain off."
+logical_id = "5c6f0240-a028-4a87-9002-590e7f6bca77"
+content_hash = "sha256:ff39318fd5213b5d1da9c03b5a614d5c6bdd15e861ae1d2c29826ef77533e50e"
+size = 44413
+mtime_ms = 1794425502368
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/5c6f0240-a028-4a87-9002-590e7f6bca77/c3a9eb0a-deb1-4576-87fb-4ae32f39fd72"
+storage_version_token = "1794425522846985"
+content_type = "application/octet-stream"
