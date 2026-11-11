@@ -1209,6 +1209,9 @@ function PlanScreenContent() {
   }
 
   const { isSubscribed } = useSubscription();
+  // Shell switches can temporarily clear the goal/plan while this screen
+  // remains mounted. Hooks must also run on those empty-state renders.
+  const readinessV2 = useReadinessV2();
   const currentWeek = getCurrentWeek(trainingPlan);
   const [heroImageError, setHeroImageError] = useState(false);
   const [expandedWeeks, setExpandedWeeks] = useState<Set<number>>(
@@ -1455,7 +1458,6 @@ function PlanScreenContent() {
 
   // ── Mission Dashboard — viewed week & day-session mapping ──────────────────
   /* Readiness 2.0 — the figure Training Basecamp states. */
-  const readinessV2 = useReadinessV2();
   const heroReadiness = readinessV2?.result?.overallScore ?? null;
   const readinessColor = heroReadiness === null
     ? T.textMuted
