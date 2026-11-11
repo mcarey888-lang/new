@@ -27,3 +27,15 @@ an offline withdrawal to be ignored because it arrived after seven days.
 **How to apply:** Validate choice timestamps and monotonic ordering independently
 from conversion freshness. Require exact stored generation/time for confirmations;
 keep stale-grant replay protection and the conversion event-age limit intact.
+
+When attribution retention expires, remove raw reference/payload data but retain
+minimal owner-lifetime replay/deduplication tombstones until account erasure.
+Treat the counted payment as first gross acquisition, never net post-refund revenue.
+
+**Why:** Deleting ordering/claims permits old consent or paid receipts to be
+counted again. The documented CAPI does not establish a historical refund reversal
+or provider-erasure operation; do not promise either through local deletion.
+
+**How to apply:** Keep retirement irreversible for the acquisition; do not
+reactivate it using fresh timestamps. Autoscale timers are opportunistic, not a
+wall-clock retention SLA; activation needs an approved durable cleanup schedule.

@@ -5,6 +5,46 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type OpenaiMeasurementDiagnosticConfiguration = {
+  [key: string]: unknown;
+};
+
+export type OpenaiMeasurementDiagnosticRelease = { [key: string]: unknown };
+
+export type OpenaiMeasurementDiagnosticDatabase =
+  (typeof OpenaiMeasurementDiagnosticDatabase)[keyof typeof OpenaiMeasurementDiagnosticDatabase];
+
+export const OpenaiMeasurementDiagnosticDatabase = {
+  ready: "ready",
+  missing_or_incompatible: "missing_or_incompatible",
+  unavailable: "unavailable",
+} as const;
+
+export interface OpenaiMeasurementDiagnostic {
+  configuration: OpenaiMeasurementDiagnosticConfiguration;
+  release: OpenaiMeasurementDiagnosticRelease;
+  database: OpenaiMeasurementDiagnosticDatabase;
+  attributionHandoff: string;
+  providerDelivery: string;
+  metric: string;
+}
+
+export type OpenaiMeasurementValidationStatus =
+  (typeof OpenaiMeasurementValidationStatus)[keyof typeof OpenaiMeasurementValidationStatus];
+
+export const OpenaiMeasurementValidationStatus = {
+  disabled: "disabled",
+  missing_configuration: "missing_configuration",
+  validated_only: "validated_only",
+  rejected: "rejected",
+  unavailable: "unavailable",
+} as const;
+
+export interface OpenaiMeasurementValidation {
+  status: OpenaiMeasurementValidationStatus;
+  conversionsRecorded: boolean;
+}
+
 export type OpenaiMeasurementInputAction =
   (typeof OpenaiMeasurementInputAction)[keyof typeof OpenaiMeasurementInputAction];
 

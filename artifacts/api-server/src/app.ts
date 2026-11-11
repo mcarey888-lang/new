@@ -8,8 +8,12 @@ import pinoHttp from "pino-http";
 import { clerkMiddleware } from "@clerk/express";
 import router from "./routes";
 import { verificationAdminAuthorization } from "./middlewares/verificationAdminAuthorization";
+import measurementAdminRouter from "./routes/openai-measurement-admin";
 import { logger } from "./lib/logger";
 const app: Express = express();
+// Operator-only diagnostics precede Clerk, erasure fencing and all data routers.
+// These routes accept no user payload and use the existing trusted admin guard.
+app.use("/api/admin/openai-measurement", measurementAdminRouter);
 
 app.set("trust proxy", 1);
 

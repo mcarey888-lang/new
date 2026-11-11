@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { attributionExpired, compactMeasurement } from "./openaiMeasurementRetention";
 
 // Deliberate source-level activation lock. Review/device/provider evidence and
 // a separately authorised activation change are required, not just a new key.
@@ -14,6 +15,7 @@ export type Conversion = {
 export type MeasurementState = {
   consent: boolean; generation: string; grantedAt: number; choiceAt: number;
   oppref?: string; installedAt?: number; blockedTransactions: string[];
+  retired?: boolean; paymentSuppressed?: boolean;
   events: Array<{ key: string; payload?: Conversion; status: "pending" | "sent" | "cancelled" }>;
 };
 export type Receipt = {
@@ -78,6 +80,7 @@ export function createOpenAIMeasurement(b: Boundary) {
     }) {
       if (!b.enabled()) return "disabled";
       return b.locked(owner, async (state, save, claim) => {
+        if (attributionExpired(state, b.now())) { compactMeasurement(state); await save(); }
         // Consent is ordered, not a conversion event with a seven-day lifetime.
         // An unchanged grant may confirm a fresh purchase months later, and a
         // newer offline withdrawal must still supersede an older stored grant.
@@ -100,6 +103,9 @@ export function createOpenAIMeasurement(b: Boundary) {
           await save(); return "withdrawn";
         }
         if (input.action === "grant") {
+          // An expired acquisition cannot be resurrected with a new choice or
+          // forged recent installation; retirement is owner-lifetime.
+          if (state.retired) return "denied";
           if (input.consentVersion !== CONSENT_VERSION) return "denied";
           // Repeated grant must not replace original click/account provenance.
           if (!state.consent) {
@@ -143,11 +149,15 @@ export function createOpenAIMeasurement(b: Boundary) {
       if ([receipt.original_app_user_id, ...(receipt.aliases ?? [])]
         .some(id => id?.startsWith("user_") && id !== owner)) return "ignored";
       return b.locked(owner, async (state, save, claim) => {
+        if (attributionExpired(state, b.now())) { compactMeasurement(state); await save(); }
         const transactionKey = digest(receipt.transaction_id);
         // Cancellation/refund/expiry suppress unsent positives conservatively.
         // Already delivered conversions cannot be recalled by withdrawal.
         if (["CANCELLATION", "REFUND", "EXPIRATION"].includes(receipt.type)) {
-          if (!state.blockedTransactions.includes(transactionKey)) state.blockedTransactions.push(transactionKey);
+          // We report only one acquisition milestone, not recurring revenue.
+          // Conservatively suppress the whole unsent milestone, bounded state.
+          state.paymentSuppressed = true;
+          state.blockedTransactions = [];
           for (const item of state.events) {
             if (item.key === "first_payment" && item.status === "pending") {
               item.status = "cancelled"; delete item.payload;
@@ -158,7 +168,7 @@ export function createOpenAIMeasurement(b: Boundary) {
         const initial = receipt.type === "INITIAL_PURCHASE" && receipt.period_type === "NORMAL";
         const convertedTrial = receipt.type === "RENEWAL" && receipt.is_trial_conversion === true &&
           receipt.period_type === "NORMAL";
-        if (!state.consent || !state.oppref || (!initial && !convertedTrial) ||
+        if (state.retired || state.paymentSuppressed || !state.consent || !state.oppref || (!initial && !convertedTrial) ||
             !state.events.some(e => e.key === "registration" && e.status !== "cancelled") ||
             receipt.is_family_share === true || !!receipt.offer_code ||
             !fresh(receipt.purchased_at_ms, b.now()) || receipt.purchased_at_ms < state.grantedAt ||
@@ -166,6 +176,7 @@ export function createOpenAIMeasurement(b: Boundary) {
             !Number.isFinite(receipt.price_in_purchased_currency) || receipt.price_in_purchased_currency <= 0 ||
             !Intl.supportedValuesOf("currency").includes(receipt.currency) ||
             state.blockedTransactions.includes(transactionKey)) return "ignored";
+        if (state.events.some(item => item.key === "first_payment")) return "ignored";
         // currency exponent comes from Intl, not a universal x100 assumption.
         const digits = new Intl.NumberFormat("en", { style: "currency", currency: receipt.currency })
           .resolvedOptions().maximumFractionDigits!;

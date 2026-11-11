@@ -3,6 +3,7 @@ import { requireAdminKey } from "./requireAdminKey";
 
 const namespaces = [
   "/admin/access",
+  "/admin/openai-measurement",
   "/admin/hill-verification",
   "/mountain-verification-test",
   "/mountain-verification-results",

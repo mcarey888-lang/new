@@ -15,6 +15,50 @@ tags:
   - name: community
     description: Authenticated SummitReady member sharing
 paths:
+  /admin/openai-measurement/diagnostic:
+    get:
+      operationId: getOpenaiMeasurementDiagnostic
+      tags: [measurement]
+      summary: Trusted administrator only; sanitized configuration and schema metadata
+      parameters:
+        - in: header
+          name: x-vx-admin-key
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Presence flags and build-time source identity, never provider attestation or customer data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiMeasurementDiagnostic"
+        "401":
+          description: Not an administrator
+        "503":
+          description: Administrator configuration missing
+  /admin/openai-measurement/validate-only:
+    post:
+      operationId: validateOpenaiMeasurementProvider
+      tags: [measurement]
+      summary: Administrator only; fixed synthetic validate_only request, no conversion delivery
+      parameters:
+        - in: header
+          name: x-vx-admin-key
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Validation-only status; no provider response details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenaiMeasurementValidation"
+        "401":
+          description: Not an administrator
+        "503":
+          description: Administrator configuration missing
   /openai-measurement:
     post:
       operationId: updateOpenaiMeasurement
@@ -1295,6 +1339,34 @@ paths:
 
 components:
   schemas:
+    OpenaiMeasurementDiagnostic:
+      type: object
+      required: [configuration, release, database, attributionHandoff, providerDelivery, metric]
+      properties:
+        configuration:
+          type: object
+          additionalProperties: true
+        release:
+          type: object
+          additionalProperties: true
+        database:
+          type: string
+          enum: [ready, missing_or_incompatible, unavailable]
+        attributionHandoff:
+          type: string
+        providerDelivery:
+          type: string
+        metric:
+          type: string
+    OpenaiMeasurementValidation:
+      type: object
+      required: [status, conversionsRecorded]
+      properties:
+        status:
+          type: string
+          enum: [disabled, missing_configuration, validated_only, rejected, unavailable]
+        conversionsRecorded:
+          type: boolean
     OpenaiMeasurementInput:
       type: object
       additionalProperties: false

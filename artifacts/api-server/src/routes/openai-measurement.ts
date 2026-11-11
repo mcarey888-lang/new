@@ -22,8 +22,8 @@ const receiptSchema = z.object({
   product_id: z.string().max(200), transaction_id: z.string().min(1).max(256),
   purchased_at_ms: z.number().int(), event_timestamp_ms: z.number().int(),
   period_type: z.string().max(32).default(""),
-  price_in_purchased_currency: z.number().finite().default(0),
-  currency: z.string().max(3).default(""),
+  price_in_purchased_currency: z.number().finite().nullish().transform(value => value ?? 0),
+  currency: z.string().max(3).nullish().transform(value => value ?? ""),
   is_trial_conversion: z.boolean().optional(), is_family_share: z.boolean().optional(),
   offer_code: z.string().max(200).nullable().optional(),
   original_app_user_id: z.string().max(256).optional(),
@@ -77,7 +77,7 @@ const store = {
     // Never contend for the app's CRUD pool. No socket/pool is created while disabled.
     measurementPool ??= new pg.Pool({ connectionString: process.env.DATABASE_URL,
       max: 1, connectionTimeoutMillis: 1000, idleTimeoutMillis: 10_000,
-      options: "-c statement_timeout=8000" });
+      options: "-c statement_timeout=8000 -c search_path=public" });
     return postgresMeasurementStore(measurementPool).locked(...args) as Promise<T>;
   }) as ReturnType<typeof postgresMeasurementStore>["locked"],
 };

@@ -79,7 +79,9 @@ import type {
   MountainParkingLookupInput,
   MountainParkingLookupResult,
   MountainWeather,
+  OpenaiMeasurementDiagnostic,
   OpenaiMeasurementInput,
+  OpenaiMeasurementValidation,
   PrivateRecordedHikeBackupInput,
   ReportCommunityPost201,
   RouteCandidateInput,
@@ -106,6 +108,172 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Trusted administrator only; sanitized configuration and schema metadata
+ */
+export const getGetOpenaiMeasurementDiagnosticUrl = () => {
+  return `/api/admin/openai-measurement/diagnostic`;
+};
+
+export const getOpenaiMeasurementDiagnostic = async (
+  options?: RequestInit,
+): Promise<OpenaiMeasurementDiagnostic> => {
+  return customFetch<OpenaiMeasurementDiagnostic>(
+    getGetOpenaiMeasurementDiagnosticUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetOpenaiMeasurementDiagnosticQueryKey = () => {
+  return [`/api/admin/openai-measurement/diagnostic`] as const;
+};
+
+export const getGetOpenaiMeasurementDiagnosticQueryOptions = <
+  TData = Awaited<ReturnType<typeof getOpenaiMeasurementDiagnostic>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOpenaiMeasurementDiagnostic>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetOpenaiMeasurementDiagnosticQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getOpenaiMeasurementDiagnostic>>
+  > = ({ signal }) =>
+    getOpenaiMeasurementDiagnostic({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getOpenaiMeasurementDiagnostic>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetOpenaiMeasurementDiagnosticQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getOpenaiMeasurementDiagnostic>>
+>;
+export type GetOpenaiMeasurementDiagnosticQueryError = ErrorType<void>;
+
+/**
+ * @summary Trusted administrator only; sanitized configuration and schema metadata
+ */
+
+export function useGetOpenaiMeasurementDiagnostic<
+  TData = Awaited<ReturnType<typeof getOpenaiMeasurementDiagnostic>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getOpenaiMeasurementDiagnostic>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetOpenaiMeasurementDiagnosticQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Administrator only; fixed synthetic validate_only request, no conversion delivery
+ */
+export const getValidateOpenaiMeasurementProviderUrl = () => {
+  return `/api/admin/openai-measurement/validate-only`;
+};
+
+export const validateOpenaiMeasurementProvider = async (
+  options?: RequestInit,
+): Promise<OpenaiMeasurementValidation> => {
+  return customFetch<OpenaiMeasurementValidation>(
+    getValidateOpenaiMeasurementProviderUrl(),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getValidateOpenaiMeasurementProviderMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof validateOpenaiMeasurementProvider>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof validateOpenaiMeasurementProvider>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["validateOpenaiMeasurementProvider"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof validateOpenaiMeasurementProvider>>,
+    void
+  > = () => {
+    return validateOpenaiMeasurementProvider(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ValidateOpenaiMeasurementProviderMutationResult = NonNullable<
+  Awaited<ReturnType<typeof validateOpenaiMeasurementProvider>>
+>;
+
+export type ValidateOpenaiMeasurementProviderMutationError = ErrorType<void>;
+
+/**
+ * @summary Administrator only; fixed synthetic validate_only request, no conversion delivery
+ */
+export const useValidateOpenaiMeasurementProvider = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof validateOpenaiMeasurementProvider>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof validateOpenaiMeasurementProvider>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(
+    getValidateOpenaiMeasurementProviderMutationOptions(options),
+  );
+};
 
 /**
  * @summary Optional consent and Play-referrer lifecycle reporting; disabled pending verification

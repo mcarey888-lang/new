@@ -8,6 +8,40 @@
 import * as zod from "zod";
 
 /**
+ * @summary Trusted administrator only; sanitized configuration and schema metadata
+ */
+export const GetOpenaiMeasurementDiagnosticHeader = zod.object({
+  "x-vx-admin-key": zod.string(),
+});
+
+export const GetOpenaiMeasurementDiagnosticResponse = zod.object({
+  configuration: zod.record(zod.string(), zod.unknown()),
+  release: zod.record(zod.string(), zod.unknown()),
+  database: zod.enum(["ready", "missing_or_incompatible", "unavailable"]),
+  attributionHandoff: zod.string(),
+  providerDelivery: zod.string(),
+  metric: zod.string(),
+});
+
+/**
+ * @summary Administrator only; fixed synthetic validate_only request, no conversion delivery
+ */
+export const ValidateOpenaiMeasurementProviderHeader = zod.object({
+  "x-vx-admin-key": zod.string(),
+});
+
+export const ValidateOpenaiMeasurementProviderResponse = zod.object({
+  status: zod.enum([
+    "disabled",
+    "missing_configuration",
+    "validated_only",
+    "rejected",
+    "unavailable",
+  ]),
+  conversionsRecorded: zod.boolean(),
+});
+
+/**
  * @summary Optional consent and Play-referrer lifecycle reporting; disabled pending verification
  */
 export const updateOpenaiMeasurementBodyOpprefMax = 1024;
