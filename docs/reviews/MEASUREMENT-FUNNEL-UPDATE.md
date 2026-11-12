@@ -39,7 +39,24 @@ workout content or coaching content are included in these milestone payloads.
 Fixed step/surface enums are validated and all other caller fields discarded.
 Local route keys used for screen deduplication never leave the device.
 
-Existing `sign_up` and `login` remain distinct and unchanged. Client purchases
+`sign_up` and `login` remain distinct; email/MFA behavior is unchanged.
+Following the independently reproduced social-auth finding, Google uses the
+completed sign-in/sign-up resource matching the activated session, captured
+before activation can clear it. Apple uses the completed existing-account or
+new-account-transfer branch. Neither uses the button/screen as classification.
+Unknown/ambiguous Google outcomes omit the usage event without blocking
+authentication; failed finalization does not log success. These are
+client-observed usage events, not server-verified advertising registrations.
+
+**Onboarding coverage is intentionally incomplete:** the current optional
+choice is in **You → Account → Your privacy choices**. Analytics events before
+explicit consent (or during an unsettled choice) are dropped, never replayed
+or backdated. A new user may therefore finish onboarding and register before
+opting in; those steps, registration and sign-in may be absent from analytics.
+Do not describe this as a complete new-user funnel or silently infer missing
+steps from a later purchase. The six-screen flow is unchanged.
+
+Client purchases
 are now `subscription_purchase_completed` and `purchase_completed`, not
 `subscription_started`/`purchase`. They describe client actions, not unique
 first-paying subscribers, net revenue or attributed acquisitions. Do not sum

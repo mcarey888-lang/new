@@ -23,7 +23,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { T } from "@/constants/theme";
 import { withTimeout } from "@/utils/withTimeout";
 import { usePaywallAuthReturn } from "@/utils/paywallAuthReturn";
-import { logLogin, useScreenView } from "@/lib/analytics";
+import { logLogin, logSignUp, useScreenView } from "@/lib/analytics";
+import { completedSSOOutcome } from "@/utils/socialAuthOutcome";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -210,14 +211,16 @@ export default function SignInScreen() {
       // (Google's account picker / password / 2FA), which can legitimately
       // take longer than any fixed timeout. It can't hang silently — the
       // user can see and dismiss the browser themselves.
-      const { createdSessionId, setActive: ssoSetActive, signIn: ssoSignIn } = await startSSOFlow({
+      const { createdSessionId, setActive: ssoSetActive, signIn: ssoSignIn, signUp: ssoSignUp } = await startSSOFlow({
         strategy: "oauth_google",
         redirectUrl: ExpoLinking.createURL("/"),
       });
       const sessionId = createdSessionId ?? (ssoSignIn?.createdSessionId as string | null | undefined);
       if (sessionId && ssoSetActive) {
+        const outcome = completedSSOOutcome(sessionId, ssoSignIn, ssoSignUp);
         await withTimeout(ssoSetActive({ session: sessionId }), 20000);
-        void logLogin("google");
+        if (outcome === "sign_up") void logSignUp("google");
+        else if (outcome === "login") void logLogin("google");
         finishAuthentication();
       } else {
         setError("Google sign-in didn't complete — please try again.");
@@ -279,7 +282,7 @@ export default function SignInScreen() {
         if (signUp.status === "complete") {
           const { error: finalizeErr } = await withTimeout(signUp.finalize(), 20000) as any;
           if (!finalizeErr) {
-            void logLogin("apple");
+            void logSignUp("apple");
             finishAuthentication();
           } else {
             setError(getClerkErrorMessage(finalizeErr, "Apple sign-in didn't complete — please try again."));
