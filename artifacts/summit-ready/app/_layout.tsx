@@ -22,6 +22,7 @@ import { RootErrorFallback } from "@/components/RootErrorFallback";
 import { OfflineMapLifecycle } from "@/components/OfflineMapLifecycle";
 import { PrivacyChoices } from "@/components/PrivacyChoices";
 import { OpenAIMeasurementGate } from "@/components/OpenAIMeasurementGate";
+import { AppsFlyerPreparationGate } from "@/components/AppsFlyerPreparationGate";
 import { SharingDefaults } from "@/components/SharingDefaults";
 import { OfflineRecordingGate } from "@/components/OfflineRecordingGate";
 import { AppProvider } from "@/context/AppContext";
@@ -158,7 +159,7 @@ function NativeServicesGate({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer);
   }, []);
 
-  return <OpenAIMeasurementGate>{children}</OpenAIMeasurementGate>;
+  return <AppsFlyerPreparationGate><OpenAIMeasurementGate>{children}</OpenAIMeasurementGate></AppsFlyerPreparationGate>;
 }
 
 const ls = StyleSheet.create({

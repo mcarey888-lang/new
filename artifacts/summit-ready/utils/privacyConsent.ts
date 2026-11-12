@@ -1,4 +1,5 @@
-export type PrivacyChoice = { version: 1; analytics: boolean; advertising: boolean; openai?: boolean;
+import { parseAppsFlyerChoice, type AppsFlyerChoice } from "./appsFlyerPolicy";
+export type PrivacyChoice = { version: 1; analytics: boolean; advertising: boolean; openai?: boolean; appsFlyer?: AppsFlyerChoice;
   openaiOwner?: string; openaiGeneration?: string; openaiChoiceAt?: number };
 export const PRIVACY_KEY = "summitready_privacy_choice_v1";
 export function parsePrivacyChoice(raw: string | null): PrivacyChoice | null {
@@ -12,6 +13,7 @@ export function parsePrivacyChoice(raw: string | null): PrivacyChoice | null {
         openaiOwner: typeof value.openaiOwner === "string" ? value.openaiOwner : undefined,
         openaiGeneration: typeof value.openaiGeneration === "string" ? value.openaiGeneration : undefined,
         openaiChoiceAt: typeof value.openaiChoiceAt === "number" ? value.openaiChoiceAt : undefined,
+        ...(parseAppsFlyerChoice(value.appsFlyer) ? { appsFlyer: parseAppsFlyerChoice(value.appsFlyer) } : {}),
       } : null;
   } catch { return null; }
 }

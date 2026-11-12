@@ -1,0 +1,153 @@
+import { createHash } from "node:crypto";
+import type { Pool } from "pg";
+import type { Receipt, MeasurementState } from "./openaiMeasurement";
+import { postgresMeasurementStore } from "./openaiMeasurementStore";
+import { emptyAppsFlyer, retireAppsFlyer, type AppsFlyerState, type AppsFlyerEvent } from "./appsFlyerState";
+
+export const APPSFLYER_RELEASE_VERIFIED = false;
+export const AF_CONSENT_VERSION = "appsflyer-openai-android-v1";
+const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+const validAt = (at: number, now: number) => Number.isSafeInteger(at) && at > 0 && at <= now;
+const fresh = (at: number, now: number) => validAt(at, now) && at >= now - 7 * 86400_000;
+export type VerifiedAppsFlyerInstall = {
+  owner: string; uid: string; app: string; mediaSource: string; installedAt: number;
+  firstInstall: boolean; reengagement: boolean;
+};
+type Boundary = {
+  enabled(): boolean; now(): number; revenueCatApp: string; products: ReadonlySet<string>;
+  locked<T>(owner: string, run: (state: AppsFlyerState, save: () => Promise<void>,
+    claim: (key: string) => Promise<boolean>) => Promise<T>): Promise<T>;
+  // Must be server/provider-verified, not a mobile GCD flag or arbitrary client UID.
+  verifiedInstall(owner: string, uid: string): Promise<VerifiedAppsFlyerInstall | null>;
+  userCreatedAt(owner: string): Promise<number>;
+  send(uid: string, event: AppsFlyerEvent, signal: AbortSignal): Promise<void>;
+};
+/** Reuses reviewed row/advisory locks, erasure fences and global claims.
+ * No pool creation, migration, new schema, or request occurs on module import.
+ */
+export function appsFlyerStore(pool: Pool) {
+  const store = postgresMeasurementStore(pool);
+  return { locked<T>(owner: string, run: (s: AppsFlyerState, save: () => Promise<void>,
+    claim: (key: string) => Promise<boolean>) => Promise<T>) {
+    return store.locked(owner, async (legacy, save, claim) => {
+      const envelope = legacy as MeasurementState & { appsFlyer?: AppsFlyerState };
+      envelope.appsFlyer ??= emptyAppsFlyer();
+      if (legacy.retired) retireAppsFlyer(envelope);
+      return run(envelope.appsFlyer, save, claim);
+    });
+  } };
+}
+export function createAppsFlyerMeasurement(b: Boundary) {
+  // Shipped routes never instantiate this yet. Configuration must still fail
+  // closed at the service boundary, even if a future caller supplies enabled().
+  const enabled = () => b.enabled() === true && /^app[A-Za-z0-9]+$/.test(b.revenueCatApp) &&
+    b.products?.size > 0;
+  return {
+    async confirm(owner: string, input: { allowed: boolean; generation: string; choiceAt: number;
+      consentVersion: string; uid?: string }, current: () => boolean, signal: AbortSignal) {
+      if (!enabled()) return "disabled";
+      if (!/^user_[A-Za-z0-9]+$/.test(owner)) return "denied";
+      return b.locked(owner, async (s, save, claim) => {
+        const live = () => enabled() && current() && !signal.aborted;
+        if (!live() || !validAt(input.choiceAt, b.now()) || input.choiceAt < s.choiceAt ||
+            (input.allowed && input.choiceAt === s.choiceAt && input.generation !== s.generation) ||
+            input.generation.length < 16 || input.consentVersion !== AF_CONSENT_VERSION) return "denied";
+        if (!input.allowed) {
+          s.choiceAt = input.choiceAt; s.generation = input.generation;
+          retireAppsFlyer({ appsFlyer: s }); await save(); return "withdrawn";
+        }
+        if (s.retired || (input.choiceAt === s.choiceAt && !s.allowed) ||
+            (s.generation === input.generation && s.choiceAt !== input.choiceAt)) return "denied";
+        if (!input.uid || !/^\d{13}-\d{7,19}$/.test(input.uid)) return "unattributed";
+        const fact = await b.verifiedInstall(owner, input.uid);
+        if (!live()) return "denied";
+        if (!fact || fact.owner !== owner || fact.uid !== input.uid ||
+            fact.app !== "uk.summitready.app" || fact.mediaSource !== "openai_int" ||
+            !fact.firstInstall || fact.reengagement || !validAt(fact.installedAt, b.now()) ||
+            (!s.uid && !fresh(fact.installedAt, b.now())) ||
+            (s.installedAt !== undefined && (s.installedAt !== fact.installedAt ||
+              s.installedAt <= b.now() - 90 * 86400_000)) ||
+            (s.uid && s.uid !== fact.uid)) return "unattributed";
+        if (!await claim(`af-install:${sha(fact.uid)}`)) return "denied";
+        if (!live()) return "denied";
+        s.allowed = true; s.grantedAt ||= b.now(); s.choiceAt = input.choiceAt;
+        s.generation = input.generation; s.uid = fact.uid; s.installedAt ??= fact.installedAt;
+        const created = await b.userCreatedAt(owner);
+        if (!live()) return "denied";
+        // A returning login is not a new registration. Never re-date the fact.
+        if (!s.events.some(e => e.name === "sr_registration") && fresh(created, b.now()) &&
+            created >= s.installedAt && created <= s.grantedAt &&
+            s.grantedAt - created <= 10 * 60_000) s.events.push({
+          id: sha(`appsflyer-v1:${owner}:registration`), name: "sr_registration", at: created, status: "pending",
+        });
+        await save();
+        for (const e of s.events) {
+          if (!live()) return "denied";
+          if (e.status !== "pending") continue;
+          if (!fresh(e.at, b.now())) { e.status = "cancelled"; await save(); continue; }
+          // No documented general mobile-S2S idempotency guarantee. Reserve
+          // BEFORE the attempt and NEVER automatically retry ambiguous results.
+          // This favors at-most-once attempts over guaranteed delivery.
+          e.status = "attempted"; await save();
+          if (!live()) return "denied";
+          try { await b.send(s.uid, { ...e }, signal); }
+          catch { return "unavailable"; }
+        }
+        return "accepted";
+      });
+    },
+    async receipt(owner: string, r: Receipt, webhookAuthenticated: boolean) {
+      if (!enabled()) return "disabled";
+      if (!webhookAuthenticated || !/^user_[A-Za-z0-9]+$/.test(owner) || r.app_user_id !== owner ||
+          r.app_id !== b.revenueCatApp || r.environment !== "PRODUCTION" || r.store !== "PLAY_STORE" ||
+          !b.products.has(r.product_id) || typeof r.transaction_id !== "string" || !r.transaction_id ||
+          !validAt(r.purchased_at_ms, b.now()) ||
+          !validAt(r.event_timestamp_ms, b.now()) ||
+          [r.original_app_user_id, ...(r.aliases ?? [])].some(id => id?.startsWith("user_") && id !== owner)) return "ignored";
+      return b.locked(owner, async (s, save, claim) => {
+        if (["CANCELLATION", "REFUND", "EXPIRATION"].includes(r.type)) {
+          s.suppressed = true;
+          for (const e of s.events) if (e.name === "sr_first_paid" && e.status === "pending") {
+            e.status = "cancelled"; delete e.revenue; delete e.currency; delete e.product;
+          }
+          await save(); return "suppressed";
+        }
+        const first = r.type === "INITIAL_PURCHASE" && r.period_type === "NORMAL";
+        const firstAfterTrial = r.type === "RENEWAL" && r.is_trial_conversion === true && r.period_type === "NORMAL";
+        if (!s.allowed || s.retired || s.suppressed || !s.uid || (!first && !firstAfterTrial) ||
+            !s.events.some(e => e.name === "sr_registration" && e.status === "attempted") ||
+            s.events.some(e => e.name === "sr_first_paid") || r.is_family_share || r.offer_code ||
+            !fresh(r.purchased_at_ms, b.now()) || !fresh(r.event_timestamp_ms, b.now()) ||
+            r.purchased_at_ms < s.grantedAt || !Number.isFinite(r.price_in_purchased_currency) ||
+            r.price_in_purchased_currency <= 0 || !Intl.supportedValuesOf("currency").includes(r.currency)) return "ignored";
+        const digits = new Intl.NumberFormat("en", { style: "currency", currency: r.currency })
+          .resolvedOptions().maximumFractionDigits!;
+        const exact = r.price_in_purchased_currency * 10 ** digits, amount = Math.round(exact);
+        if (!Number.isSafeInteger(amount) || amount <= 0 || Math.abs(amount - exact) > 0.000001 ||
+            !await claim(`payment:${sha(r.transaction_id)}`)) return "ignored";
+        s.events.push({ id: sha(`appsflyer-v1:${owner}:first_payment`), name: "sr_first_paid",
+          at: r.purchased_at_ms, status: "pending", revenue: (amount / 10 ** digits).toFixed(digits),
+          currency: r.currency, product: r.product_id });
+        // Webhook never delivers. Current authenticated consent must confirm.
+        await save(); return "accepted";
+      });
+    },
+  };
+}
+/** Pure allowlisted S2S DTO; no HTTP sender, credential or automatic retry.
+ * af_customer_event_id is a stable correlation ID, not proof of mobile dedup.
+ */
+export function appsFlyerS2SPayload(uid: string, e: AppsFlyerEvent, os: string) {
+  if (!/^\d{13}-\d{7,19}$/.test(uid) || !/^\d{1,2}(?:\.\d{1,2}){0,2}$/.test(os))
+    throw new Error("Invalid AppsFlyer binding");
+  return {
+    appsflyer_id: uid, bundleIdentifier: "uk.summitready.app", os, aie: false,
+    eventName: e.name, eventTime: new Date(e.at).toISOString().replace("T", " ").replace("Z", ""),
+    eventValue: { af_customer_event_id: e.id,
+      ...(e.name === "sr_first_paid" ? { af_revenue: e.revenue, af_currency: e.currency, af_content_id: e.product } : {}) },
+    consent_data: { manual: { gdpr_applies: true, ad_user_data_enabled: true, ad_personalization_enabled: false } },
+    // Preparation blocks ALL external sharing. Partner-only forwarding requires
+    // a reviewed active-integration allowlist, not an inverted allow/block list.
+    sharing_filter: "all",
+  };
+}

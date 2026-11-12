@@ -111,3 +111,4 @@
 - [Achievement sharing intent](achievement-sharing-intent.md) — completion sharing should send branded achievement artwork, not text alone; retain a usable app-discovery address.
 - [Offline recording authority](offline-recording-authority.md) — local owner permits mapless recording, never server sign-in or paid access; connectivity must not interrupt a hike.
 - [OpenAI measurement safety](openai-measurement-policy.md) — separate opt-in, original click provenance and verified paid facts; credentials alone never activate reporting.
+- [AppsFlyer cost and privacy](appsflyer-measurement-boundary.md) — free-only preparation, one eventual delivery route, and no assumed native-queue or account-wide cost guarantees.

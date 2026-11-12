@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import { nativeAnalyticsAvailable } from "./nativeAnalyticsAvailable";
 import { PRIVACY_KEY, parsePrivacyChoice, permits, type PrivacyChoice } from "../utils/privacyConsent";
+import { APPSFLYER_CONSENT_VERSION, type AppsFlyerChoice } from "../utils/appsFlyerPolicy";
 
 let choice: PrivacyChoice | null = null;
 let loaded = false;
@@ -76,7 +77,7 @@ export async function privacyErasureIdentifiers(): Promise<Record<string, string
   return result;
 }
 
-export async function savePrivacyChoice(analytics: boolean, advertising: boolean, openai = false, owner?: string): Promise<void> {
+export async function savePrivacyChoice(analytics: boolean, advertising: boolean, openai = false, owner?: string, appsFlyer?: boolean): Promise<void> {
   await privacyReady;
   // Fence JS emission and abort outstanding relay requests before asynchronous
   // storage/SDK operations. No past events are replayed after an opt-in.
@@ -84,8 +85,18 @@ export async function savePrivacyChoice(analytics: boolean, advertising: boolean
   writingChoice = true;
   requests.forEach(controller => controller.abort());
   requests.clear();
+  const previousAF = choice?.appsFlyer;
+  const afOwner = owner ?? previousAF?.owner;
+  const allowedAF = appsFlyer === true && !!owner;
+  const afChoice: AppsFlyerChoice | undefined = afOwner && (appsFlyer !== undefined || previousAF)
+    ? previousAF?.owner === afOwner && previousAF.allowed === allowedAF
+      ? previousAF
+      : { version: APPSFLYER_CONSENT_VERSION, owner: afOwner, allowed: allowedAF,
+          generation: Crypto.randomUUID(), choiceAt: Date.now() }
+    : undefined;
   choice = { version: 1, analytics, advertising, openai: openai && !!owner,
-    openaiOwner: owner, openaiGeneration: Crypto.randomUUID(), openaiChoiceAt: Date.now() };
+    openaiOwner: owner, openaiGeneration: Crypto.randomUUID(), openaiChoiceAt: Date.now(),
+    ...(afChoice ? { appsFlyer: afChoice } : {}) };
   notify();
   try {
     // Remove a prior grant first: a failed write must not resurrect that grant
@@ -96,7 +107,8 @@ export async function savePrivacyChoice(analytics: boolean, advertising: boolean
     if (!advertising) await AsyncStorage.multiRemove(["analytics_install_id_v1", "reddit_first_open_sent_v1"]);
   } catch (error) {
     choice = { version: 1, analytics: false, advertising: false, openai: false,
-      openaiOwner: owner, openaiGeneration: choice.openaiGeneration, openaiChoiceAt: choice.openaiChoiceAt };
+      openaiOwner: owner, openaiGeneration: choice?.openaiGeneration, openaiChoiceAt: choice?.openaiChoiceAt,
+      ...(afChoice ? { appsFlyer: { ...afChoice, allowed: false } } : {}) };
     revision += 1;
     notify();
     await queueNative().catch(() => {});

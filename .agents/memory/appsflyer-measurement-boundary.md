@@ -1,0 +1,37 @@
+---
+name: AppsFlyer cost and privacy boundary
+description: Owner-authorized free-only preparation and single-delivery-route policy
+---
+
+AppsFlyer is the owner's selected eventual Android ChatGPT delivery route, not
+an additional route alongside direct OpenAI CAPI.
+
+**Why:** On 2026-11-12 the owner authorized preparing AppsFlyer within the free
+allowance after Ads Support clarified that direct Google Play click-reference
+handoff is not documented/guaranteed.
+
+**How to apply:** Never invent a direct-Play macro or silently run both delivery
+routes. Partner-generated links and current official partner guidance must
+establish the handoff; missing provenance remains unattributed.
+
+The approval excludes paid upgrade, overage and live sharing. A public Welcome
+allowance is not an account-specific no-overage guarantee.
+
+**Why:** Public pricing distinguishes a limited Welcome Package from paid
+measurement and says Zero is unsuitable for paid activities. A per-device guard
+cannot enforce account-wide billing.
+
+**How to apply:** Require actual allowance eligibility, expiry, partner feature
+entitlements and enforceable global cost protection before activation. Never
+substitute a premium trial for an indefinitely free capability.
+
+Verify the installed version's SDK types/migration/wire contracts, not generic
+older React Native examples. Separate queue acceptance from delivery and
+application reservations from provider idempotency.
+
+**Why:** Current official dev-hub examples can describe an older major API;
+the newer JS core also transforms public arguments for Android RPC.
+
+**How to apply:** Keep synthetic transport checks against the selected real JS
+package. Native cache erasure, collection and stop/restart safety require native
+evidence; unknown guarantees must block activation, not become privacy claims.

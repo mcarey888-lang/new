@@ -19,12 +19,15 @@ export function PrivacyChoices({ settings = false }: { settings?: boolean }) {
   useEffect(() => {
     setAnalytics(saved?.analytics ?? false);
     setAdvertising(saved?.advertising ?? false);
-    setOpenai(saved?.openaiOwner === userId && saved?.openai === true);
+    // A legacy direct-CAPI grant is NOT consent to the new AppsFlyer SDK.
+    setOpenai(saved?.appsFlyer?.owner === userId && saved?.appsFlyer?.allowed === true);
   }, [saved, userId]);
   if (!settings && (!privacyLoaded() || saved !== null)) return null;
   async function save(a: boolean, d: boolean, o = false) {
     setBusy(true); setError("");
-    try { await savePrivacyChoice(a, d, o, userId ?? undefined); }
+    // AppsFlyer is the sole intended future route. Explicitly withdraw legacy
+    // direct permission while keeping its source transmission lock unchanged.
+    try { await savePrivacyChoice(a, d, false, userId ?? undefined, o); }
     catch { setError("Could not save this choice. Optional measurement is off; please try again."); }
     finally { setBusy(false); }
   }
@@ -34,8 +37,8 @@ export function PrivacyChoices({ settings = false }: { settings?: boolean }) {
     <View style={styles.row}><Text style={styles.label}>Usage analytics (Firebase)</Text><Switch accessibilityLabel="Allow usage analytics" value={analytics} onValueChange={setAnalytics} /></View>
     {Platform.OS === "android" && <View style={styles.row}><Text style={styles.label}>Advertising measurement (Reddit)</Text><Switch accessibilityLabel="Allow advertising measurement" value={advertising} onValueChange={setAdvertising} /></View>}
     {Platform.OS === "android" && <>
-      <View style={styles.row}><Text style={styles.label}>ChatGPT ad measurement (OpenAI)</Text><Switch accessibilityLabel="Allow OpenAI advertising measurement" value={openai} onValueChange={setOpenai} /></View>
-      <Text style={styles.body}>Separately allow matching this installation, a new registration and a first paid subscription to an original ChatGPT ad reference. No GPS, fitness answers, coaching text or raw contact details are shared. Reporting is currently disabled pending verification. Turning this on does not enable Reddit. You can withdraw at any time; already delivered events cannot be recalled.</Text>
+      <View style={styles.row}><Text style={styles.label}>ChatGPT ad measurement via AppsFlyer</Text><Switch accessibilityLabel="Allow ChatGPT measurement via AppsFlyer" value={openai} onValueChange={setOpenai} /></View>
+      <Text style={styles.body}>Optional: allow AppsFlyer to measure a ChatGPT-attributed install, new registration and first paid subscription using app/device identifiers, IP and event times. No names, emails, GPS, fitness or coaching content. Advertising IDs stay disabled. This new choice does not enable Firebase or Reddit. Collection and sharing remain off pending verification; old OpenAI choices do not grant this permission. Withdrawal stops future reporting but cannot recall delivered data.</Text>
     </>}
     <Text style={styles.body}>Analytics uses app-instance identifiers and usage events. Android advertising measurement shares an installation ID, IP address and conversion events with Reddit. Google Advertising ID collection is disabled. Withdrawal stops future optional events; it cannot recall information already sent.</Text>
     <View style={styles.row}>

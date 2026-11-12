@@ -1,0 +1,29 @@
+import React from "react";
+import { act, create } from "react-test-renderer";
+import { describe, it, expect, vi } from "vitest";
+const f = vi.hoisted(() => ({ owner: "user_A", network: vi.fn(), storage: vi.fn(), subscribe: vi.fn(), sdk: vi.fn() }));
+vi.mock("@clerk/expo", () => ({ useAuth: () => ({ userId: f.owner, isLoaded: true }) }));
+vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
+vi.mock("@react-native-community/netinfo", () => ({ default: { addEventListener: f.network } }));
+vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: f.storage, setItem: f.storage } }));
+vi.mock("@/lib/nativeAnalyticsAvailable", () => ({ nativeAnalyticsAvailable: () => true }));
+vi.mock("@/lib/privacy", () => ({ privacyReady: Promise.resolve(), privacySnapshot: vi.fn(),
+  privacyChoiceSettled: () => true, subscribePrivacy: f.subscribe }));
+vi.mock("@/utils/appsFlyerPolicy", () => import("./appsFlyerPolicy"));
+vi.mock("@/lib/appsFlyerPreparation", () => import("../lib/appsFlyerPreparation"));
+vi.mock("react-native-appsflyer", () => { f.sdk(); throw new Error("Must not import native SDK"); });
+import { AppsFlyerPreparationGate } from "../components/AppsFlyerPreparationGate";
+describe("actual app preparation observer, no SDK/native/provider calls", () => {
+  it("keeps sign-in/purchase content rendered with zero measurement side effects", async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    let tree: any;
+    await act(async () => { tree = create(React.createElement(AppsFlyerPreparationGate, null,
+      React.createElement("essential-sign-in-and-purchase-content"))); });
+    expect(tree.toJSON().type).toBe("essential-sign-in-and-purchase-content");
+    f.owner = "user_B";
+    await act(async () => { tree.update(React.createElement(AppsFlyerPreparationGate, null,
+      React.createElement("essential-sign-in-and-purchase-content"))); });
+    await act(async () => tree.unmount());
+    for (const spy of [f.network, f.storage, f.subscribe, f.sdk]) expect(spy).not.toHaveBeenCalled();
+  });
+});

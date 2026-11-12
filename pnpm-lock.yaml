@@ -1046,6 +1046,9 @@ importers:
 
   artifacts/summit-ready:
     dependencies:
+      '@appsflyer-sdk/js-core-plugin':
+        specifier: 7.1.0
+        version: 7.1.0
       '@react-native-community/netinfo':
         specifier: 11.4.1
         version: 11.4.1(react-native@0.81.5(@babel/core@7.29.0)(@types/react@19.1.17)(react@19.1.0))
@@ -1355,6 +1358,9 @@ packages:
 
   '@adraffy/ens-normalize@1.11.1':
     resolution: {integrity: sha512-nhCBV3quEgesuf7c7KYfperqSS14T8bYuvJ8PcLJp6znkZpFc0AuW4qBtr8eKVyPPe/8RSr7sglCWPU5eaxwKQ==}
+
+  '@appsflyer-sdk/js-core-plugin@7.1.0':
+    resolution: {integrity: sha512-Gjni1Z67nBx1fpmMEXeAD6hnUradpAW8+vqQ1L1Bd071HqrBB2l6aXJby4cUvfStuyy2tf0PUYLLm0kc9EGZ1A==}
 
   '@babel/code-frame@7.10.4':
     resolution: {integrity: sha512-vG6SvB6oYEhvgisZNFRmRCUkLz11c7rp+tbNTynGqc6mS1d5ATd/sGyV6W0KZZnXRKMTzZDRgQT3Ou9jhpAfUg==}
@@ -8166,6 +8172,8 @@ snapshots:
   '@0no-co/graphql.web@1.2.0': {}
 
   '@adraffy/ens-normalize@1.11.1': {}
+
+  '@appsflyer-sdk/js-core-plugin@7.1.0': {}
 
   '@babel/code-frame@7.10.4':
     dependencies:

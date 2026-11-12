@@ -11,6 +11,7 @@ import { measurementSchemaReady } from "../services/openaiMeasurementOperations"
 import { cleanupMeasurement, ATTRIBUTION_RETENTION_MS } from "../services/openaiMeasurementRetention";
 import { postgresMeasurementStore } from "../services/openaiMeasurementStore";
 import { emptyMeasurement } from "../services/openaiMeasurement";
+import { appsFlyerStore } from "../services/appsFlyerPreparation";
 
 const f = vi.hoisted(() => ({ execute: vi.fn(), transaction: vi.fn() }));
 vi.mock("@workspace/db", () => ({ db: f, privacyLockPool: { connect: vi.fn() } }));
@@ -161,5 +162,26 @@ describe.skipIf(process.env.PRIVACY_DISPOSABLE_DB_TEST !== "1")("generated versu
       .rejects.toThrow("Measurement unavailable");
     await eraseOwnedRecords("user_A"); // idempotent, unrelated sentinel preserved
     expect((await generated.query("SELECT value FROM synthetic_sentinel")).rows).toEqual([{ value: "unchanged" }]);
+  });
+  it("AppsFlyer preparation shares durable erasure locks, bounded retention and owner-only deletion", async () => {
+    const store = appsFlyerStore(generated);
+    await store.locked("user_AF", async (s, save, claim) => {
+      s.allowed = true; s.generation = "synthetic-af-generation"; s.choiceAt = now - 1000;
+      s.uid = "1800000000000-1234567"; s.installedAt = now - 91 * 86400_000;
+      s.events.push({ id: "synthetic-stable-id", name: "sr_first_paid", at: now - 1000,
+        status: "attempted", revenue: "4.99", currency: "GBP", product: "synthetic" });
+      await claim("synthetic-af-claim"); await save();
+    });
+    expect(await cleanupMeasurement(generated, now)).toBe(1);
+    await store.locked("user_AF", async s => {
+      expect(s.retired).toBe(true); expect(s.uid).toBeUndefined();
+      expect(s.events[0]).not.toHaveProperty("revenue");
+      expect(s.events[0].status).toBe("attempted"); // no replay after compaction
+    });
+    await generated.query("INSERT INTO privacy_deletion_jobs(owner_user_id) VALUES ('user_AF')");
+    await eraseOwnedRecords("user_AF");
+    expect((await generated.query("SELECT owner_user_id FROM openai_measurement")).rows).toEqual([{ owner_user_id: "user_B" }]);
+    expect((await generated.query("SELECT owner_user_id FROM openai_measurement_clicks")).rows).toEqual([{ owner_user_id: "user_B" }]);
+    await expect(store.locked("user_AF", async () => {})).rejects.toThrow("Measurement unavailable");
   });
 });

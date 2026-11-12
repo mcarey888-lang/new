@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import type { MeasurementState } from "./openaiMeasurement";
+import { retireAppsFlyer, type AppsFlyerState } from "./appsFlyerState";
 
 export const ATTRIBUTION_RETENTION_MS = 90 * 86400_000;
 export const CLEANUP_INTERVAL_MS = 6 * 3600_000;
@@ -9,6 +10,7 @@ export const CLEANUP_INTERVAL_MS = 6 * 3600_000;
  * and duplicate acquisition. No click text, payload or transaction list survives.
  */
 export function compactMeasurement(state: MeasurementState): void {
+  retireAppsFlyer(state as MeasurementState & { appsFlyer?: AppsFlyerState });
   state.consent = false;
   state.retired = true;
   delete state.oppref;
@@ -40,7 +42,9 @@ export async function cleanupMeasurement(pool: Pool, now = Date.now()): Promise<
        WHERE COALESCE(state->>'retired','false') <> 'true'
        AND (updated_at < $1 OR
          CASE WHEN jsonb_typeof(state->'installedAt')='number'
-         THEN (state->>'installedAt')::numeric <= $2 ELSE false END)
+         THEN (state->>'installedAt')::numeric <= $2 ELSE false END OR
+         CASE WHEN jsonb_typeof(state->'appsFlyer'->'installedAt')='number'
+         THEN (state->'appsFlyer'->>'installedAt')::numeric <= $2 ELSE false END)
        ORDER BY updated_at LIMIT 100 FOR UPDATE SKIP LOCKED`,
       [new Date(now - ATTRIBUTION_RETENTION_MS), now - ATTRIBUTION_RETENTION_MS]);
     let count = 0;

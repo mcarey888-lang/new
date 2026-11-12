@@ -43,6 +43,36 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true })));
 });
 describe("SDK and relay runtime consent (mock SDKs; no real measurement)", () => {
+  it("AppsFlyer needs a new explicit choice, independent from legacy analytics/Reddit/OpenAI", async () => {
+    const privacy = await import("../lib/privacy");
+    await privacy.savePrivacyChoice(true, true, true, "user_A");
+    expect(privacy.privacySnapshot()?.appsFlyer).toBeUndefined();
+    await privacy.savePrivacyChoice(false, false, false, "user_A", true);
+    expect(privacy.privacySnapshot()?.appsFlyer).toMatchObject({
+      version: "appsflyer-openai-android-v1", owner: "user_A", allowed: true,
+    });
+    expect(privacy.optionalAllowed("analytics")).toBe(false);
+    expect(privacy.optionalAllowed("advertising")).toBe(false);
+    expect(privacy.optionalAllowed("openai")).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("offline withdraw-all preserves denied AppsFlyer ordering and does not revive on restart", async () => {
+    const privacy = await import("../lib/privacy");
+    await privacy.savePrivacyChoice(false, false, false, "user_A", true);
+    await privacy.savePrivacyChoice(false, false);
+    expect(privacy.privacySnapshot()?.appsFlyer).toMatchObject({ owner: "user_A", allowed: false });
+    vi.resetModules();
+    const restart = await import("../lib/privacy"); await restart.privacyReady;
+    expect(restart.privacySnapshot()?.appsFlyer?.allowed).toBe(false);
+  });
+  it("failed AppsFlyer consent persistence removes the old grant", async () => {
+    const privacy = await import("../lib/privacy");
+    await privacy.savePrivacyChoice(false, false, false, "user_A", true);
+    mock.failWrite = true;
+    await expect(privacy.savePrivacyChoice(false, false, false, "user_A", false)).rejects.toThrow();
+    expect(privacy.privacySnapshot()?.appsFlyer?.allowed).toBe(false);
+    expect(mock.store.has("summitready_privacy_choice_v1")).toBe(false);
+  });
   it.each(["android", "ios"])("never imports Firebase in %s Expo Go, including after consent", async platform => {
     mock.platform = platform;
     mock.executionEnvironment = "storeClient";
