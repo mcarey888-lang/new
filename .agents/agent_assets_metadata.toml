@@ -1460,3 +1460,17 @@ mtime_ms = 1794448843610
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/5dd48736-b447-4c90-bdf1-5507fba89bdb/2609f875-420b-4445-b0c6-ace2b2a95895"
 storage_version_token = "1794449132884614"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "-lKCcUv-02SZ8LcEnX7HH"
+uri = "file://generated-artifacts/appsflyer-commit-fix/SummitReady-APPSFLYER-0044054b-COMMIT-FIX-PRIVATE-REVIEW.zip"
+type = "unspecified"
+title = "SummitReady — private committed-dispatch fix review"
+description = "Exact before/after source and patch, per-file hashes, unchanged store context and 67-test receipts. All measurement remains disabled."
+logical_id = "5c653549-2e5a-4e07-b52a-31ffd54f61df"
+content_hash = "sha256:c4fb949e18ded838e46413b7bdca2fd2c860f2350a2724e06e54d24a7caa8e03"
+size = 53183
+mtime_ms = 1794449610779
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/5c653549-2e5a-4e07-b52a-31ffd54f61df/59eb0316-9505-4865-bc70-d51e2d136d73"
+storage_version_token = "1794449638400451"
+content_type = "application/octet-stream"
