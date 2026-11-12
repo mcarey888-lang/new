@@ -1446,3 +1446,17 @@ mtime_ms = 1794445236555
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/6962c40d-b248-4092-9c67-76368b4e0f06/4fda0743-9444-4ea6-be42-fec6e37a2d70"
 storage_version_token = "1794447721992555"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "hp9G0VCZbdCOKqfQim3Le"
+uri = "file://generated-artifacts/appsflyer-delivery/SummitReady-APPSFLYER-622ab825-SDK-DELIVERY-PRIVATE-REVIEW.zip"
+type = "unspecified"
+title = "SummitReady — private AppsFlyer SDK delivery review"
+description = "Exact baseline/result source, unified patch, 24-file hash inventory and final 130-test receipts. Native integration remains blocked; all measurement stays off."
+logical_id = "5dd48736-b447-4c90-bdf1-5507fba89bdb"
+content_hash = "sha256:b7e4666054d4a758bf45711445a787440c7af3cfaedf02fdde638379c6f2cf9e"
+size = 172949
+mtime_ms = 1794448843610
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/5dd48736-b447-4c90-bdf1-5507fba89bdb/4af77e36-d9ab-4b86-9f53-4067c4a0a159"
+storage_version_token = "1794448867009595"
+content_type = "application/octet-stream"
