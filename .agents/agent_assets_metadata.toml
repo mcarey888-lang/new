@@ -1488,3 +1488,17 @@ mtime_ms = 1794450920990
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/d69931d0-bbb4-456c-8e69-cb3cafae03a1/7a02b308-7467-4381-a89b-974691873d74"
 storage_version_token = "1794450941920335"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "bOJptYIY45xOj7uUbuTPP"
+uri = "file://generated-artifacts/ads-dashboard-review/SummitReady-7edc3db6-REDDIT-ADS-PRIVATE-REVIEW.zip"
+type = "unspecified"
+title = "SummitReady — private Reddit and Ads dashboard review"
+description = "Original bbc8b4b → 7edc3db6. Before/after source, patch, 78 hashed entries and receipts for 233 checks. Tracking remains off; native compatibility and later-session coverage remain incomplete."
+logical_id = "4b8efb19-3d88-4487-ac4a-641a2183f90f"
+content_hash = "sha256:e06e9ace8ba4f0d65ab1d212f3df8137fbc2992e2ad27f0570f139890bf1ac58"
+size = 566906
+mtime_ms = 1794476798433
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/4b8efb19-3d88-4487-ac4a-641a2183f90f/0a2e9761-10ff-4eab-952d-ff047ed82ead"
+storage_version_token = "1794476834496382"
+content_type = "application/octet-stream"
