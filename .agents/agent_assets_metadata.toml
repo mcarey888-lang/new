@@ -1530,3 +1530,31 @@ mtime_ms = 1794481514687
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/4bbd95c2-ee53-4472-a907-8bf4bc4a2dd2/4efaef17-2c61-4dee-b03b-c00dfb37eebd"
 storage_version_token = "1794481602105121"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "g0qWLwEvKCsiUPddlWqit"
+uri = "file://generated-artifacts/measurement-funnel/SummitReady-16beb763-CONSENT-FUNNEL-PRIVATE-DELTA.zip"
+type = "unspecified"
+title = "SummitReady consent-safe funnel — private review delta"
+description = "Exact original baseline/result provenance, 22 changed source files with before/after hashes, patch, 103-check and typecheck receipts, plus the explicitly UNAPPLIED full-workspace native patch. 516,710 bytes. SHA256 63242efdf3d9e35bb347700c3382e561f03fd58587f90e1b3f6adccdcc1403b4. Build98 and all live advertising sharing remain unchanged."
+logical_id = "fa280b35-96f9-4b06-b638-8c64f1e5a283"
+content_hash = "sha256:63242efdf3d9e35bb347700c3382e561f03fd58587f90e1b3f6adccdcc1403b4"
+size = 516710
+mtime_ms = 1794493861762
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/fa280b35-96f9-4b06-b638-8c64f1e5a283/a99ed1f7-b9b4-4ecc-a5c6-bf2333cfa971"
+storage_version_token = "1794493885575998"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "x_VOzIUAetX4_ZbX1xpKG"
+uri = "file://generated-artifacts/social-auth-correction/SummitReady-d8b95d74-SOCIAL-AUTH-CLASSIFICATION-PRIVATE-DELTA.zip"
+type = "unspecified"
+title = "Private social-auth classification correction"
+description = "Five changed source files with exact before/after bytes and hashes, baseline reproduction of four misclassifications, 51 passing focused tests and typecheck receipts. 43,820 bytes. SHA256 0d2f4213fed93d52c9d784892e48c7af1d3ef889a708b7a5564a6d8f546a3762. No live sharing or build98 changes."
+logical_id = "8f831b32-3129-4756-b088-a233a1cdbe3c"
+content_hash = "sha256:0d2f4213fed93d52c9d784892e48c7af1d3ef889a708b7a5564a6d8f546a3762"
+size = 43820
+mtime_ms = 1794494221128
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/8f831b32-3129-4756-b088-a233a1cdbe3c/22f3ba5c-03df-4d1c-a068-9abd97b648cd"
+storage_version_token = "1794494238279366"
+content_type = "application/octet-stream"
