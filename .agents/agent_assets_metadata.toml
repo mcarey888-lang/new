@@ -1474,3 +1474,17 @@ mtime_ms = 1794449610779
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/5c653549-2e5a-4e07-b52a-31ffd54f61df/292415a1-7970-4c6f-8374-b3439624cc3b"
 storage_version_token = "1794449712885531"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "aj-nRoRt6zuFbqXadp8xv"
+uri = "file://generated-artifacts/appsflyer-native/SummitReady-APPSFLYER-3b725319-NATIVE-PREP-PRIVATE-REVIEW.zip"
+type = "unspecified"
+title = "SummitReady — disabled Android native preparation"
+description = "Private before/after source, unapplied native installation patch, configuration hashes and 81-test receipts. 58,429 bytes; SHA256 792559520530e4e6ffe1f84307148b2de101f68eab09c96d7a8b909575188c3f. No native build, activation or credentials."
+logical_id = "d69931d0-bbb4-456c-8e69-cb3cafae03a1"
+content_hash = "sha256:792559520530e4e6ffe1f84307148b2de101f68eab09c96d7a8b909575188c3f"
+size = 58429
+mtime_ms = 1794450920990
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/d69931d0-bbb4-456c-8e69-cb3cafae03a1/7a02b308-7467-4381-a89b-974691873d74"
+storage_version_token = "1794450941920335"
+content_type = "application/octet-stream"
