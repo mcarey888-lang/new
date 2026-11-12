@@ -1516,3 +1516,17 @@ mtime_ms = 1794480859716
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/9842d667-71eb-4977-b928-1d889b1851e4/ce2335c6-84be-4df4-bd03-6f469a98ca4b"
 storage_version_token = "1794480873728309"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "fQnLF1xJlgzi7mw4-R0Rt"
+uri = "file://generated-artifacts/measurement-build-source/SummitReady-65c3150d-COMPLETE-ANDROID-BUILD-SOURCE-PRIVATE.zip"
+type = "unspecified"
+title = "Complete current SummitReady Android build source — PRIVATE"
+description = "450 original source files, full usable EAS/app public settings, both matching Firebase client configurations, assets, workspace dependencies, lockfile and required Clerk patch. Original 65c3150d source; native installation remains unapplied. 34,798,152 bytes. SHA256 2921f4440b410528ed31aefcebd0c63ea3148e7b292a97f548889f31da9dd264."
+logical_id = "4bbd95c2-ee53-4472-a907-8bf4bc4a2dd2"
+content_hash = "sha256:2921f4440b410528ed31aefcebd0c63ea3148e7b292a97f548889f31da9dd264"
+size = 34798152
+mtime_ms = 1794481514687
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/4bbd95c2-ee53-4472-a907-8bf4bc4a2dd2/4efaef17-2c61-4dee-b03b-c00dfb37eebd"
+storage_version_token = "1794481602105121"
+content_type = "application/octet-stream"
