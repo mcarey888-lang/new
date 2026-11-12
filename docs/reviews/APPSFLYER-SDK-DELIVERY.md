@@ -8,7 +8,7 @@ The review archive PROVENANCE.json identifies the exact resulting original
 commit/tree, before/after bytes, and final test source. No rewritten history.
 
 This delivers the authenticated server-to-SDK authorization implementation,
-not a completed installed native integration. All three relevant release locks
+not a completed installed native integration. All measurement release locks
 (AppsFlyer client/server and existing direct OpenAI client/server) remain false.
 Nothing is activated by adding a credential.
 
@@ -77,6 +77,9 @@ and AppsFlyer pricing. Do not substitute SDK6 examples for the real SDK7 core.
   Current authenticated consent confirms and durably reserves the event before
   the response. Server response loss produces loss, not automatic duplicate
   delivery. attempted means reservation, NOT Apple/Play/provider delivery.
+  The subsequent committed-dispatch correction described in
+  APPSFLYER-COMMITTED-DISPATCH.md also moves the reusable sender out of the
+  reservation callback; UPDATE/save alone must never authorize dispatch.
 * Generated OpenAPI client sends original consent time, local install time and
   SDK UID with an explicit captured-owner bearer token; checks owner/currentness
   before/after async token work. No email/contact/GPS/fitness data is included.

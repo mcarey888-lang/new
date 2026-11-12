@@ -44,6 +44,17 @@ Verify the installed version's SDK types/migration/wire contracts, not generic
 older React Native examples. Separate queue acceptance from delivery and
 application reservations from provider idempotency.
 
+Dispatch must happen after the reservation transaction resolves a successful
+commit, never merely after its UPDATE/save callback.
+
+**Why:** Provider acceptance before COMMIT allows a later database failure to
+roll back the attempted marker and resend the same event. In-memory state
+fixtures that do not model rollback cannot prove this boundary.
+
+**How to apply:** Keep external sends/SDK authorizations outside transaction
+callbacks; treat uncertain commits as no-send, recheck erasure/consent before
+dispatch, and document loss/in-flight revocation limits instead of exactly-once.
+
 **Why:** Current official dev-hub examples can describe an older major API;
 the newer JS core also transforms public arguments for Android RPC.
 

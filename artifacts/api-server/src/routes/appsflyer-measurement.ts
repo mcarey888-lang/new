@@ -38,6 +38,8 @@ export function createAppsFlyerRouter(
     const events: AppsFlyerEvent[] = [];
     const service = createAppsFlyerMeasurement({ ...b, delivery: "sdk",
       verifiedInstall: async () => null,
+      // The service invokes this only AFTER reservation and privacy-check
+      // commits succeed. Never replace it with a transaction-local sender.
       send: async (_uid, event) => { events.push(event); },
     });
     try {

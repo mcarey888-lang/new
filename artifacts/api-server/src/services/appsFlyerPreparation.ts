@@ -18,6 +18,8 @@ export type AppsFlyerBoundary = {
   /** SDK delivery delegates attribution to the MMP. It does NOT attest that a
    * client-supplied UID, install time or media-source hint is verified. */
   delivery?: "sdk";
+  /** Must resolve ONLY after COMMIT succeeds; rejection (including an uncertain
+   * commit) must never expose callback results as dispatch authorization. */
   locked<T>(owner: string, run: (state: AppsFlyerState, save: () => Promise<void>,
     claim: (key: string) => Promise<boolean>) => Promise<T>): Promise<T>;
   // Must be server/provider-verified, not a mobile GCD flag or arbitrary client UID.
@@ -49,8 +51,11 @@ export function createAppsFlyerMeasurement(b: AppsFlyerBoundary) {
       consentVersion: string; uid?: string; installedAt?: number }, current: () => boolean, signal: AbortSignal) {
       if (!enabled()) return "disabled";
       if (!/^user_[A-Za-z0-9]+$/.test(owner)) return "denied";
-      return b.locked(owner, async (s, save, claim) => {
-        const live = () => enabled() && current() && !signal.aborted;
+      const live = () => enabled() && current() && !signal.aborted;
+      // Request-local snapshots only. Never send or expose an SDK authorization
+      // from inside the transaction callback: save() is UPDATE, not COMMIT.
+      const reservations: Array<{ uid: string; event: AppsFlyerEvent }> = [];
+      const status = await b.locked(owner, async (s, save, claim) => {
         if (!live() || !validAt(input.choiceAt, b.now()) || input.choiceAt < s.choiceAt ||
             (input.allowed && input.choiceAt === s.choiceAt && input.generation !== s.generation) ||
             input.generation.length < 16 || input.consentVersion !== AF_CONSENT_VERSION) return "denied";
@@ -95,16 +100,35 @@ export function createAppsFlyerMeasurement(b: AppsFlyerBoundary) {
           if (!live()) return "denied";
           if (e.status !== "pending") continue;
           if (!fresh(e.at, b.now())) { e.status = "cancelled"; await save(); continue; }
-          // No documented general mobile-S2S idempotency guarantee. Reserve
-          // BEFORE the attempt and NEVER automatically retry ambiguous results.
-          // This favors at-most-once attempts over guaranteed delivery.
+          // Reserve in the transaction, then dispatch only after locked()
+          // resolves its COMMIT. An uncertain commit means NO dispatch.
           e.status = "attempted"; await save();
-          if (!live()) return "denied";
-          try { await b.send(s.uid, { ...e }, signal); }
-          catch { return "unavailable"; }
+          reservations.push({ uid: s.uid, event: { ...e } });
         }
         return "accepted";
       });
+      if (status !== "accepted") return status;
+      for (const reservation of reservations) {
+        if (!live()) return "denied";
+        // A withdrawal, deletion, retention retirement or account/consent change
+        // may have won since reservation COMMIT. Re-read under the same erasure
+        // fence. This read transaction must ALSO commit before external work.
+        const allowed = await b.locked(owner, async s =>
+          live() && s.allowed && !s.retired &&
+          s.uid === reservation.uid && s.generation === input.generation &&
+          s.choiceAt === input.choiceAt &&
+          (reservation.event.name !== "sr_first_paid" || !s.suppressed) &&
+          fresh(reservation.event.at, b.now()) &&
+          s.events.some(e => e.id === reservation.event.id && e.status === "attempted"));
+        if (!allowed || !live()) return "denied";
+        // No database work follows acceptance. Once attempted was committed,
+        // failed/uncertain sends are never automatically retried. A crash in
+        // this gap can lose an event: this is NOT exactly-once delivery.
+        // Revocation cannot recall a call already handed to an external system.
+        try { await b.send(reservation.uid, { ...reservation.event }, signal); }
+        catch { return "unavailable"; }
+      }
+      return "accepted";
     },
     async receipt(owner: string, r: Receipt, webhookAuthenticated: boolean) {
       if (!enabled()) return "disabled";
