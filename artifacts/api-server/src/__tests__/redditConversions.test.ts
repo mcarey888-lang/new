@@ -38,20 +38,13 @@ describe("Reddit conversions", () => {
     expect(event.metadata).toMatchObject({ value: 9.99, currency: "GBP", item_count: 1 });
   });
 
-  it("posts to Reddit v3 with the server-side bearer token", async () => {
+  it("does not post even when a server token and pixel are configured", async () => {
     process.env.REDDIT_CAPI_ACCESS_TOKEN = "server-only-token";
     process.env.REDDIT_PIXEL_ID = "pixel-123";
     const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await sendRedditConversion({ ...base, testId: "TEST123" });
-
-    expect(fetchMock).toHaveBeenCalledOnce();
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toContain("/api/v3/pixels/pixel-123/conversion_events");
-    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer server-only-token");
-    const payload = JSON.parse(init.body as string);
-    expect(payload.data.test_id).toBe("TEST123");
-    expect(JSON.stringify(payload)).not.toContain("server-only-token");
+    await expect(sendRedditConversion({ ...base, testId: "TEST123" })).rejects.toThrow("disabled");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

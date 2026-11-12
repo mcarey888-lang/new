@@ -112,3 +112,4 @@
 - [Offline recording authority](offline-recording-authority.md) — local owner permits mapless recording, never server sign-in or paid access; connectivity must not interrupt a hike.
 - [OpenAI measurement safety](openai-measurement-policy.md) — separate opt-in, original click provenance and verified paid facts; credentials alone never activate reporting.
 - [AppsFlyer cost and privacy](appsflyer-measurement-boundary.md) — free-only preparation, one eventual delivery route, and no assumed native-queue or account-wide cost guarantees.
+- [Ad performance evidence](ad-performance-evidence.md) — prioritize reviewed first-payment evidence; snapshots are not live feeds, and unavailable data is never a zero.

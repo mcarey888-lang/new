@@ -8,6 +8,40 @@
 import * as zod from "zod";
 
 /**
+ * @summary Disabled separate Reddit consent; identity and attribution are server verified
+ */
+
+export const confirmRedditMeasurementBodyUidRegExp = new RegExp(
+  "^\\d{13}-\\d{7,19}$",
+);
+
+export const ConfirmRedditMeasurementBody = zod.object({
+  allowed: zod.boolean(),
+  generation: zod.string().uuid(),
+  choiceAt: zod.number().min(1),
+  consentVersion: zod.enum(["reddit-android-v1"]),
+  uid: zod.string().regex(confirmRedditMeasurementBodyUidRegExp).optional(),
+  installedAt: zod.number().min(1).optional(),
+});
+
+export const ConfirmRedditMeasurementResponse = zod.object({
+  status: zod.enum([
+    "accepted",
+    "denied",
+    "withdrawn",
+    "unattributed",
+    "unavailable",
+  ]),
+});
+
+/**
+ * @summary Disabled authenticated receipt intake; never trusts client purchase flags
+ */
+export const ReceiveRedditMeasurementReceiptBody = zod.object({
+  event: zod.record(zod.string(), zod.unknown()),
+});
+
+/**
  * @summary Authenticated optional SDK event authorization; disabled and never proof of ad attribution
  */
 

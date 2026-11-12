@@ -1,3 +1,4 @@
+import { REDDIT_MEASUREMENT_RELEASE_VERIFIED } from "./redditMeasurement";
 export const REDDIT_EVENT_NAMES = [
   "first_open",
   "readiness_test_completed",
@@ -85,6 +86,7 @@ export function buildRedditEvent(input: RedditConversionInput): RedditEvent {
 }
 
 export async function sendRedditConversion(input: RedditConversionInput): Promise<void> {
+  if (!REDDIT_MEASUREMENT_RELEASE_VERIFIED) throw new Error("Reddit measurement disabled");
   const token = process.env.REDDIT_CAPI_ACCESS_TOKEN;
   const pixelId = process.env.REDDIT_PIXEL_ID;
 
@@ -112,7 +114,6 @@ export async function sendRedditConversion(input: RedditConversionInput): Promis
   );
 
   if (!response.ok) {
-    const body = (await response.text()).slice(0, 500);
-    throw new Error(`Reddit CAPI returned HTTP ${response.status}: ${body}`);
+    throw new Error(`Reddit CAPI returned HTTP ${response.status}`);
   }
 }

@@ -36,30 +36,25 @@ const post = (body: unknown) => fetch(url, {
 });
 describe("Reddit opt-in HTTP boundary (synthetic requests, no external relay)", () => {
   it("rejects old installed clients that have no explicit advertising choice", async () => {
-    expect((await post(event())).status).toBe(403);
+    expect((await post(event())).status).toBe(410);
     expect(relay).not.toHaveBeenCalled();
   });
   it("rejects declined and string-valued consent", async () => {
     for (const advertisingConsent of [false, "true"]) {
-      expect((await post({ ...event(), advertisingConsent })).status).toBe(403);
+      expect((await post({ ...event(), advertisingConsent })).status).toBe(410);
     }
     expect(relay).not.toHaveBeenCalled();
   });
-  it("forwards valid consented purchase metadata, not extra account or fitness fields", async () => {
-    expect((await post({ ...event(), advertisingConsent: true, email: "synthetic", readiness_score: 90 })).status).toBe(202);
-    expect(relay).toHaveBeenCalledOnce();
-    const payload = relay.mock.calls[0][0] as Record<string, unknown>;
-    expect(payload.currency).toBe("GBP");
-    expect(payload).not.toHaveProperty("email");
-    expect(payload).not.toHaveProperty("readiness_score");
-    expect(payload).toHaveProperty("ipAddress");
-  });
-  it("does not forward stale events", async () => {
-    expect((await post({ ...event(), advertisingConsent: true, eventAt: 1 })).status).toBe(400);
+  it("retires client-supplied payment/consent claims with zero forwarding", async () => {
+    expect((await post({ ...event(), advertisingConsent: true, email: "synthetic", readiness_score: 90 })).status).toBe(410);
     expect(relay).not.toHaveBeenCalled();
   });
-  it("reports provider failure without claiming acceptance", async () => {
-    relay.mockRejectedValueOnce(new Error("Synthetic provider outage"));
-    expect((await post({ ...event(), advertisingConsent: true })).status).toBe(503);
+  it("does not forward stale events", async () => {
+    expect((await post({ ...event(), advertisingConsent: true, eventAt: 1 })).status).toBe(410);
+    expect(relay).not.toHaveBeenCalled();
+  });
+  it("does not invoke a provider even when a caller claims successful payment", async () => {
+    expect((await post({ ...event(), advertisingConsent: true })).status).toBe(410);
+    expect(relay).not.toHaveBeenCalled();
   });
 });

@@ -6,6 +6,7 @@ import MountainQueue from './pages/MountainQueue';
 import ActivityReview from './pages/ActivityReview';
 import Expeditions from './pages/Expeditions';
 import RouteReviews from './pages/RouteReviews';
+import AdsDashboard from './pages/AdsDashboard';
 import { Toaster } from '@/components/ui/sonner';
 
 const UiAssetsPage = lazy(() => import('./pages/UiAssetsPage'));
@@ -59,6 +60,7 @@ function Router() {
       <Route path="/activity-review" component={ActivityReview} />
       <Route path="/expeditions" component={Expeditions} />
       {import.meta.env.DEV && <Route path="/route-reviews" component={RouteReviews} />}
+      <Route path="/ads" component={AdsDashboard} />
       <Route path="/ui-assets" component={UiAssetsRoute} />
       {import.meta.env.DEV && <Route path="/assets" component={DevAssetGalleryRoute} />}
       <Route component={NotFound} />

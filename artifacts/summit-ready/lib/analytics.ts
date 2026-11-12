@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import { optionalAllowed, privacyReady, optionalRequest, releaseOptionalRequest, initialiseNativePrivacy } from "./privacy";
 import { nativeAnalyticsAvailable } from "./nativeAnalyticsAvailable";
+import { REDDIT_MEASUREMENT_RELEASE_VERIFIED } from "../utils/redditPolicy";
 
 /**
  * Consent-gated native usage analytics. Reddit remains Android-only and has
@@ -36,6 +37,7 @@ async function mirrorToReddit(
   eventName: RedditEventName,
   metadata?: { plan?: string; value?: number; currency?: string },
 ): Promise<boolean> {
+  if (!REDDIT_MEASUREMENT_RELEASE_VERIFIED) return false;
   await privacyReady;
   if (!isAndroid() || !optionalAllowed("advertising")) return false;
   const controller = optionalRequest();
@@ -70,6 +72,7 @@ async function mirrorToReddit(
 
 /** Mirrors Firebase's automatic first_open once per app installation. Retries after failures. */
 export async function logFirstOpenForReddit(): Promise<void> {
+  if (!REDDIT_MEASUREMENT_RELEASE_VERIFIED) return;
   await privacyReady;
   if (!isAndroid() || !optionalAllowed("advertising")) return;
   if ((await AsyncStorage.getItem(FIRST_OPEN_SENT_KEY)) === "1") return;

@@ -15,6 +15,57 @@ tags:
   - name: community
     description: Authenticated SummitReady member sharing
 paths:
+  /reddit-conversions:
+    post:
+      operationId: retiredRedditConversion
+      tags: [measurement]
+      summary: Retired unsafe client-claimed advertising endpoint; never forwards
+      responses:
+        "410": { description: Legacy claims retired; no conversion accepted }
+  /reddit-measurement:
+    post:
+      operationId: confirmRedditMeasurement
+      tags: [measurement]
+      summary: Disabled separate Reddit consent; identity and attribution are server verified
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RedditConsentInput"
+      responses:
+        "200":
+          description: Status only, never proof of a provider conversion
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status: { type: string, enum: [accepted, denied, withdrawn, unattributed, unavailable] }
+        "400": { description: Invalid input }
+        "401": { description: Authenticated identity required }
+        "403": { description: Stale or mismatched consent }
+        "404": { description: Source disabled }
+        "503": { description: Optional measurement unavailable }
+  /reddit-measurement/revenuecat:
+    post:
+      operationId: receiveRedditMeasurementReceipt
+      tags: [measurement]
+      summary: Disabled authenticated receipt intake; never trusts client purchase flags
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RedditWebhookEnvelope"
+      responses:
+        "200": { description: Authenticated receipt handled or ignored }
+        "400": { description: Invalid receipt }
+        "401": { description: Valid webhook authorization required }
+        "404": { description: Source disabled }
+        "503": { description: Genuine storage failure; retry permitted }
   /appsflyer-measurement:
     post:
       operationId: confirmAppsFlyerMeasurement
@@ -1362,6 +1413,23 @@ paths:
 
 components:
   schemas:
+    RedditWebhookEnvelope:
+      type: object
+      required: [event]
+      additionalProperties: false
+      properties:
+        event: { type: object, additionalProperties: true }
+    RedditConsentInput:
+      type: object
+      additionalProperties: false
+      required: [allowed, generation, choiceAt, consentVersion]
+      properties:
+        allowed: { type: boolean }
+        generation: { type: string, format: uuid }
+        choiceAt: { type: integer, minimum: 1 }
+        consentVersion: { type: string, enum: [reddit-android-v1] }
+        uid: { type: string, pattern: '^\d{13}-\d{7,19}$' }
+        installedAt: { type: integer, minimum: 1 }
     AppsFlyerConsentInput:
       type: object
       additionalProperties: false

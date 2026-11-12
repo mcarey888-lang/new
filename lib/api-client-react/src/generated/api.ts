@@ -35,6 +35,7 @@ import type {
   CommunityEngagement,
   CommunityPostCreate,
   CommunityPostVisibilityInput,
+  ConfirmRedditMeasurement200,
   CreateCommunityComment201,
   CreateCommunityCommentBody,
   CreateCommunityPost201,
@@ -85,6 +86,8 @@ import type {
   OpenaiMeasurementInput,
   OpenaiMeasurementValidation,
   PrivateRecordedHikeBackupInput,
+  RedditConsentInput,
+  RedditWebhookEnvelope,
   ReportCommunityPost201,
   RouteCandidateInput,
   RouteReviewCreated,
@@ -110,6 +113,265 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Retired unsafe client-claimed advertising endpoint; never forwards
+ */
+export const getRetiredRedditConversionUrl = () => {
+  return `/api/reddit-conversions`;
+};
+
+export const retiredRedditConversion = async (
+  options?: RequestInit,
+): Promise<unknown> => {
+  return customFetch<unknown>(getRetiredRedditConversionUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRetiredRedditConversionMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof retiredRedditConversion>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof retiredRedditConversion>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["retiredRedditConversion"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof retiredRedditConversion>>,
+    void
+  > = () => {
+    return retiredRedditConversion(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RetiredRedditConversionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof retiredRedditConversion>>
+>;
+
+export type RetiredRedditConversionMutationError = ErrorType<void>;
+
+/**
+ * @summary Retired unsafe client-claimed advertising endpoint; never forwards
+ */
+export const useRetiredRedditConversion = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof retiredRedditConversion>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof retiredRedditConversion>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getRetiredRedditConversionMutationOptions(options));
+};
+
+/**
+ * @summary Disabled separate Reddit consent; identity and attribution are server verified
+ */
+export const getConfirmRedditMeasurementUrl = () => {
+  return `/api/reddit-measurement`;
+};
+
+export const confirmRedditMeasurement = async (
+  redditConsentInput: RedditConsentInput,
+  options?: RequestInit,
+): Promise<ConfirmRedditMeasurement200> => {
+  return customFetch<ConfirmRedditMeasurement200>(
+    getConfirmRedditMeasurementUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(redditConsentInput),
+    },
+  );
+};
+
+export const getConfirmRedditMeasurementMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmRedditMeasurement>>,
+    TError,
+    { data: BodyType<RedditConsentInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof confirmRedditMeasurement>>,
+  TError,
+  { data: BodyType<RedditConsentInput> },
+  TContext
+> => {
+  const mutationKey = ["confirmRedditMeasurement"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof confirmRedditMeasurement>>,
+    { data: BodyType<RedditConsentInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return confirmRedditMeasurement(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ConfirmRedditMeasurementMutationResult = NonNullable<
+  Awaited<ReturnType<typeof confirmRedditMeasurement>>
+>;
+export type ConfirmRedditMeasurementMutationBody = BodyType<RedditConsentInput>;
+export type ConfirmRedditMeasurementMutationError = ErrorType<void>;
+
+/**
+ * @summary Disabled separate Reddit consent; identity and attribution are server verified
+ */
+export const useConfirmRedditMeasurement = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmRedditMeasurement>>,
+    TError,
+    { data: BodyType<RedditConsentInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof confirmRedditMeasurement>>,
+  TError,
+  { data: BodyType<RedditConsentInput> },
+  TContext
+> => {
+  return useMutation(getConfirmRedditMeasurementMutationOptions(options));
+};
+
+/**
+ * @summary Disabled authenticated receipt intake; never trusts client purchase flags
+ */
+export const getReceiveRedditMeasurementReceiptUrl = () => {
+  return `/api/reddit-measurement/revenuecat`;
+};
+
+export const receiveRedditMeasurementReceipt = async (
+  redditWebhookEnvelope: RedditWebhookEnvelope,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getReceiveRedditMeasurementReceiptUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(redditWebhookEnvelope),
+  });
+};
+
+export const getReceiveRedditMeasurementReceiptMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof receiveRedditMeasurementReceipt>>,
+    TError,
+    { data: BodyType<RedditWebhookEnvelope> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof receiveRedditMeasurementReceipt>>,
+  TError,
+  { data: BodyType<RedditWebhookEnvelope> },
+  TContext
+> => {
+  const mutationKey = ["receiveRedditMeasurementReceipt"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof receiveRedditMeasurementReceipt>>,
+    { data: BodyType<RedditWebhookEnvelope> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return receiveRedditMeasurementReceipt(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReceiveRedditMeasurementReceiptMutationResult = NonNullable<
+  Awaited<ReturnType<typeof receiveRedditMeasurementReceipt>>
+>;
+export type ReceiveRedditMeasurementReceiptMutationBody =
+  BodyType<RedditWebhookEnvelope>;
+export type ReceiveRedditMeasurementReceiptMutationError = ErrorType<void>;
+
+/**
+ * @summary Disabled authenticated receipt intake; never trusts client purchase flags
+ */
+export const useReceiveRedditMeasurementReceipt = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof receiveRedditMeasurementReceipt>>,
+    TError,
+    { data: BodyType<RedditWebhookEnvelope> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof receiveRedditMeasurementReceipt>>,
+  TError,
+  { data: BodyType<RedditWebhookEnvelope> },
+  TContext
+> => {
+  return useMutation(
+    getReceiveRedditMeasurementReceiptMutationOptions(options),
+  );
+};
 
 /**
  * @summary Authenticated optional SDK event authorization; disabled and never proof of ad attribution

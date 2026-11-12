@@ -11,6 +11,7 @@ export const CLEANUP_INTERVAL_MS = 6 * 3600_000;
  */
 export function compactMeasurement(state: MeasurementState): void {
   retireAppsFlyer(state as MeasurementState & { appsFlyer?: AppsFlyerState });
+  retireAppsFlyer({ appsFlyer: (state as MeasurementState & { reddit?: AppsFlyerState }).reddit });
   state.consent = false;
   state.retired = true;
   delete state.oppref;
@@ -44,7 +45,9 @@ export async function cleanupMeasurement(pool: Pool, now = Date.now()): Promise<
          CASE WHEN jsonb_typeof(state->'installedAt')='number'
          THEN (state->>'installedAt')::numeric <= $2 ELSE false END OR
          CASE WHEN jsonb_typeof(state->'appsFlyer'->'installedAt')='number'
-         THEN (state->'appsFlyer'->>'installedAt')::numeric <= $2 ELSE false END)
+         THEN (state->'appsFlyer'->>'installedAt')::numeric <= $2 ELSE false END OR
+         CASE WHEN jsonb_typeof(state->'reddit'->'installedAt')='number'
+         THEN (state->'reddit'->>'installedAt')::numeric <= $2 ELSE false END)
        ORDER BY updated_at LIMIT 100 FOR UPDATE SKIP LOCKED`,
       [new Date(now - ATTRIBUTION_RETENTION_MS), now - ATTRIBUTION_RETENTION_MS]);
     let count = 0;

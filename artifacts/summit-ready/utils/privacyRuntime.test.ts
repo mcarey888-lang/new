@@ -163,20 +163,18 @@ describe("SDK and relay runtime consent (mock SDKs; no real measurement)", () =>
     expect(mock.sdk.setConsent).toHaveBeenLastCalledWith({ analyticsStorage: false, adStorage: false, adUserData: false, adPersonalization: false });
     expect(mock.sdk.resetAnalyticsData).toHaveBeenCalled();
   });
-  it("separates Reddit choice, includes consent and discards its identifier on withdrawal", async () => {
+  it("keeps the Reddit release locked despite opt-in and discards old identifiers on withdrawal", async () => {
     const privacy = await import("../lib/privacy");
     const analytics = await import("../lib/analytics");
     await privacy.savePrivacyChoice(false, true);
     await analytics.logFirstOpenForReddit();
-    expect(fetch).toHaveBeenCalledTimes(1);
-    const body = JSON.parse((vi.mocked(fetch).mock.calls[0][1] as RequestInit).body as string);
-    expect(body.advertisingConsent).toBe(true);
-    expect(body.installId).toBeTruthy();
-    expect(body).not.toHaveProperty("advertisingId");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(mock.store.has("analytics_install_id_v1")).toBe(false);
+    mock.store.set("analytics_install_id_v1", "synthetic-legacy-install");
     expect(mock.sdk.logEvent).not.toHaveBeenCalled();
     await privacy.savePrivacyChoice(false, false);
     await analytics.logFirstOpenForReddit();
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).not.toHaveBeenCalled();
     expect(mock.store.has("analytics_install_id_v1")).toBe(false);
   });
 });

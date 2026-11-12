@@ -70,6 +70,23 @@ describe.skipIf(process.env.PRIVACY_DISPOSABLE_DB_TEST !== "1")("retention on di
       expect(await measurementSchemaReady(client as unknown as pg.Pool)).toBe(false);
     } finally { await client.query("RESET ROLE"); client.release(); }
   });
+  it("expires independent Reddit attribution and retains compact replay protection", async () => {
+    const state = await seed("user_reddit_retention", false);
+    const reddit = { allowed: true, retired: false, generation: "synthetic-reddit-generation",
+      choiceAt: now - 1000, grantedAt: now - 1000, installedAt: now - ATTRIBUTION_RETENTION_MS - 1,
+      uid: "1800000000000-1234567", events: [{ id: "synthetic-first-payment", name: "sr_first_paid",
+        at: now - 1000, status: "attempted", revenue: "4.99", currency: "GBP", product: "synthetic-product" }] };
+    await pool.query("UPDATE openai_measurement SET state=$2 WHERE owner_user_id=$1",
+      ["user_reddit_retention", JSON.stringify({ ...state, reddit })]);
+    expect(await cleanupMeasurement(pool, now)).toBe(1);
+    const result = await pool.query("SELECT state FROM openai_measurement WHERE owner_user_id=$1", ["user_reddit_retention"]);
+    expect(result.rows[0].state.reddit).toMatchObject({ allowed: false, retired: true,
+      generation: reddit.generation, choiceAt: reddit.choiceAt });
+    expect(result.rows[0].state.reddit.uid).toBeUndefined();
+    expect(result.rows[0].state.reddit.installedAt).toBeUndefined();
+    expect(result.rows[0].state.reddit.events[0].revenue).toBeUndefined();
+    expect(result.rows[0].state.reddit.events[0].id).toBe("synthetic-first-payment");
+  });
   it("real persisted tombstone rejects old and new grants after process recreation", async () => {
     const service = createOpenAIMeasurement({
       ...postgresMeasurementStore(pool), enabled: () => true, now: () => now,

@@ -5,6 +5,31 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type RedditWebhookEnvelopeEvent = { [key: string]: unknown };
+
+export interface RedditWebhookEnvelope {
+  event: RedditWebhookEnvelopeEvent;
+}
+
+export type RedditConsentInputConsentVersion =
+  (typeof RedditConsentInputConsentVersion)[keyof typeof RedditConsentInputConsentVersion];
+
+export const RedditConsentInputConsentVersion = {
+  "reddit-android-v1": "reddit-android-v1",
+} as const;
+
+export interface RedditConsentInput {
+  allowed: boolean;
+  generation: string;
+  /** @minimum 1 */
+  choiceAt: number;
+  consentVersion: RedditConsentInputConsentVersion;
+  /** @pattern ^\d{13}-\d{7,19}$ */
+  uid?: string;
+  /** @minimum 1 */
+  installedAt?: number;
+}
+
 export type AppsFlyerConsentInputConsentVersion =
   (typeof AppsFlyerConsentInputConsentVersion)[keyof typeof AppsFlyerConsentInputConsentVersion];
 
@@ -1203,6 +1228,21 @@ export interface CanonicalHistoryResponse {
   reason: string | null;
   items: CanonicalHistoryItem[];
 }
+
+export type ConfirmRedditMeasurement200Status =
+  (typeof ConfirmRedditMeasurement200Status)[keyof typeof ConfirmRedditMeasurement200Status];
+
+export const ConfirmRedditMeasurement200Status = {
+  accepted: "accepted",
+  denied: "denied",
+  withdrawn: "withdrawn",
+  unattributed: "unattributed",
+  unavailable: "unavailable",
+} as const;
+
+export type ConfirmRedditMeasurement200 = {
+  status: ConfirmRedditMeasurement200Status;
+};
 
 export type UpdateOpenaiMeasurement202 = {
   status: string;

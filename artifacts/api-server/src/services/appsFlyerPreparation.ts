@@ -15,6 +15,8 @@ export type VerifiedAppsFlyerInstall = {
 };
 export type AppsFlyerBoundary = {
   enabled(): boolean; now(): number; revenueCatApp: string; products: ReadonlySet<string>;
+  /** Server-owned purpose. Never take this from client input. */
+  purpose?: "reddit";
   /** SDK delivery delegates attribution to the MMP. It does NOT attest that a
    * client-supplied UID, install time or media-source hint is verified. */
   delivery?: "sdk";
@@ -30,19 +32,23 @@ export type AppsFlyerBoundary = {
 /** Reuses reviewed row/advisory locks, erasure fences and global claims.
  * No pool creation, migration, new schema, or request occurs on module import.
  */
-export function appsFlyerStore(pool: Pool) {
+export function appsFlyerStore(pool: Pool, purpose?: "reddit") {
   const store = postgresMeasurementStore(pool);
   return { locked<T>(owner: string, run: (s: AppsFlyerState, save: () => Promise<void>,
     claim: (key: string) => Promise<boolean>) => Promise<T>) {
     return store.locked(owner, async (legacy, save, claim) => {
-      const envelope = legacy as MeasurementState & { appsFlyer?: AppsFlyerState };
-      envelope.appsFlyer ??= emptyAppsFlyer();
-      if (legacy.retired) retireAppsFlyer(envelope);
-      return run(envelope.appsFlyer, save, claim);
+      const envelope = legacy as MeasurementState & { appsFlyer?: AppsFlyerState; reddit?: AppsFlyerState };
+      const key = purpose === "reddit" ? "reddit" : "appsFlyer";
+      envelope[key] ??= emptyAppsFlyer();
+      if (legacy.retired) retireAppsFlyer({ appsFlyer: envelope[key] });
+      return run(envelope[key]!, save, claim);
     });
   } };
 }
 export function createAppsFlyerMeasurement(b: AppsFlyerBoundary) {
+  const reddit = b.purpose === "reddit";
+  const eventPrefix = reddit ? "reddit-v1" : "appsflyer-v1";
+  const consentVersion = reddit ? "reddit-android-v1" : AF_CONSENT_VERSION;
   // Configuration fails before storage, Clerk or optional native delivery.
   const enabled = () => b.enabled() === true && /^app[A-Za-z0-9]+$/.test(b.revenueCatApp) &&
     b.products?.size > 0;
@@ -58,7 +64,7 @@ export function createAppsFlyerMeasurement(b: AppsFlyerBoundary) {
       const status = await b.locked(owner, async (s, save, claim) => {
         if (!live() || !validAt(input.choiceAt, b.now()) || input.choiceAt < s.choiceAt ||
             (input.allowed && input.choiceAt === s.choiceAt && input.generation !== s.generation) ||
-            input.generation.length < 16 || input.consentVersion !== AF_CONSENT_VERSION) return "denied";
+            input.generation.length < 16 || input.consentVersion !== consentVersion) return "denied";
         if (!input.allowed) {
           s.choiceAt = input.choiceAt; s.generation = input.generation;
           retireAppsFlyer({ appsFlyer: s }); await save(); return "withdrawn";
@@ -77,13 +83,13 @@ export function createAppsFlyerMeasurement(b: AppsFlyerBoundary) {
         if (!live()) return "denied";
         if (!fact || fact.owner !== owner || fact.uid !== input.uid ||
             fact.app !== "uk.summitready.app" ||
-            (b.delivery !== "sdk" && fact.mediaSource !== "openai_int") ||
+            (b.delivery !== "sdk" && fact.mediaSource !== (reddit ? "reddit_int" : "openai_int")) ||
             !fact.firstInstall || fact.reengagement || !validAt(fact.installedAt, b.now()) ||
             (!s.uid && !fresh(fact.installedAt, b.now())) ||
             (s.installedAt !== undefined && (s.installedAt !== fact.installedAt ||
               s.installedAt <= b.now() - 90 * 86400_000)) ||
             (s.uid && s.uid !== fact.uid)) return "unattributed";
-        if (!await claim(`af-install:${sha(fact.uid)}`)) return "denied";
+        if (!await claim(`${reddit ? "reddit-install" : "af-install"}:${sha(fact.uid)}`)) return "denied";
         if (!live()) return "denied";
         s.allowed = true; s.grantedAt ||= b.now(); s.choiceAt = input.choiceAt;
         s.generation = input.generation; s.uid = fact.uid; s.installedAt ??= fact.installedAt;
@@ -93,7 +99,7 @@ export function createAppsFlyerMeasurement(b: AppsFlyerBoundary) {
         if (!s.events.some(e => e.name === "sr_registration") && fresh(created, b.now()) &&
             created >= s.installedAt && created <= s.grantedAt &&
             s.grantedAt - created <= 10 * 60_000) s.events.push({
-          id: sha(`appsflyer-v1:${owner}:registration`), name: "sr_registration", at: created, status: "pending",
+          id: sha(`${eventPrefix}:${owner}:registration`), name: "sr_registration", at: created, status: "pending",
         });
         await save();
         for (const e of s.events) {
@@ -158,8 +164,8 @@ export function createAppsFlyerMeasurement(b: AppsFlyerBoundary) {
           .resolvedOptions().maximumFractionDigits!;
         const exact = r.price_in_purchased_currency * 10 ** digits, amount = Math.round(exact);
         if (!Number.isSafeInteger(amount) || amount <= 0 || Math.abs(amount - exact) > 0.000001 ||
-            !await claim(`payment:${sha(r.transaction_id)}`)) return "ignored";
-        s.events.push({ id: sha(`appsflyer-v1:${owner}:first_payment`), name: "sr_first_paid",
+            !await claim(`${reddit ? "reddit-payment" : "payment"}:${sha(r.transaction_id)}`)) return "ignored";
+        s.events.push({ id: sha(`${eventPrefix}:${owner}:first_payment`), name: "sr_first_paid",
           at: r.purchased_at_ms, status: "pending", revenue: (amount / 10 ** digits).toFixed(digits),
           currency: r.currency, product: r.product_id });
         // Webhook never delivers. Current authenticated consent must confirm.

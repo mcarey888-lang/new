@@ -9,7 +9,8 @@ type ArtworkAdminSection =
   | "assets"
   | "activity-review"
   | "expeditions"
-  | "route-reviews";
+  | "route-reviews"
+  | "ads";
 
 interface ArtworkAdminHeaderProps {
   activeSection: ArtworkAdminSection;
@@ -29,6 +30,7 @@ const NAV_LINKS: Array<{
   { section: "activity-review", href: "/activity-review", label: "Activity Review" },
   { section: "expeditions", href: "/expeditions", label: "Expeditions" },
   { section: "route-reviews", href: "/route-reviews", label: "Route Reviews (DEV)", devOnly: true },
+  { section: "ads", href: "/ads", label: "Ads" },
   { section: "ui-assets", href: "/ui-assets", label: "UI Asset System" },
   { section: "assets", href: "/assets", label: "Assets (DEV)", devOnly: true },
 ];
