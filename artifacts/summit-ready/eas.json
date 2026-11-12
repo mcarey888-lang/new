@@ -4,6 +4,15 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "measurement-internal": {
+      "extends": "production",
+      "distribution": "store",
+      "environment": "production",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      }
+    },
     "development": {
       "developmentClient": true,
       "distribution": "internal",

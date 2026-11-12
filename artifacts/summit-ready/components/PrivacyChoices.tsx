@@ -3,6 +3,7 @@ import { useAuth } from "@clerk/expo";
 import { View, Text, Switch, Pressable, StyleSheet, Platform } from "react-native";
 import { T } from "@/constants/theme";
 import { privacySnapshot, privacyLoaded, subscribePrivacy, savePrivacyChoice, initialiseNativePrivacy } from "@/lib/privacy";
+import { MeasurementTestStatus } from "./MeasurementTestStatus";
 
 /** Non-blocking: essential features remain available without making a choice. */
 export function PrivacyChoices({ settings = false }: { settings?: boolean }) {
@@ -46,6 +47,7 @@ export function PrivacyChoices({ settings = false }: { settings?: boolean }) {
       <Pressable disabled={busy} onPress={() => save(analytics, Platform.OS === "android" && advertising, Platform.OS === "android" && openai)} style={styles.button}><Text style={styles.label}>Save choices</Text></Pressable>
     </View>
     {!!error && <Text style={styles.body} accessibilityRole="alert">{error}</Text>}
+    {settings && Platform.OS === "android" && <MeasurementTestStatus />}
   </View>;
 }
 const styles = StyleSheet.create({

@@ -74,3 +74,16 @@ autolinking or an Expo plugin from changing native startup.
 RPC contract without the eager vendor entry, and review Android-only native
 configuration separately from runtime consent. Preserve existing backup rules;
 missing backup evidence must block installation, not silently replace them.
+
+On 2026-11-12 the owner reported both partner connections saved with
+partner-only install scope and sr_registration / sr_first_paid mappings.
+In-app postbacks and advanced matching must stay OFF during internal preparation.
+
+**Why:** Provider mapping preparation is already done; repeating it as missing
+or enabling sharing just to obtain visible test events would contradict the
+owner's test-only authorization.
+
+**How to apply:** Preserve those settings and all source transmission locks.
+Treat the account report separately from native SDK collection, queue, erasure,
+toolchain and physical-device evidence, none of which is established by a saved
+partner mapping or a local JavaScript diagnostic PASS.
