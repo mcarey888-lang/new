@@ -1432,3 +1432,17 @@ mtime_ms = 1794425502368
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/5c6f0240-a028-4a87-9002-590e7f6bca77/c3a9eb0a-deb1-4576-87fb-4ae32f39fd72"
 storage_version_token = "1794425522846985"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "UnCR4vhIsr-aerwOfeofp"
+uri = "file://generated-artifacts/appsflyer-preparation/SummitReady-APPSFLYER-ae0e5774-PRIVATE-REVIEW.zip"
+type = "unspecified"
+title = "SummitReady — private AppsFlyer preparation review"
+description = "Exact before/after source, unified patch, per-file hashes, final 280-test receipts and pricing/privacy/activation limits. Original source ae0e5774; all transmission remains off."
+logical_id = "6962c40d-b248-4092-9c67-76368b4e0f06"
+content_hash = "sha256:3d564ea744e454fb0dc546b5e7ab7f501123a889dc797f417958620f2ac00139"
+size = 437050
+mtime_ms = 1794445236555
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/6962c40d-b248-4092-9c67-76368b4e0f06/954835b7-0a05-495f-b75c-9de938a87e3d"
+storage_version_token = "1794445271944037"
+content_type = "application/octet-stream"
