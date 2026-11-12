@@ -8,6 +8,7 @@ import { createAppsFlyerPreparation, type AppsFlyerJournal } from "@/lib/appsFly
 import { nativeAnalyticsAvailable } from "@/lib/nativeAnalyticsAvailable";
 import { privacyReady, privacySnapshot, privacyChoiceSettled, subscribePrivacy } from "@/lib/privacy";
 import { requestAppsFlyerAuthorization } from "@/lib/appsFlyerDelivery";
+import { loadAppsFlyerAndroid } from "@/lib/appsFlyerAndroid";
 
 const JOURNAL = "summitready_appsflyer_quarantine_v1";
 /** The source lock returns before journal/native/network observers. The
@@ -19,7 +20,7 @@ export function AppsFlyerPreparationGate({ children }: { children: React.ReactNo
   const owner = isLoaded ? userId ?? null : null;
   const latest = useRef(owner); latest.current = owner;
   useEffect(() => {
-    if (!APPSFLYER_RELEASE_VERIFIED) return;
+    if (!APPSFLYER_RELEASE_VERIFIED || Platform.OS !== "android" || !nativeAnalyticsAvailable()) return;
     let active = true, online = false;
     const authorize: Parameters<typeof createAppsFlyerPreparation>[0]["authorize"] = async context => {
       const [api, app] = await Promise.all([import("@workspace/api-client-react"), import("expo-application")]);
@@ -41,7 +42,7 @@ export function AppsFlyerPreparationGate({ children }: { children: React.ReactNo
         return j && (j.started === true || j.blocked === true) ? j : { blocked: true };
       },
       writeJournal: journal => AsyncStorage.setItem(JOURNAL, JSON.stringify(journal)),
-      loadSDK: async () => { throw new Error("Native AppsFlyer driver is not linked or verified"); },
+      loadSDK: loadAppsFlyerAndroid,
       authorize,
     });
     const reconcile = () => {

@@ -61,3 +61,16 @@ the newer JS core also transforms public arguments for Android RPC.
 **How to apply:** Keep synthetic transport checks against the selected real JS
 package. Native cache erasure, collection and stop/restart safety require native
 evidence; unknown guarantees must block activation, not become privacy claims.
+
+Treat native dependency linkage, module evaluation, and SDK start as separate
+privacy/compatibility boundaries.
+
+**Why:** The selected vendor JS entry point eagerly constructs optional native
+PurchaseConnector objects. Importing it in a preview can fail even when event
+reporting is disabled; a JavaScript platform check does not prevent iOS
+autolinking or an Expo plugin from changing native startup.
+
+**How to apply:** Guard native lookup before evaluation, use the pinned native
+RPC contract without the eager vendor entry, and review Android-only native
+configuration separately from runtime consent. Preserve existing backup rules;
+missing backup evidence must block installation, not silently replace them.

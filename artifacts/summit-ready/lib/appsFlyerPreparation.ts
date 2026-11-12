@@ -10,7 +10,7 @@ export type PreparedAppsFlyerSDK = Pick<AppsFlyerSDK, "init" | "start" | "stop" 
   "registerConversionListener" | "unregisterConversionListener" |
   "registerSessionReadyListener" | "unregisterSessionReadyListener" |
   "setDisableAdvertisingIdentifiers" | "setCollectAndroidID" | "setDisableNetworkData" |
-  "setConsentData" | "setSharingFilterForPartners" | "getAppsFlyerUID" | "logEvent">;
+  "setConsentData" | "setSharingFilterForPartners" | "getAppsFlyerUID" | "logEvent"> & { dispose?(): void };
 export type AppsFlyerJournal = { started?: true; blocked?: true; owner?: string };
 type Context = { owner: string | null; choice?: AppsFlyerChoice; online: boolean;
   androidInstalled: boolean; current(): boolean };
@@ -18,7 +18,7 @@ type Dependencies = {
   now(): number; readiness(): AppsFlyerReadiness;
   readJournal(): Promise<AppsFlyerJournal | null>;
   writeJournal(journal: AppsFlyerJournal): Promise<void>;
-  loadSDK(): Promise<PreparedAppsFlyerSDK>;
+  loadSDK(current: () => boolean): Promise<PreparedAppsFlyerSDK | null>;
   // Legacy independently verified S2S preparation only. The SDK-delivery path
   // does not require or pretend to obtain this proof from a client callback.
   bindHint?(uid: string, generation: string, signal: AbortSignal): Promise<void>;
@@ -47,6 +47,7 @@ export function createAppsFlyerPreparation(d: Dependencies) {
       void sdk.stop({ shouldStop: true }).catch(() => {});
       void sdk.unregisterConversionListener().catch(() => {});
       void sdk.unregisterSessionReadyListener().catch(() => {});
+      sdk.dispose?.();
     }
     // Never expose raw SDK failures or make core auth/purchases await this.
     void journalWrites.catch(() => {});
@@ -80,7 +81,8 @@ export function createAppsFlyerPreparation(d: Dependencies) {
         touched = true;
         await (journalWrites = journalWrites.then(() => d.writeJournal({ started: true, owner: c.owner! })));
         if (!live()) return "blocked";
-        const loaded = await d.loadSDK();
+        const loaded = await d.loadSDK(live);
+        if (!loaded) { quarantine(); return "unavailable"; }
         sdk = loaded;
         if (!live()) { quarantine(); return "blocked"; }
         // No advertising ID, Android ID, network operator data, customer ID,
