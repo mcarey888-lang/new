@@ -1502,3 +1502,17 @@ mtime_ms = 1794476798433
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/4b8efb19-3d88-4487-ac4a-641a2183f90f/b9216061-1060-4122-81a8-0e19025015bc"
 storage_version_token = "1794477802648757"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "wwfGEr2DWdKg7wPRbSaOF"
+uri = "file://generated-artifacts/measurement-internal/SummitReady-65c3150d-PARTIAL-ANDROID-MEASUREMENT-PRIVATE-REVIEW.zip"
+type = "unspecified"
+title = "SummitReady Android measurement — partial private review"
+description = "Original f0ec6961 → 65c3150d. Source patch, file hashes, local receipts and tester steps. The native SDK remains unapplied; the new AAB profile intentionally refuses a placeholder build."
+logical_id = "9842d667-71eb-4977-b928-1d889b1851e4"
+content_hash = "sha256:7e9f682aa40a0b8e9da2adcccf953e583d09119e9e4424f223576273a13252e7"
+size = 42479
+mtime_ms = 1794480859716
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/9842d667-71eb-4977-b928-1d889b1851e4/ce2335c6-84be-4df4-bd03-6f469a98ca4b"
+storage_version_token = "1794480873728309"
+content_type = "application/octet-stream"
