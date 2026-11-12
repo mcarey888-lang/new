@@ -42,6 +42,7 @@ import { artworkRouter } from "./artwork";
 import { atlasRouter } from "./atlas";
 import redditConversionsRouter from "./reddit-conversions";
 import openaiMeasurementRouter from "./openai-measurement";
+import appsFlyerMeasurementRouter from "./appsflyer-measurement";
 import activitiesRouter from "./activities";
 import exploreHikeCanonicalRouter from "./explore-hike-canonical";
 import elevationBankRouter from "./elevation-bank";
@@ -63,6 +64,7 @@ router.get("/admin/access", requireAdminKey, (_req, res) => {
 });
 
 router.use(openaiMeasurementRouter);
+router.use(appsFlyerMeasurementRouter);
 router.use(privacyDeletionFence);
 router.use(membershipRouter);
 // Keep personal recording, history, safety and public catalogue browsing free.

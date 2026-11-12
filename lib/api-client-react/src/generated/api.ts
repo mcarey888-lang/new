@@ -20,6 +20,8 @@ import type {
   ActivityAudienceInput,
   ActivityRouteActionInput,
   AdminExpeditionGenerationPreview,
+  AppsFlyerAuthorization,
+  AppsFlyerConsentInput,
   ArtworkApproveResult,
   ArtworkClearResult,
   ArtworkGenerateResult,
@@ -108,6 +110,96 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Authenticated optional SDK event authorization; disabled and never proof of ad attribution
+ */
+export const getConfirmAppsFlyerMeasurementUrl = () => {
+  return `/api/appsflyer-measurement`;
+};
+
+export const confirmAppsFlyerMeasurement = async (
+  appsFlyerConsentInput: AppsFlyerConsentInput,
+  options?: RequestInit,
+): Promise<AppsFlyerAuthorization> => {
+  return customFetch<AppsFlyerAuthorization>(
+    getConfirmAppsFlyerMeasurementUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(appsFlyerConsentInput),
+    },
+  );
+};
+
+export const getConfirmAppsFlyerMeasurementMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmAppsFlyerMeasurement>>,
+    TError,
+    { data: BodyType<AppsFlyerConsentInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof confirmAppsFlyerMeasurement>>,
+  TError,
+  { data: BodyType<AppsFlyerConsentInput> },
+  TContext
+> => {
+  const mutationKey = ["confirmAppsFlyerMeasurement"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof confirmAppsFlyerMeasurement>>,
+    { data: BodyType<AppsFlyerConsentInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return confirmAppsFlyerMeasurement(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ConfirmAppsFlyerMeasurementMutationResult = NonNullable<
+  Awaited<ReturnType<typeof confirmAppsFlyerMeasurement>>
+>;
+export type ConfirmAppsFlyerMeasurementMutationBody =
+  BodyType<AppsFlyerConsentInput>;
+export type ConfirmAppsFlyerMeasurementMutationError = ErrorType<void>;
+
+/**
+ * @summary Authenticated optional SDK event authorization; disabled and never proof of ad attribution
+ */
+export const useConfirmAppsFlyerMeasurement = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof confirmAppsFlyerMeasurement>>,
+    TError,
+    { data: BodyType<AppsFlyerConsentInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof confirmAppsFlyerMeasurement>>,
+  TError,
+  { data: BodyType<AppsFlyerConsentInput> },
+  TContext
+> => {
+  return useMutation(getConfirmAppsFlyerMeasurementMutationOptions(options));
+};
 
 /**
  * @summary Trusted administrator only; sanitized configuration and schema metadata

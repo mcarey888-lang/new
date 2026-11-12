@@ -17,6 +17,21 @@ establish the handoff; missing provenance remains unattributed.
 The approval excludes paid upgrade, overage and live sharing. A public Welcome
 allowance is not an account-specific no-overage guarantee.
 
+The owner subsequently verified the actual account's active Welcome Plan:
+12,000 units remaining, 2026-11-12 through 2027-11-11; registered Android package
+uk.summitready.app with GBP and Europe/London. Premium API access expires
+2026-12-11. The owner supplied official guidance that an untouched Welcome Plan
+falls back to free Zero rather than an automatic paid upgrade.
+
+**Why:** These are owner-observed account facts; repeating account registration
+or allowance existence as unknown would discard verified evidence.
+
+**How to apply:** Do not require a premium trial-only attribution API to implement
+ordinary SDK event delivery. Let the MMP attribute its own SDK events; an
+authenticated business fact or mobile callback is not independent server proof
+of ChatGPT acquisition. Plan facts do not prove native privacy, feature access
+after fallback, or quota-exhaustion behavior during the Welcome period.
+
 **Why:** Public pricing distinguishes a limited Welcome Package from paid
 measurement and says Zero is unsuitable for paid activities. A per-device guard
 cannot enforce account-wide billing.

@@ -13,8 +13,11 @@ export type VerifiedAppsFlyerInstall = {
   owner: string; uid: string; app: string; mediaSource: string; installedAt: number;
   firstInstall: boolean; reengagement: boolean;
 };
-type Boundary = {
+export type AppsFlyerBoundary = {
   enabled(): boolean; now(): number; revenueCatApp: string; products: ReadonlySet<string>;
+  /** SDK delivery delegates attribution to the MMP. It does NOT attest that a
+   * client-supplied UID, install time or media-source hint is verified. */
+  delivery?: "sdk";
   locked<T>(owner: string, run: (state: AppsFlyerState, save: () => Promise<void>,
     claim: (key: string) => Promise<boolean>) => Promise<T>): Promise<T>;
   // Must be server/provider-verified, not a mobile GCD flag or arbitrary client UID.
@@ -37,14 +40,13 @@ export function appsFlyerStore(pool: Pool) {
     });
   } };
 }
-export function createAppsFlyerMeasurement(b: Boundary) {
-  // Shipped routes never instantiate this yet. Configuration must still fail
-  // closed at the service boundary, even if a future caller supplies enabled().
+export function createAppsFlyerMeasurement(b: AppsFlyerBoundary) {
+  // Configuration fails before storage, Clerk or optional native delivery.
   const enabled = () => b.enabled() === true && /^app[A-Za-z0-9]+$/.test(b.revenueCatApp) &&
     b.products?.size > 0;
   return {
     async confirm(owner: string, input: { allowed: boolean; generation: string; choiceAt: number;
-      consentVersion: string; uid?: string }, current: () => boolean, signal: AbortSignal) {
+      consentVersion: string; uid?: string; installedAt?: number }, current: () => boolean, signal: AbortSignal) {
       if (!enabled()) return "disabled";
       if (!/^user_[A-Za-z0-9]+$/.test(owner)) return "denied";
       return b.locked(owner, async (s, save, claim) => {
@@ -59,10 +61,18 @@ export function createAppsFlyerMeasurement(b: Boundary) {
         if (s.retired || (input.choiceAt === s.choiceAt && !s.allowed) ||
             (s.generation === input.generation && s.choiceAt !== input.choiceAt)) return "denied";
         if (!input.uid || !/^\d{13}-\d{7,19}$/.test(input.uid)) return "unattributed";
-        const fact = await b.verifiedInstall(owner, input.uid);
+        // In SDK mode the caller is authenticated, NOT attribution-verified.
+        // No premium Pull/Push API is required or silently substituted. The
+        // AppsFlyer SDK/provider attributes its own events (possibly organic).
+        const fact = b.delivery === "sdk" ? {
+          owner, uid: input.uid, app: "uk.summitready.app",
+          mediaSource: "mmp-decides", installedAt: input.installedAt ?? NaN,
+          firstInstall: true, reengagement: false,
+        } : await b.verifiedInstall(owner, input.uid);
         if (!live()) return "denied";
         if (!fact || fact.owner !== owner || fact.uid !== input.uid ||
-            fact.app !== "uk.summitready.app" || fact.mediaSource !== "openai_int" ||
+            fact.app !== "uk.summitready.app" ||
+            (b.delivery !== "sdk" && fact.mediaSource !== "openai_int") ||
             !fact.firstInstall || fact.reengagement || !validAt(fact.installedAt, b.now()) ||
             (!s.uid && !fresh(fact.installedAt, b.now())) ||
             (s.installedAt !== undefined && (s.installedAt !== fact.installedAt ||

@@ -15,7 +15,7 @@ export const intakeSchema = z.object({
   installedAt: z.number().int().positive().optional(),
 }).strict();
 // Whitelist fields; never forward/store RevenueCat subscriber attributes or raw payloads.
-const receiptSchema = z.object({
+export const receiptSchema = z.object({
   id: z.string().min(1).max(200), app_id: z.string().min(1).max(200),
   app_user_id: z.string().regex(/^user_[A-Za-z0-9]+$/),
   type: z.string().max(64), environment: z.string().max(32), store: z.string().max(32),

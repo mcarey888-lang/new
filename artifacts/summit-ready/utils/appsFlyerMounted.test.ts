@@ -11,6 +11,7 @@ vi.mock("@/lib/privacy", () => ({ privacyReady: Promise.resolve(), privacySnapsh
   privacyChoiceSettled: () => true, subscribePrivacy: f.subscribe }));
 vi.mock("@/utils/appsFlyerPolicy", () => import("./appsFlyerPolicy"));
 vi.mock("@/lib/appsFlyerPreparation", () => import("../lib/appsFlyerPreparation"));
+vi.mock("@/lib/appsFlyerDelivery", () => import("../lib/appsFlyerDelivery"));
 vi.mock("react-native-appsflyer", () => { f.sdk(); throw new Error("Must not import native SDK"); });
 import { AppsFlyerPreparationGate } from "../components/AppsFlyerPreparationGate";
 describe("actual app preparation observer, no SDK/native/provider calls", () => {

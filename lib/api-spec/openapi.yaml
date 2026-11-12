@@ -15,6 +15,29 @@ tags:
   - name: community
     description: Authenticated SummitReady member sharing
 paths:
+  /appsflyer-measurement:
+    post:
+      operationId: confirmAppsFlyerMeasurement
+      tags: [measurement]
+      summary: Authenticated optional SDK event authorization; disabled and never proof of ad attribution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppsFlyerConsentInput"
+      responses:
+        "200":
+          description: At-most-once SDK event authorization, not delivery or verified attribution
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppsFlyerAuthorization"
+        "400": { description: Invalid request }
+        "401": { description: Authentication required }
+        "403": { description: Stale or mismatched consent }
+        "404": { description: Disabled }
+        "503": { description: Optional measurement unavailable }
   /admin/openai-measurement/diagnostic:
     get:
       operationId: getOpenaiMeasurementDiagnostic
@@ -1339,6 +1362,40 @@ paths:
 
 components:
   schemas:
+    AppsFlyerConsentInput:
+      type: object
+      additionalProperties: false
+      required: [allowed, generation, choiceAt, consentVersion]
+      properties:
+        allowed: { type: boolean }
+        generation: { type: string, format: uuid }
+        choiceAt: { type: integer, minimum: 1 }
+        consentVersion: { type: string, enum: [appsflyer-openai-android-v1] }
+        uid: { type: string, pattern: '^\d{13}-\d{7,19}$' }
+        installedAt: { type: integer, minimum: 1 }
+    AppsFlyerAuthorizedEvent:
+      type: object
+      additionalProperties: false
+      required: [id, name, occurredAt]
+      properties:
+        id: { type: string, pattern: '^[a-f0-9]{64}$' }
+        name: { type: string, enum: [sr_registration, sr_first_paid] }
+        occurredAt: { type: integer, minimum: 1 }
+        revenue: { type: string }
+        currency: { type: string }
+        product: { type: string }
+    AppsFlyerAuthorization:
+      type: object
+      required: [status, generation, attribution, issuedAt, events]
+      properties:
+        status: { type: string }
+        generation: { type: string }
+        attribution: { type: string, enum: [mmp-decides] }
+        issuedAt: { type: integer, minimum: 1 }
+        events:
+          type: array
+          maxItems: 2
+          items: { $ref: "#/components/schemas/AppsFlyerAuthorizedEvent" }
     OpenaiMeasurementDiagnostic:
       type: object
       required: [configuration, release, database, attributionHandoff, providerDelivery, metric]

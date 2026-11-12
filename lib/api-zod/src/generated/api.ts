@@ -8,6 +8,50 @@
 import * as zod from "zod";
 
 /**
+ * @summary Authenticated optional SDK event authorization; disabled and never proof of ad attribution
+ */
+
+export const confirmAppsFlyerMeasurementBodyUidRegExp = new RegExp(
+  "^\\d{13}-\\d{7,19}$",
+);
+
+export const ConfirmAppsFlyerMeasurementBody = zod.object({
+  allowed: zod.boolean(),
+  generation: zod.string().uuid(),
+  choiceAt: zod.number().min(1),
+  consentVersion: zod.enum(["appsflyer-openai-android-v1"]),
+  uid: zod.string().regex(confirmAppsFlyerMeasurementBodyUidRegExp).optional(),
+  installedAt: zod.number().min(1).optional(),
+});
+
+export const confirmAppsFlyerMeasurementResponseEventsItemIdRegExp = new RegExp(
+  "^[a-f0-9]{64}$",
+);
+
+export const confirmAppsFlyerMeasurementResponseEventsMax = 2;
+
+export const ConfirmAppsFlyerMeasurementResponse = zod.object({
+  status: zod.string(),
+  generation: zod.string(),
+  attribution: zod.enum(["mmp-decides"]),
+  issuedAt: zod.number().min(1),
+  events: zod
+    .array(
+      zod.object({
+        id: zod
+          .string()
+          .regex(confirmAppsFlyerMeasurementResponseEventsItemIdRegExp),
+        name: zod.enum(["sr_registration", "sr_first_paid"]),
+        occurredAt: zod.number().min(1),
+        revenue: zod.string().optional(),
+        currency: zod.string().optional(),
+        product: zod.string().optional(),
+      }),
+    )
+    .max(confirmAppsFlyerMeasurementResponseEventsMax),
+});
+
+/**
  * @summary Trusted administrator only; sanitized configuration and schema metadata
  */
 export const GetOpenaiMeasurementDiagnosticHeader = zod.object({

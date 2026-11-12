@@ -1,6 +1,8 @@
 import type { AppsFlyerSDK } from "@appsflyer-sdk/js-core-plugin";
 import { appsFlyerMayStart, openaiFirstInstallHint, type AppsFlyerChoice,
   type AppsFlyerReadiness } from "../utils/appsFlyerPolicy";
+import { deliverAppsFlyerAuthorization, type AppsFlyerDeliveryContext } from "./appsFlyerDelivery";
+import type { AppsFlyerAuthorization } from "@workspace/api-client-react";
 
 // Native adapter intentionally NOT linked. This type is the actual 7.1.0 core
 // shipped by RN 7.0.4, not the incompatible 6.x initSdk/callback contract.
@@ -8,7 +10,7 @@ export type PreparedAppsFlyerSDK = Pick<AppsFlyerSDK, "init" | "start" | "stop" 
   "registerConversionListener" | "unregisterConversionListener" |
   "registerSessionReadyListener" | "unregisterSessionReadyListener" |
   "setDisableAdvertisingIdentifiers" | "setCollectAndroidID" | "setDisableNetworkData" |
-  "setConsentData" | "setSharingFilterForPartners" | "getAppsFlyerUID">;
+  "setConsentData" | "setSharingFilterForPartners" | "getAppsFlyerUID" | "logEvent">;
 export type AppsFlyerJournal = { started?: true; blocked?: true; owner?: string };
 type Context = { owner: string | null; choice?: AppsFlyerChoice; online: boolean;
   androidInstalled: boolean; current(): boolean };
@@ -17,12 +19,14 @@ type Dependencies = {
   readJournal(): Promise<AppsFlyerJournal | null>;
   writeJournal(journal: AppsFlyerJournal): Promise<void>;
   loadSDK(): Promise<PreparedAppsFlyerSDK>;
-  // Bind only an SDK hint; server must independently verify attribution/identity.
-  bindHint(uid: string, generation: string, signal: AbortSignal): Promise<void>;
+  // Legacy independently verified S2S preparation only. The SDK-delivery path
+  // does not require or pretend to obtain this proof from a client callback.
+  bindHint?(uid: string, generation: string, signal: AbortSignal): Promise<void>;
+  authorize?(c: AppsFlyerDeliveryContext): Promise<AppsFlyerAuthorization | null>;
 };
 
-/** Preparation controller, not mounted in app startup. No SDK/network/default
- * driver exists in this release. Synthetic tests supply the transport seam.
+/** Consent controller mounted behind a hard false release lock. SDK delivery
+ * uses the authenticated server handoff, but the native package is not linked.
  *
  * Conservative one-shot policy: withdrawal/logout/offline/deletion/failure or a
  * process restart after native startup permanently quarantines this installation.
@@ -33,9 +37,10 @@ export function createAppsFlyerPreparation(d: Dependencies) {
   let epoch = 0, sdk: PreparedAppsFlyerSDK | undefined;
   let touched = false, blocked = false, activeKey = "";
   let abort: AbortController | undefined;
+  let refresh: (() => Promise<void>) | undefined;
   let journalWrites = Promise.resolve();
   function quarantine() {
-    epoch++; blocked = true; abort?.abort(); activeKey = "";
+    epoch++; blocked = true; abort?.abort(); activeKey = ""; refresh = undefined;
     journalWrites = journalWrites.catch(() => {}).then(() => d.writeJournal({ blocked: true }));
     // Stop immediately, not after storage or an unresolved init callback.
     if (sdk) {
@@ -58,7 +63,7 @@ export function createAppsFlyerPreparation(d: Dependencies) {
       }
       const key = `${c.owner}:${c.choice!.generation}:${c.choice!.choiceAt}`;
       if (blocked) return "blocked";
-      if (key === activeKey) return "prepared";
+      if (key === activeKey) { await refresh?.(); return "prepared"; }
       if (touched) { quarantine(); return "blocked"; }
       const ticket = ++epoch;
       activeKey = key;
@@ -94,22 +99,37 @@ export function createAppsFlyerPreparation(d: Dependencies) {
         for (const setting of settings) { if (!live()) { quarantine(); return "blocked"; } await setting(); }
         if (!live()) { quarantine(); return "blocked"; }
         let initialized = false, ready = false, started = false, bindingStarted = false;
+        let delivering = false;
+        refresh = async () => {
+          if (!live() || !started || delivering || !d.authorize) return;
+          delivering = true;
+          try {
+            const uid = await loaded.getAppsFlyerUID();
+            if (!live() || typeof uid !== "string" || !/^\d{13}-\d{7,19}$/.test(uid)) return;
+            const context = { owner: c.owner!, choice: c.choice!, uid,
+              signal: controller.signal, current: live };
+            const result = await d.authorize(context);
+            if (live()) await deliverAppsFlyerAuthorization(context, result, loaded, d.now);
+          } catch { /* Optional handoff; no token, receipt, UID or raw SDK logs. */ }
+          finally { delivering = false; }
+        };
         const start = async () => {
           if (!live() || !initialized || !ready || started) return;
           started = true;
-          try { await loaded.start(); if (!live()) quarantine(); } catch { quarantine(); }
+          try { await loaded.start(); if (!live()) quarantine(); else await refresh?.(); } catch { quarantine(); }
         };
         const init = loaded.init({ devKey: r.devKey! });
         // Register synchronously after init(), never inside its .then().
         const conversion = loaded.registerConversionListener({
           onConversionDataSuccess: async conversion => {
+            if (d.authorize) return; // SDK delivery needs no client media-source claim.
             if (!live() || !started || bindingStarted || !conversion.data || typeof conversion.data !== "object" ||
                 !openaiFirstInstallHint(conversion.data as Record<string, unknown>)) return;
             bindingStarted = true;
             try {
               const uid = await loaded.getAppsFlyerUID();
               if (live() && typeof uid === "string" && /^\d{13}-\d{7,19}$/.test(uid))
-                await d.bindHint(uid, c.choice!.generation, controller.signal);
+                await d.bindHint?.(uid, c.choice!.generation, controller.signal);
             } catch { /* Non-essential; never expose native/raw data. */ }
           },
           onConversionDataFail: () => { if (live()) quarantine(); },

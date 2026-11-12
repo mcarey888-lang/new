@@ -5,6 +5,61 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type AppsFlyerConsentInputConsentVersion =
+  (typeof AppsFlyerConsentInputConsentVersion)[keyof typeof AppsFlyerConsentInputConsentVersion];
+
+export const AppsFlyerConsentInputConsentVersion = {
+  "appsflyer-openai-android-v1": "appsflyer-openai-android-v1",
+} as const;
+
+export interface AppsFlyerConsentInput {
+  allowed: boolean;
+  generation: string;
+  /** @minimum 1 */
+  choiceAt: number;
+  consentVersion: AppsFlyerConsentInputConsentVersion;
+  /** @pattern ^\d{13}-\d{7,19}$ */
+  uid?: string;
+  /** @minimum 1 */
+  installedAt?: number;
+}
+
+export type AppsFlyerAuthorizedEventName =
+  (typeof AppsFlyerAuthorizedEventName)[keyof typeof AppsFlyerAuthorizedEventName];
+
+export const AppsFlyerAuthorizedEventName = {
+  sr_registration: "sr_registration",
+  sr_first_paid: "sr_first_paid",
+} as const;
+
+export interface AppsFlyerAuthorizedEvent {
+  /** @pattern ^[a-f0-9]{64}$ */
+  id: string;
+  name: AppsFlyerAuthorizedEventName;
+  /** @minimum 1 */
+  occurredAt: number;
+  revenue?: string;
+  currency?: string;
+  product?: string;
+}
+
+export type AppsFlyerAuthorizationAttribution =
+  (typeof AppsFlyerAuthorizationAttribution)[keyof typeof AppsFlyerAuthorizationAttribution];
+
+export const AppsFlyerAuthorizationAttribution = {
+  "mmp-decides": "mmp-decides",
+} as const;
+
+export interface AppsFlyerAuthorization {
+  status: string;
+  generation: string;
+  attribution: AppsFlyerAuthorizationAttribution;
+  /** @minimum 1 */
+  issuedAt: number;
+  /** @maxItems 2 */
+  events: AppsFlyerAuthorizedEvent[];
+}
+
 export type OpenaiMeasurementDiagnosticConfiguration = {
   [key: string]: unknown;
 };
