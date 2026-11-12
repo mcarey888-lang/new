@@ -8,3 +8,9 @@ Keep each new onboarding workflow as a dedicated, clearly named prototype with i
 **Why:** A previous Training/Expeditions onboarding demo was removed during cleanup and could no longer be reopened from its original live preview.
 
 **How to apply:** Build future onboarding work in a dedicated prototype location, retain versioned directions during iteration, and only graduate a copy into the production app after approval.
+
+The owner's current review direction retains the existing six-page tour and app design; improve the free/paid explanation within those pages rather than replacing them with a shortened editorial flow.
+
+**Why:** The owner liked clearer free-entry wording but explicitly asked to keep the familiar design and full feature tour.
+
+**How to apply:** Preserve the earlier concept as a reference. Treat all revised onboarding as isolated previews until the owner approves real-app integration.
