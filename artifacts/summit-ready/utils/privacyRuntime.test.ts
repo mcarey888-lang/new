@@ -43,6 +43,78 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true })));
 });
 describe("SDK and relay runtime consent (mock SDKs; no real measurement)", () => {
+  it("new Reddit AppsFlyer consent is independent, owner-scoped and revoked offline across restart", async () => {
+    const privacy = await import("../lib/privacy");
+    await privacy.savePrivacyChoice(false, true, false, "user_A", true);
+    expect(privacy.privacySnapshot()?.redditAppsFlyer).toBeUndefined();
+    await privacy.savePrivacyChoice(false, false, false, "user_A", false, true);
+    expect(privacy.privacySnapshot()?.redditAppsFlyer).toMatchObject({ owner: "user_A", allowed: true });
+    expect(privacy.privacySnapshot()?.appsFlyer?.allowed).toBe(false);
+    await privacy.savePrivacyChoice(false, false, false, "user_B", true, false);
+    expect(privacy.privacySnapshot()?.redditAppsFlyer).toMatchObject({ owner: "user_B", allowed: false });
+    await privacy.savePrivacyChoice(false, false, false, "user_B", true, true);
+    await privacy.savePrivacyChoice(false, false);
+    vi.resetModules();
+    const restart = await import("../lib/privacy"); await restart.privacyReady;
+    expect(restart.privacySnapshot()?.redditAppsFlyer).toMatchObject({ owner: "user_B", allowed: false });
+    expect(restart.privacySnapshot()?.appsFlyer?.allowed).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("a failed new-purpose choice write fails closed without reviving a prior grant", async () => {
+    const privacy = await import("../lib/privacy");
+    await privacy.savePrivacyChoice(false, false, false, "user_A", false, true);
+    mock.failWrite = true;
+    await expect(privacy.savePrivacyChoice(false, false)).rejects.toThrow();
+    expect(privacy.privacySnapshot()?.redditAppsFlyer?.allowed).toBe(false);
+    expect(mock.store.has("summitready_privacy_choice_v1")).toBe(false);
+  });
+  it("usage milestones are opt-in only, bounded, separate from partner posts and do not replay", async () => {
+    const privacy = await import("../lib/privacy"); await privacy.privacyReady;
+    const analytics = await import("../lib/analytics");
+    await analytics.logUsageMilestone("onboarding_step_viewed", { step: "welcome" });
+    expect(mock.sdk.logEvent).not.toHaveBeenCalled();
+    await privacy.savePrivacyChoice(true, false);
+    await analytics.logUsageMilestone("route_selected", { surface: "explore", ...{ name: "private", coordinates: [1, 2] } });
+    await analytics.logUsageMilestone("onboarding_completed", { step: "ready" });
+    await analytics.logUsageMilestone("onboarding_skipped", { step: "bank" });
+    await analytics.logWorkoutStarted({ workout_type: "private" });
+    await analytics.logUsageMilestone("onboarding_step_viewed", { step: "private" });
+    expect(mock.sdk.logEvent.mock.calls).toEqual([
+      ["route_selected", { surface: "explore" }], ["onboarding_completed", { step: "ready" }],
+      ["onboarding_skipped", { step: "bank" }], ["workout_started", { surface: "training" }],
+    ]);
+    await privacy.savePrivacyChoice(false, false);
+    await analytics.logUsageMilestone("route_viewed", { surface: "community" });
+    expect(mock.sdk.logEvent).toHaveBeenCalledTimes(4);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("withdraw/regrant fences an older event waiting for native privacy initialization", async () => {
+    const privacy = await import("../lib/privacy");
+    await privacy.savePrivacyChoice(true, false);
+    const analytics = await import("../lib/analytics");
+    let release!: () => void;
+    const blocked = new Promise<void>(resolve => { release = resolve; });
+    mock.sdk.setAnalyticsCollectionEnabled.mockImplementationOnce(async () => blocked);
+    const old = analytics.logUsageMilestone("route_viewed", { surface: "explore" });
+    // Let the native initialization enter the synthetic blocked SDK.
+    await vi.waitFor(() => expect(mock.sdk.setAnalyticsCollectionEnabled).toHaveBeenCalledTimes(3));
+    const revoke = privacy.savePrivacyChoice(false, false);
+    await Promise.resolve();
+    const regrant = privacy.savePrivacyChoice(true, false);
+    await Promise.resolve();
+    release();
+    await Promise.all([old, revoke, regrant]);
+    expect(mock.sdk.logEvent).not.toHaveBeenCalled();
+  });
+  it("client purchase completion is not a unique first-paid or attributed event", async () => {
+    const privacy = await import("../lib/privacy");
+    await privacy.savePrivacyChoice(true, false);
+    const analytics = await import("../lib/analytics");
+    await analytics.logSubscriptionStarted({ plan: "synthetic" });
+    await analytics.logPurchase({ plan: "synthetic", value: 1, currency: "GBP" });
+    expect(mock.sdk.logEvent.mock.calls.map(c => c[0])).toEqual(["subscription_purchase_completed", "purchase_completed"]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it("AppsFlyer needs a new explicit choice, independent from legacy analytics/Reddit/OpenAI", async () => {
     const privacy = await import("../lib/privacy");
     await privacy.savePrivacyChoice(true, true, true, "user_A");

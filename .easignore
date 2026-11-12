@@ -51,3 +51,7 @@ artifacts/tryfan-3d-prototype/
 artifacts/summit-ready/app/onboarding-demo/
 artifacts/summit-ready/app/mobile/onboarding-demo/
 artifacts/summit-ready/components/onboarding-demo/
+
+# Native projects generated only for local inspection; builds run reviewed plugins.
+artifacts/summit-ready/android/
+artifacts/summit-ready/ios/

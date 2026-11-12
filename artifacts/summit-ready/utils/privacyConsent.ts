@@ -1,5 +1,7 @@
 import { parseAppsFlyerChoice, type AppsFlyerChoice } from "./appsFlyerPolicy";
+import { parseRedditAppsFlyerChoice, type RedditAppsFlyerChoice } from "./redditAppsFlyerConsent";
 export type PrivacyChoice = { version: 1; analytics: boolean; advertising: boolean; openai?: boolean; appsFlyer?: AppsFlyerChoice;
+  redditAppsFlyer?: RedditAppsFlyerChoice;
   openaiOwner?: string; openaiGeneration?: string; openaiChoiceAt?: number };
 export const PRIVACY_KEY = "summitready_privacy_choice_v1";
 export function parsePrivacyChoice(raw: string | null): PrivacyChoice | null {
@@ -14,6 +16,7 @@ export function parsePrivacyChoice(raw: string | null): PrivacyChoice | null {
         openaiGeneration: typeof value.openaiGeneration === "string" ? value.openaiGeneration : undefined,
         openaiChoiceAt: typeof value.openaiChoiceAt === "number" ? value.openaiChoiceAt : undefined,
         ...(parseAppsFlyerChoice(value.appsFlyer) ? { appsFlyer: parseAppsFlyerChoice(value.appsFlyer) } : {}),
+        ...(parseRedditAppsFlyerChoice(value.redditAppsFlyer) ? { redditAppsFlyer: parseRedditAppsFlyerChoice(value.redditAppsFlyer) } : {}),
       } : null;
   } catch { return null; }
 }

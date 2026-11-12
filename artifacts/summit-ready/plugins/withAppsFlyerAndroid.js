@@ -1,6 +1,7 @@
 // Inert until the separate reviewed app.json patch registers this plugin.
 // Deliberately do NOT invoke the vendor plugin: it also mutates iOS AppDelegate.
 const blocked = [
+  "com.samsung.android.mapsagent.permission.READ_APP_INFO",
   "com.google.android.gms.permission.AD_ID",
   "android.permission.ACCESS_ADSERVICES_AD_ID",
   "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",

@@ -3,6 +3,7 @@ import * as Crypto from "expo-crypto";
 import { nativeAnalyticsAvailable } from "./nativeAnalyticsAvailable";
 import { PRIVACY_KEY, parsePrivacyChoice, permits, type PrivacyChoice } from "../utils/privacyConsent";
 import { APPSFLYER_CONSENT_VERSION, type AppsFlyerChoice } from "../utils/appsFlyerPolicy";
+import { REDDIT_APPSFLYER_CONSENT_VERSION, type RedditAppsFlyerChoice } from "../utils/redditAppsFlyerConsent";
 
 let choice: PrivacyChoice | null = null;
 let loaded = false;
@@ -14,6 +15,11 @@ let nativeQueue = Promise.resolve();
 export const privacySnapshot = () => choice;
 export const privacyLoaded = () => loaded;
 export const privacyChoiceSettled = () => !writingChoice;
+/** A grant generation, not an identity. A withdrawal/regrant invalidates old work. */
+export const captureUsagePermission = (): number | null =>
+  loaded && !writingChoice && permits(choice, "analytics") ? revision : null;
+export const usagePermissionCurrent = (ticket: number): boolean =>
+  ticket === revision && captureUsagePermission() !== null;
 export const subscribePrivacy = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
@@ -77,7 +83,7 @@ export async function privacyErasureIdentifiers(): Promise<Record<string, string
   return result;
 }
 
-export async function savePrivacyChoice(analytics: boolean, advertising: boolean, openai = false, owner?: string, appsFlyer?: boolean): Promise<void> {
+export async function savePrivacyChoice(analytics: boolean, advertising: boolean, openai = false, owner?: string, appsFlyer?: boolean, redditAppsFlyer?: boolean): Promise<void> {
   await privacyReady;
   // Fence JS emission and abort outstanding relay requests before asynchronous
   // storage/SDK operations. No past events are replayed after an opt-in.
@@ -94,9 +100,19 @@ export async function savePrivacyChoice(analytics: boolean, advertising: boolean
       : { version: APPSFLYER_CONSENT_VERSION, owner: afOwner, allowed: allowedAF,
           generation: Crypto.randomUUID(), choiceAt: Date.now() }
     : undefined;
+  const previousReddit = choice?.redditAppsFlyer;
+  const redditOwner = owner ?? previousReddit?.owner;
+  const allowedReddit = redditAppsFlyer === true && !!owner;
+  const redditChoice: RedditAppsFlyerChoice | undefined = redditOwner && (redditAppsFlyer !== undefined || previousReddit)
+    ? previousReddit?.owner === redditOwner && previousReddit.allowed === allowedReddit
+      ? previousReddit
+      : { version: REDDIT_APPSFLYER_CONSENT_VERSION, owner: redditOwner, allowed: allowedReddit,
+          generation: Crypto.randomUUID(), choiceAt: Date.now() }
+    : undefined;
   choice = { version: 1, analytics, advertising, openai: openai && !!owner,
     openaiOwner: owner, openaiGeneration: Crypto.randomUUID(), openaiChoiceAt: Date.now(),
-    ...(afChoice ? { appsFlyer: afChoice } : {}) };
+    ...(afChoice ? { appsFlyer: afChoice } : {}),
+    ...(redditChoice ? { redditAppsFlyer: redditChoice } : {}) };
   notify();
   try {
     // Remove a prior grant first: a failed write must not resurrect that grant
@@ -108,7 +124,8 @@ export async function savePrivacyChoice(analytics: boolean, advertising: boolean
   } catch (error) {
     choice = { version: 1, analytics: false, advertising: false, openai: false,
       openaiOwner: owner, openaiGeneration: choice?.openaiGeneration, openaiChoiceAt: choice?.openaiChoiceAt,
-      ...(afChoice ? { appsFlyer: { ...afChoice, allowed: false } } : {}) };
+      ...(afChoice ? { appsFlyer: { ...afChoice, allowed: false } } : {}),
+      ...(redditChoice ? { redditAppsFlyer: { ...redditChoice, allowed: false } } : {}) };
     revision += 1;
     notify();
     await queueNative().catch(() => {});

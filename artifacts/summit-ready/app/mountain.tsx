@@ -44,7 +44,7 @@ import { RouteCard } from "@/components/mountain/RouteCard";
 import { SelectedRoute } from "@/components/mountain/SelectedRoute";
 import { RouteActionBar } from "@/components/mountain/RouteActionBar";
 import { CommunityRecordingLibrary } from "@/components/track/CommunityRecordingLibrary";
-import { useScreenView } from "@/lib/analytics";
+import { logUsageMilestone, useScreenView } from "@/lib/analytics";
 import { useApp } from "@/context/AppContext";
 import { fetchCanonicalRouteRecord } from "@/utils/canonicalRouteApi";
 import {
@@ -396,6 +396,10 @@ export default function MountainDetailScreen() {
       : null;
 
   function choose(route: PresentedRoute) {
+    if (selectedKey !== route.key) {
+      void logUsageMilestone("route_selected", { surface: "explore" });
+      void logUsageMilestone("route_viewed", { surface: "explore" });
+    }
     setSelectedKey(current => current === route.key ? null : route.key);
   }
 

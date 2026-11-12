@@ -14,7 +14,7 @@
       "backgroundColor": "#0B1120"
     },
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "uk.summitready.app",
       "usesAppleSignIn": true,
       "googleServicesFile": "./GoogleService-Info.plist",
@@ -173,7 +173,8 @@
       "blockedPermissions": [
         "com.google.android.gms.permission.AD_ID",
         "android.permission.ACCESS_ADSERVICES_AD_ID",
-        "android.permission.ACCESS_ADSERVICES_ATTRIBUTION"
+        "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
+        "com.samsung.android.mapsagent.permission.READ_APP_INFO"
       ],
       "permissions": [
         "ACCESS_FINE_LOCATION",
@@ -194,6 +195,8 @@
       "baseUrl": "/mobile"
     },
     "plugins": [
+      "./plugins/withAppsFlyerAndroid.js",
+      "./plugins/withMeasurementBackupRules.js",
       [
         "expo-build-properties",
         {

@@ -10,6 +10,7 @@ import { shareRecordedRoute } from "@/utils/recordedHikeExport";
 import { BASECAMP } from "@/constants/tokens";
 import { SRScreenHeader } from "@/components/ui";
 import { RecordingElevationSpark } from "@/components/track/RecordingElevationSpark";
+import { logUsageMilestone } from "@/lib/analytics";
 
 export default function CommunityRouteDetail() {
   const {owner,hikeId}=useLocalSearchParams<{owner:string;hikeId:string}>();
@@ -30,12 +31,18 @@ export default function CommunityRouteDetail() {
     return()=>{sub.remove();clearInterval(timer);};
   },[]);
   const mapRef=useRef<TrackMapHandle|null>(null);
+  const viewed = useRef("");
   useEffect(()=>{
     let active=true;setRoute(null);setError(null);
     void (async()=>{if(!userId)throw new Error("Sign in to view this member route.");
       const token=await getToken({skipCache:true});
       const result=await getActivityRoute(owner,hikeId,{headers:authenticatedHeaders(token)});
-      if(active){setRoute(result.route);setFollowed(result.followed);}
+      if(active){
+        setRoute(result.route);setFollowed(result.followed);
+        // Local dedup key only; NEVER sent as an analytics parameter.
+        const key=JSON.stringify([userId,owner,hikeId]);
+        if(viewed.current!==key){viewed.current=key;void logUsageMilestone("route_viewed",{surface:"community"});}
+      }
     })().catch(e=>{if(active)setError(e.message);});
     return()=>{active=false;};
   },[owner,hikeId,userId,getToken,attempt]);

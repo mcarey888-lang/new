@@ -23,7 +23,7 @@
  * This flow sells nothing and unlocks nothing. Pro is reached through the
  * existing paywall, with the existing subscription architecture untouched.
  */
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View,
 } from "react-native";
@@ -40,7 +40,7 @@ import {
 import { BASECAMP, HIT, SP, TYPE } from "@/constants/tokens";
 import { SREyebrow, SRPanel, SRSubPanel } from "@/components/ui";
 import { useApp } from "@/context/AppContext";
-import { useScreenView } from "@/lib/analytics";
+import { logUsageMilestone, useScreenView } from "@/lib/analytics";
 import {
   BANK_NOTE, BANK_POINTS, COACH_BOUNDARY, COACH_DISCLAIMER, COACH_POINTS,
   INTENT_FOOTNOTE, ONBOARDING_INTENTS, ONBOARDING_PATHS, ONBOARDING_STEPS,
@@ -71,6 +71,10 @@ export default function OnboardingScreen() {
   const first = index === 0;
   const last = index === total - 1;
   const destination = useMemo(() => destinationFor(intent), [intent]);
+  const finishing = useRef(false);
+  useEffect(() => {
+    void logUsageMilestone("onboarding_step_viewed", { step: step.id });
+  }, [step.id]);
 
   function back() {
     if (first) { router.back(); return; }
@@ -78,6 +82,8 @@ export default function OnboardingScreen() {
   }
 
   async function finish(action: "finish" | "skip" = "finish") {
+    if (finishing.current) return;
+    finishing.current = true;
     await AsyncStorage.setItem(ONBOARDING_SEEN_KEY, "1").catch(() => {});
     try {
       await continueFromOnboarding(action, isSignedIn === true, intent, {
@@ -86,7 +92,9 @@ export default function OnboardingScreen() {
         navigateToAuth: route => router.replace(route as any),
         navigateToDestination: route => router.replace(route as any),
       });
+      void logUsageMilestone(action === "skip" ? "onboarding_skipped" : "onboarding_completed", { step: step.id });
     } catch {
+      finishing.current = false;
       Alert.alert("Unable to continue", "Please try again. Your selected starting point could not be saved.");
     }
   }

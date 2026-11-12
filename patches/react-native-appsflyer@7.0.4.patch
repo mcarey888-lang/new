@@ -1,0 +1,25 @@
+diff --git a/android/build.gradle b/android/build.gradle
+index ea1753604dd33179d93bfdcc0ba1da592d5865b7..b0caba8e423ca3fec81f941fcb5e6af8d5f82c62 100644
+--- a/android/build.gradle
++++ b/android/build.gradle
+@@ -12,7 +12,8 @@ buildscript {
+     }
+ 
+     dependencies {
+-        classpath 'com.android.tools.build:gradle:9.2.1'
++        // Match Expo 54 / React Native 0.81.5 without a whole-app toolchain upgrade.
++        classpath 'com.android.tools.build:gradle:8.11.0'
+     }
+ 
+     // ponytail: AGP 9.2.1 still drags in these three CVE-flagged transitive versions
+@@ -78,8 +79,8 @@ android {
+         }
+     }
+     compileOptions {
+-        sourceCompatibility JavaVersion.VERSION_1_8
+-        targetCompatibility JavaVersion.VERSION_1_8
++        sourceCompatibility JavaVersion.VERSION_17
++        targetCompatibility JavaVersion.VERSION_17
+     }
+ }
+ 

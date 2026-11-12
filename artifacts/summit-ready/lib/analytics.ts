@@ -5,6 +5,8 @@ import * as Crypto from "expo-crypto";
 import { optionalAllowed, privacyReady, optionalRequest, releaseOptionalRequest, initialiseNativePrivacy } from "./privacy";
 import { nativeAnalyticsAvailable } from "./nativeAnalyticsAvailable";
 import { REDDIT_MEASUREMENT_RELEASE_VERIFIED } from "../utils/redditPolicy";
+import { captureUsagePermission, usagePermissionCurrent } from "./privacy";
+import { safeUsageFields, type UsageFields, type UsageMilestone } from "../utils/usageMilestones";
 
 /**
  * Consent-gated native usage analytics. Reddit remains Android-only and has
@@ -93,15 +95,17 @@ async function getAnalyticsInstance() {
 
 /** Consent-gated Firebase event with a deliberately narrow parameter allowlist. */
 export async function logAnalyticsEvent(name: string, params?: EventParams): Promise<void> {
-  await privacyReady;
-  if (!nativeAnalyticsAvailable() || !optionalAllowed("analytics")) return;
+  const ticket = captureUsagePermission();
+  if (ticket === null || !nativeAnalyticsAvailable()) return;
   try {
     const analytics = await getAnalyticsInstance();
-    if (!optionalAllowed("analytics")) return;
+    if (!usagePermissionCurrent(ticket)) return;
     // Never send location names, readiness scores or coaching text as analytics.
     const permitted = new Set(["method", "plan", "value", "currency"]);
+    // Only the bounded milestone schema may introduce step/surface values.
+    const milestone = safeUsageFields(name as UsageMilestone, params as UsageFields);
     const safe = Object.fromEntries(Object.entries(params ?? {}).filter(([key]) => permitted.has(key)));
-    await analytics.logEvent(name, safe);
+    await analytics.logEvent(name, milestone ?? safe);
   } catch (err) {
     if (__DEV__) {
       console.warn(`[analytics] Failed to log event "${name}"`, err);
@@ -111,11 +115,11 @@ export async function logAnalyticsEvent(name: string, params?: EventParams): Pro
 
 /** Consent-gated native screen_view. */
 export async function logScreenView(screenName: string, screenClass?: string): Promise<void> {
-  await privacyReady;
-  if (!nativeAnalyticsAvailable() || !optionalAllowed("analytics")) return;
+  const ticket = captureUsagePermission();
+  if (ticket === null || !nativeAnalyticsAvailable()) return;
   try {
     const analytics = await getAnalyticsInstance();
-    if (!optionalAllowed("analytics")) return;
+    if (!usagePermissionCurrent(ticket)) return;
     await analytics.logScreenView({
       screen_name: screenName,
       screen_class: screenClass ?? screenName,
@@ -125,6 +129,12 @@ export async function logScreenView(screenName: string, screenClass?: string): P
       console.warn(`[analytics] Failed to log screen_view "${screenName}"`, err);
     }
   }
+}
+
+/** Usage milestones never call an advertising relay or retroactively replay. */
+export function logUsageMilestone(name: UsageMilestone, fields?: UsageFields): Promise<void> {
+  const safe = safeUsageFields(name, fields);
+  return safe ? logAnalyticsEvent(name, safe) : Promise.resolve();
 }
 
 /**
@@ -145,9 +155,9 @@ export function useScreenView(screenName: string, screenClass?: string): void {
 
 // ── Named event helpers (19 events) ─────────────────────────────────────────
 
-/** App was opened / became ready to use. */
+/** Root became ready, not a store install or a unique SDK first_open/app_open. */
 export function logAppOpen(): Promise<void> {
-  return logAnalyticsEvent("app_open");
+  return logAnalyticsEvent("app_ready");
 }
 
 /** A new account was created. */
@@ -200,9 +210,9 @@ export function logHillSessionCompleted(params?: {
   return logAnalyticsEvent("hill_session_completed", params);
 }
 
-/** A generic training-plan workout was started. Currently unused — see report. */
+/** A workout start action, not completion, duration or a health measurement. */
 export function logWorkoutStarted(params?: { workout_type?: string }): Promise<void> {
-  return logAnalyticsEvent("workout_started", params);
+  return logUsageMilestone("workout_started");
 }
 
 /** A generic training-plan workout was marked complete. */
@@ -259,18 +269,17 @@ export function logTrialStarted(params?: { plan?: string }): Promise<void> {
   return logAnalyticsEvent("trial_started", params);
 }
 
-/** A paid subscription was started (non-trial). */
+/** Client purchase completion only; NEVER a unique first-paying-subscriber count. */
 export function logSubscriptionStarted(params?: { plan?: string }): Promise<void> {
   void mirrorToReddit("subscription_started", { plan: params?.plan });
-  return logAnalyticsEvent("subscription_started", params);
+  return logAnalyticsEvent("subscription_purchase_completed", params);
 }
 
-/** A confirmed, non-trial store purchase. Firebase remains the primary event store. */
+/** Client action, not server-verified first payment or an attributed conversion. */
 export function logPurchase(params: { plan?: string; value?: number; currency?: string }): Promise<void> {
   void mirrorToReddit("purchase", params);
-  return logAnalyticsEvent("purchase", {
-    transaction_id: Crypto.randomUUID(),
-    item_id: params.plan,
+  return logAnalyticsEvent("purchase_completed", {
+    plan: params.plan,
     value: params.value,
     currency: params.currency,
   });

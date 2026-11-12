@@ -43,7 +43,7 @@ import {
   assess as assessOffRoute, initialMemory as initialOffRouteMemory,
   type OffRouteMemory, type OffRouteReading,
 } from "@/utils/offRoute";
-import { logHillSessionStarted, logHillSessionCompleted, logHikeTracked } from "@/lib/analytics";
+import { logHillSessionStarted, logHillSessionCompleted, logHikeTracked, logWorkoutStarted } from "@/lib/analytics";
 import { ActivityAudiencePicker } from "@/components/track/ActivityAudiencePicker";
 import { loadActivityAudience, saveActivityAudience, type ActivityAudience } from "@/utils/activityAudience";
 import { recordedHikeElevationQuality } from "@/utils/elevationQuality";
@@ -1435,6 +1435,7 @@ function HikeTrackingScreenBody() {
 
     if (hillMeta.sessionKey) {
       void logHillSessionStarted({ hill_name: hillMeta.hillName ?? undefined });
+      void logWorkoutStarted();
     }
 
     /* Show where we are straight away, without making it the track's first

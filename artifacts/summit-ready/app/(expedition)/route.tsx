@@ -22,7 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useApp } from "@/context/AppContext";
 import { T } from "@/constants/theme";
-import { useScreenView } from "@/lib/analytics";
+import { logUsageMilestone, useScreenView } from "@/lib/analytics";
 import type { NearbyHill } from "@/context/AppContext";
 import { englishPlaceName } from "@/utils/placeNames";
 import { hasApprovedMountainImage, mountainImageUri } from "@/utils/mountainImage";
@@ -136,6 +136,9 @@ export default function RouteScreen() {
   const [artworkError,  setArtworkError]  = useState(false);
   const [fallbackError, setFallbackError] = useState(false);
   const [challengeHeroUri, setChallengeHeroUri] = useState<string | null>(null);
+  React.useEffect(() => {
+    if (activeExpeditionId) void logUsageMilestone("route_viewed", { surface: "expedition" });
+  }, [activeExpeditionId]);
 
   const target  = activeExpedition?.targetMountain;
   const hills   = activeExpedition?.virtualHills ?? [];
@@ -380,6 +383,7 @@ export default function RouteScreen() {
                 onPress={() => {
                   const hill = sec.hill ?? hills[i];
                   if (!hill) return;
+                  void logUsageMilestone("route_selected", { surface: "expedition" });
                   router.push({
                     pathname: "/hill-detail",
                     params: {
