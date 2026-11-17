@@ -65,6 +65,19 @@ evidence; unknown guarantees must block activation, not become privacy claims.
 Treat native dependency linkage, module evaluation, and SDK start as separate
 privacy/compatibility boundaries.
 
+Mobile S2S events are listed as non-premium and may use an SDK-generated ID
+mapped internally; independent premium raw-data proof is not a prerequisite.
+The documented Zero-package 403 is a separate account-entitlement boundary.
+
+**Why:** The owner supplied, and public documentation confirmed, the advertiser
+API matrix and mobile S2S guide. Treating lack of premium exports as a universal
+S2S blocker conflates attribution reporting with event delivery.
+
+**How to apply:** Let AppsFlyer attribute its actual install ID; never turn a
+client hint into independent server acquisition proof. Preserve original event
+times within the provider's UTC cutoff, and remember sharing_filter is a block
+list requiring a reviewed full integration inventory for partner isolation.
+
 **Why:** The selected vendor JS entry point eagerly constructs optional native
 PurchaseConnector objects. Importing it in a preview can fail even when event
 reporting is disabled; a JavaScript platform check does not prevent iOS

@@ -17,4 +17,6 @@ export interface AppsFlyerConsentInput {
   uid?: string;
   /** @minimum 1 */
   installedAt?: number;
+  /** @pattern ^\d{1,2}(?:\.\d{1,2}){0,2}$ */
+  osVersion?: string;
 }

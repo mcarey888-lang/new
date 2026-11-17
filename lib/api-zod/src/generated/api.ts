@@ -15,13 +15,24 @@ export const confirmRedditMeasurementBodyUidRegExp = new RegExp(
   "^\\d{13}-\\d{7,19}$",
 );
 
+export const confirmRedditMeasurementBodyOsVersionRegExp = new RegExp(
+  "^\\d{1,2}(?:\\.\\d{1,2}){0,2}$",
+);
+
 export const ConfirmRedditMeasurementBody = zod.object({
   allowed: zod.boolean(),
   generation: zod.string().uuid(),
   choiceAt: zod.number().min(1),
-  consentVersion: zod.enum(["reddit-android-v1"]),
+  consentVersion: zod.enum([
+    "reddit-android-v1",
+    "appsflyer-reddit-android-v1",
+  ]),
   uid: zod.string().regex(confirmRedditMeasurementBodyUidRegExp).optional(),
   installedAt: zod.number().min(1).optional(),
+  osVersion: zod
+    .string()
+    .regex(confirmRedditMeasurementBodyOsVersionRegExp)
+    .optional(),
 });
 
 export const ConfirmRedditMeasurementResponse = zod.object({
@@ -49,6 +60,10 @@ export const confirmAppsFlyerMeasurementBodyUidRegExp = new RegExp(
   "^\\d{13}-\\d{7,19}$",
 );
 
+export const confirmAppsFlyerMeasurementBodyOsVersionRegExp = new RegExp(
+  "^\\d{1,2}(?:\\.\\d{1,2}){0,2}$",
+);
+
 export const ConfirmAppsFlyerMeasurementBody = zod.object({
   allowed: zod.boolean(),
   generation: zod.string().uuid(),
@@ -56,6 +71,10 @@ export const ConfirmAppsFlyerMeasurementBody = zod.object({
   consentVersion: zod.enum(["appsflyer-openai-android-v1"]),
   uid: zod.string().regex(confirmAppsFlyerMeasurementBodyUidRegExp).optional(),
   installedAt: zod.number().min(1).optional(),
+  osVersion: zod
+    .string()
+    .regex(confirmAppsFlyerMeasurementBodyOsVersionRegExp)
+    .optional(),
 });
 
 export const confirmAppsFlyerMeasurementResponseEventsItemIdRegExp = new RegExp(

@@ -7,6 +7,11 @@ const f = vi.hoisted(() => ({
   networkListener: undefined as undefined | ((s: any) => void),
   reconcile: vi.fn(async (_context: any) => "blocked"),
   revoke: vi.fn(), getToken: vi.fn(async () => null),
+  openai: vi.fn(async (..._args: any[]) => ({ status: "accepted" })),
+  reddit: vi.fn(async (..._args: any[]) => ({ status: "accepted" })),
+}));
+vi.mock("@workspace/api-client-react", () => ({
+  confirmAppsFlyerMeasurement: f.openai, confirmRedditMeasurement: f.reddit,
 }));
 vi.mock("@clerk/expo", () => ({ useAuth: () => ({
   userId: f.owner, isLoaded: true, getToken: f.getToken,
@@ -35,7 +40,10 @@ vi.mock("@/lib/appsFlyerDelivery", () => ({ requestAppsFlyerAuthorization: vi.fn
 vi.mock("@/lib/appsFlyerAndroid", () => ({ loadAppsFlyerAndroid: vi.fn() }));
 import { AppsFlyerPreparationGate } from "../components/AppsFlyerPreparationGate";
 let tree: ReturnType<typeof create> | undefined;
-afterEach(async () => { if (tree) await act(async () => tree!.unmount()); tree = undefined; });
+afterEach(async () => {
+  if (tree) await act(async () => tree!.unmount()); tree = undefined;
+  f.getToken.mockResolvedValue(null); f.openai.mockClear(); f.reddit.mockClear();
+});
 const grant = () => ({ version: "appsflyer-openai-android-v1", owner: "user_A",
   allowed: true, generation: "synthetic-consent-generation", choiceAt: Date.now() - 1000 });
 describe("actual mounted preparation gate; controller mocked, no SDK/provider", () => {
@@ -54,7 +62,9 @@ describe("actual mounted preparation gate; controller mocked, no SDK/provider", 
     f.snapshot.appsFlyer.generation = "synthetic-new-generation";
     expect(context.current()).toBe(false);
     expect(tree!.toJSON()).toEqual({ type: "normal-free-app", props: {}, children: null });
-    expect(f.getToken).not.toHaveBeenCalled();
+    // Prepared grant refresh may obtain a token; the synthetic getter returns
+    // null, so no SDK/provider/API call occurs.
+    expect(f.getToken).toHaveBeenCalledTimes(1);
   });
   it("a Reddit-only grant does not enter ChatGPT preparation", async () => {
     f.snapshot = { redditAppsFlyer: { ...grant(), version: "appsflyer-reddit-android-v1" } };
@@ -63,7 +73,20 @@ describe("actual mounted preparation gate; controller mocked, no SDK/provider", 
       React.createElement("normal-free-app"))); });
     await act(async () => f.networkListener!({ isConnected: true, isInternetReachable: true }));
     const context = f.reconcile.mock.calls.at(-1)![0];
-    expect(context.choice).toBeUndefined(); expect(context.current()).toBe(false);
-    expect(f.getToken).not.toHaveBeenCalled();
+    expect(context.choice.version).toBe("appsflyer-reddit-android-v1");
+    expect(context.current()).toBe(true);
+    expect(f.getToken).toHaveBeenCalledTimes(1);
+  });
+  it("mounted Reddit-only resume uses only the Reddit API and its own current version", async () => {
+    f.snapshot = { redditAppsFlyer: { ...grant(), version: "appsflyer-reddit-android-v1" } };
+    f.getToken.mockResolvedValue("synthetic-token" as never);
+    await act(async () => { tree = create(React.createElement(AppsFlyerPreparationGate, null,
+      React.createElement("normal-free-app"))); });
+    await act(async () => f.networkListener!({ isConnected: true, isInternetReachable: true }));
+    expect(f.openai).not.toHaveBeenCalled(); expect(f.reddit).toHaveBeenCalledTimes(1);
+    expect(f.reddit.mock.calls[0][0]).toEqual({
+      allowed: true, generation: f.snapshot.redditAppsFlyer.generation,
+      choiceAt: f.snapshot.redditAppsFlyer.choiceAt, consentVersion: "appsflyer-reddit-android-v1",
+    });
   });
 });

@@ -1,5 +1,5 @@
 import type { AppsFlyerSDK } from "@appsflyer-sdk/js-core-plugin";
-import { appsFlyerMayStart, openaiFirstInstallHint, type AppsFlyerChoice,
+import { appsFlyerMayStart, openaiFirstInstallHint, type AppsFlyerPurposeChoice,
   type AppsFlyerReadiness } from "../utils/appsFlyerPolicy";
 import { deliverAppsFlyerAuthorization, type AppsFlyerDeliveryContext } from "./appsFlyerDelivery";
 import type { AppsFlyerAuthorization } from "@workspace/api-client-react";
@@ -12,7 +12,7 @@ export type PreparedAppsFlyerSDK = Pick<AppsFlyerSDK, "init" | "start" | "stop" 
   "setDisableAdvertisingIdentifiers" | "setCollectAndroidID" | "setDisableNetworkData" |
   "setConsentData" | "setSharingFilterForPartners" | "getAppsFlyerUID" | "logEvent"> & { dispose?(): void };
 export type AppsFlyerJournal = { started?: true; blocked?: true; owner?: string };
-type Context = { owner: string | null; choice?: AppsFlyerChoice; online: boolean;
+type Context = { owner: string | null; choice?: AppsFlyerPurposeChoice; online: boolean;
   androidInstalled: boolean; current(): boolean };
 type Dependencies = {
   now(): number; readiness(): AppsFlyerReadiness;

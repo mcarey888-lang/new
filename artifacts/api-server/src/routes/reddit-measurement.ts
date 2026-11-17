@@ -7,6 +7,8 @@ import { ConfirmRedditMeasurementBody } from "@workspace/api-zod";
 import { appsFlyerStore } from "../services/appsFlyerPreparation";
 import { createRedditMeasurement, REDDIT_MEASUREMENT_RELEASE_VERIFIED, type RedditBoundary } from "../services/redditMeasurement";
 import { receiptSchema } from "./openai-measurement";
+import { createAppsFlyerRouter } from "./appsflyer-measurement";
+import { disabledAppsFlyerS2SSender } from "../services/appsFlyerS2S";
 
 const consentSchema = ConfirmRedditMeasurementBody.extend({
   choiceAt: z.number().int().positive(),
@@ -74,5 +76,10 @@ const boundary: RedditBoundary = {
   userCreatedAt: async owner => (await clerkClient.users.getUser(owner)).createdAt,
   send: async () => { throw new Error("Reddit provider delivery not verified"); },
 };
-export default createRedditMeasurementRouter(boundary, req => getAuth(req).userId,
+// Retain the legacy factory for its reviewed fail-closed behavior/tests. The
+// mounted preparation uses the same S2S path as ChatGPT, with its OWN purpose,
+// store namespace and hard-false release lock. Legacy grants are not migrated.
+export default createAppsFlyerRouter({ ...boundary, delivery: "s2s", purpose: "reddit",
+  send: disabledAppsFlyerS2SSender("reddit") },
+  req => getAuth(req).userId,
   () => process.env.REDDIT_REVENUECAT_WEBHOOK_SECRET);

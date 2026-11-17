@@ -1,9 +1,9 @@
-import type { AppsFlyerChoice } from "../utils/appsFlyerPolicy";
+import type { AppsFlyerPurposeChoice } from "../utils/appsFlyerPolicy";
 import type { AppsFlyerSDK } from "@appsflyer-sdk/js-core-plugin";
 import type { AppsFlyerAuthorization } from "@workspace/api-client-react";
 
 export type AppsFlyerDeliveryContext = {
-  owner: string; choice: AppsFlyerChoice; uid: string;
+  owner: string; choice: AppsFlyerPurposeChoice; uid: string;
   signal: AbortSignal; current(): boolean;
 };
 /** Real generated-client HTTP handoff. It has no native import, SDK key,
@@ -12,7 +12,7 @@ export async function requestAppsFlyerAuthorization(
   c: AppsFlyerDeliveryContext,
   d: { now(): number; installedAt(): Promise<number>; token(): Promise<string | null>;
     post(input: { allowed: boolean; generation: string; choiceAt: number;
-      consentVersion: "appsflyer-openai-android-v1"; uid?: string; installedAt?: number },
+      consentVersion: AppsFlyerPurposeChoice["version"]; uid?: string; installedAt?: number },
       token: string, signal: AbortSignal): Promise<AppsFlyerAuthorization> },
 ): Promise<AppsFlyerAuthorization | null> {
   const live = () => c.current() && !c.signal.aborted && c.owner === c.choice.owner;

@@ -11,4 +11,5 @@ export type RedditConsentInputConsentVersion =
 
 export const RedditConsentInputConsentVersion = {
   "reddit-android-v1": "reddit-android-v1",
+  "appsflyer-reddit-android-v1": "appsflyer-reddit-android-v1",
 } as const;

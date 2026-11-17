@@ -16,6 +16,7 @@ export type RedditConsentInputConsentVersion =
 
 export const RedditConsentInputConsentVersion = {
   "reddit-android-v1": "reddit-android-v1",
+  "appsflyer-reddit-android-v1": "appsflyer-reddit-android-v1",
 } as const;
 
 export interface RedditConsentInput {
@@ -28,6 +29,8 @@ export interface RedditConsentInput {
   uid?: string;
   /** @minimum 1 */
   installedAt?: number;
+  /** @pattern ^\d{1,2}(?:\.\d{1,2}){0,2}$ */
+  osVersion?: string;
 }
 
 export type AppsFlyerConsentInputConsentVersion =
@@ -47,6 +50,8 @@ export interface AppsFlyerConsentInput {
   uid?: string;
   /** @minimum 1 */
   installedAt?: number;
+  /** @pattern ^\d{1,2}(?:\.\d{1,2}){0,2}$ */
+  osVersion?: string;
 }
 
 export type AppsFlyerAuthorizedEventName =

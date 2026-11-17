@@ -1427,9 +1427,10 @@ components:
         allowed: { type: boolean }
         generation: { type: string, format: uuid }
         choiceAt: { type: integer, minimum: 1 }
-        consentVersion: { type: string, enum: [reddit-android-v1] }
+        consentVersion: { type: string, enum: [reddit-android-v1, appsflyer-reddit-android-v1] }
         uid: { type: string, pattern: '^\d{13}-\d{7,19}$' }
         installedAt: { type: integer, minimum: 1 }
+        osVersion: { type: string, pattern: '^\d{1,2}(?:\.\d{1,2}){0,2}$' }
     AppsFlyerConsentInput:
       type: object
       additionalProperties: false
@@ -1441,6 +1442,7 @@ components:
         consentVersion: { type: string, enum: [appsflyer-openai-android-v1] }
         uid: { type: string, pattern: '^\d{13}-\d{7,19}$' }
         installedAt: { type: integer, minimum: 1 }
+        osVersion: { type: string, pattern: '^\d{1,2}(?:\.\d{1,2}){0,2}$' }
     AppsFlyerAuthorizedEvent:
       type: object
       additionalProperties: false

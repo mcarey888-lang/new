@@ -7,6 +7,9 @@ export type AppsFlyerChoice = {
   version: typeof APPSFLYER_CONSENT_VERSION; owner: string; allowed: boolean;
   generation: string; choiceAt: number;
 };
+export type AppsFlyerPurposeChoice = Omit<AppsFlyerChoice, "version"> & {
+  version: typeof APPSFLYER_CONSENT_VERSION | "appsflyer-reddit-android-v1";
+};
 export function parseAppsFlyerChoice(value: unknown): AppsFlyerChoice | undefined {
   if (!value || typeof value !== "object") return;
   const c = value as AppsFlyerChoice;
@@ -27,13 +30,14 @@ export const appsFlyerReadiness: AppsFlyerReadiness = Object.freeze({
   erasureVerified: false, freeAllowanceVerified: false, partnerOnlyVerified: false,
   allowanceExpiresAt: 0,
 });
-export function appsFlyerMayStart(r: AppsFlyerReadiness, c: AppsFlyerChoice | undefined,
+export function appsFlyerMayStart(r: AppsFlyerReadiness, c: AppsFlyerPurposeChoice | undefined,
   owner: string | null, now: number): boolean {
   return r.releaseVerified === true && r.nativePrivacyVerified === true && r.erasureVerified === true &&
     r.freeAllowanceVerified === true && r.partnerOnlyVerified === true &&
     Number.isSafeInteger(r.allowanceExpiresAt) && r.allowanceExpiresAt > now &&
     r.packageName === "uk.summitready.app" && typeof r.devKey === "string" && r.devKey.trim().length > 0 &&
-    !!owner && c?.owner === owner && c.version === APPSFLYER_CONSENT_VERSION &&
+    !!owner && c?.owner === owner &&
+    [APPSFLYER_CONSENT_VERSION, "appsflyer-reddit-android-v1"].includes(c.version) &&
     c.allowed === true && typeof c.generation === "string" && c.generation.length >= 16 &&
     Number.isSafeInteger(c.choiceAt) && c.choiceAt > 0 && c.choiceAt <= now;
 }
