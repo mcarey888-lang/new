@@ -1586,3 +1586,17 @@ mtime_ms = 1794924674328
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/6194c117-6dec-45b0-b85a-9f478f80d201/ccf73d30-b820-48fc-b169-013e7944c0b3"
 storage_version_token = "1794924767001075"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Oo79ibyMEQor-TeLIjK1J"
+uri = "file://generated-artifacts/tracking-later-payment/SummitReady-6ab42c03-PARTNER-PRIVACY-PRIVATE-DELTA.zip"
+type = "unspecified"
+title = "Private tracking repair review — 6ab42c03"
+description = "Original-source before/after files, patch, per-file hashes, 55 passing synthetic checks, unchanged prepared native patch and exact later-payment limitations. No credentials or customer data."
+logical_id = "7b55db29-f9da-4a13-9be4-b7eed07791fe"
+content_hash = "sha256:73b30315b95da1e352aa084b3958469188a236872f0d613a3144bd20866d0b1e"
+size = 394362
+mtime_ms = 1794935145476
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/7b55db29-f9da-4a13-9be4-b7eed07791fe/927c7842-1fd4-4632-a31f-b8d8c07a56ff"
+storage_version_token = "1794935168235926"
+content_type = "application/octet-stream"
