@@ -9,6 +9,7 @@ import { nativeAnalyticsAvailable } from "@/lib/nativeAnalyticsAvailable";
 import { privacyReady, privacySnapshot, privacyChoiceSettled, subscribePrivacy } from "@/lib/privacy";
 import { requestAppsFlyerAuthorization } from "@/lib/appsFlyerDelivery";
 import { loadAppsFlyerAndroid } from "@/lib/appsFlyerAndroid";
+import { partnerChoicesForOwner } from "../utils/partnerMeasurementChoices";
 
 const JOURNAL = "summitready_appsflyer_quarantine_v1";
 /** The source lock returns before journal/native/network observers. The
@@ -46,7 +47,10 @@ export function AppsFlyerPreparationGate({ children }: { children: React.ReactNo
       authorize,
     });
     const reconcile = () => {
-      const choice = privacyChoiceSettled() ? privacySnapshot()?.appsFlyer : undefined;
+      // This handoff is ChatGPT-purpose only. A Reddit grant must never enter
+      // the OpenAI endpoint; Reddit delivery remains unimplemented/source-off.
+      const choice = privacyChoiceSettled()
+        ? partnerChoicesForOwner(privacySnapshot(), owner, Date.now()).openai : undefined;
       // Withdrawal must reach the authenticated server even when the SDK is
       // quarantined. Offline choices remain in the existing privacy store.
       if (online && choice?.owner === owner && choice.allowed === false) {

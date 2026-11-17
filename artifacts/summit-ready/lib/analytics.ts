@@ -7,6 +7,7 @@ import { nativeAnalyticsAvailable } from "./nativeAnalyticsAvailable";
 import { REDDIT_MEASUREMENT_RELEASE_VERIFIED } from "../utils/redditPolicy";
 import { captureUsagePermission, usagePermissionCurrent } from "./privacy";
 import { safeUsageFields, type UsageFields, type UsageMilestone } from "../utils/usageMilestones";
+import { safeCommerceUsage } from "../utils/commerceUsage";
 
 /**
  * Consent-gated native usage analytics. Reddit remains Android-only and has
@@ -101,10 +102,9 @@ export async function logAnalyticsEvent(name: string, params?: EventParams): Pro
     const analytics = await getAnalyticsInstance();
     if (!usagePermissionCurrent(ticket)) return;
     // Never send location names, readiness scores or coaching text as analytics.
-    const permitted = new Set(["method", "plan", "value", "currency"]);
     // Only the bounded milestone schema may introduce step/surface values.
     const milestone = safeUsageFields(name as UsageMilestone, params as UsageFields);
-    const safe = Object.fromEntries(Object.entries(params ?? {}).filter(([key]) => permitted.has(key)));
+    const safe = safeCommerceUsage(params);
     await analytics.logEvent(name, milestone ?? safe);
   } catch (err) {
     if (__DEV__) {

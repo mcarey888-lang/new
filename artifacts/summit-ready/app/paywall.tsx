@@ -3,7 +3,7 @@ import { MapPin, TrendingUp, Navigation, Activity, Route, Flag, Map as MapIcon, 
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAuth } from "@clerk/expo";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -24,6 +24,7 @@ import { MEMBERSHIP } from "@workspace/membership";
 import { T } from "@/constants/theme";
 import { BASECAMP, HIT, SP, TYPE } from "@/constants/tokens";
 import { logAnalyticsEvent, useScreenView } from "@/lib/analytics";
+import { captureUsagePermission, usagePermissionCurrent } from "@/lib/privacy";
 import { sanitisePaywallParams } from "@/utils/paywallAuthReturn";
 
 type PaidTier = "expeditions" | "pro";
@@ -103,6 +104,9 @@ export default function PaywallScreen() {
   useScreenView("paywall");
   const insets = useSafeAreaInsets();
   const { isLoaded: authLoaded, userId } = useAuth();
+  const usageOwner = useRef({ owner: userId, generation: 0 });
+  if (usageOwner.current.owner !== userId)
+    usageOwner.current = { owner: userId, generation: usageOwner.current.generation + 1 };
   const {
     access, packagesForTier, trialDaysForPackage, purchase, restore, isPurchasing, isRestoring,
     offeringsLoading, offeringsError, refetchOfferings,
@@ -127,6 +131,7 @@ export default function PaywallScreen() {
   const activePlan: "monthly" | "annual" = activePkg && activePkg === annualPkg ? "annual" : "monthly";
 
   const [confirmVisible, setConfirmVisible] = useState(false);
+  const purchaseInFlight = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -154,6 +159,7 @@ export default function PaywallScreen() {
   }
 
   function continueFree() {
+    void logAnalyticsEvent("membership_option_selected", { tier: "explore" });
     void logAnalyticsEvent("paywall_dismissed", { tier, trigger });
     if (returnTo === "training_basecamp") {
       router.replace("/(tabs)/dashboard");
@@ -186,7 +192,7 @@ export default function PaywallScreen() {
       });
       return;
     }
-    void logAnalyticsEvent("paywall_purchase_started", { tier, trigger, plan: activePlan });
+    void logAnalyticsEvent("purchase_confirmation_viewed", { tier, plan: activePlan });
     setConfirmVisible(true);
   }
 
@@ -197,21 +203,31 @@ export default function PaywallScreen() {
 
   async function confirmPurchase() {
     setConfirmVisible(false);
-    if (!userId || !activePkg) return;
+    if (!userId || !activePkg || purchaseInFlight.current) return;
+    purchaseInFlight.current = true;
+    const ownerGeneration = usageOwner.current;
+    const permission = captureUsagePermission();
+    const trackOutcome = (name: string) => {
+      if (ownerGeneration === usageOwner.current && permission !== null && usagePermissionCurrent(permission))
+        void logAnalyticsEvent(name, { tier, plan: activePlan });
+    };
+    void logAnalyticsEvent("paywall_purchase_started", { tier, plan: activePlan });
     try {
       const info = await purchase(activePkg);
       const customerInfo = (info as { customerInfo?: unknown })?.customerInfo ?? info;
       if (!verifies(customerInfo)) {
-        void logAnalyticsEvent("paywall_purchase_unverified", { tier, trigger });
+        trackOutcome("paywall_purchase_unverified");
         setError("The store completed the transaction, but access hasn't been confirmed yet. Try Restore purchases in a moment.");
         return;
       }
-      void logAnalyticsEvent("paywall_purchase_verified", { tier, trigger, plan: activePlan });
+      trackOutcome("paywall_access_confirmed");
       setSuccess(`${TIER_NAME[tier]} is active.`);
       setTimeout(goOnward, 1200);
     } catch (e: any) {
       if (!e?.userCancelled) setError("Purchase failed. Please try again.");
-      void logAnalyticsEvent(e?.userCancelled ? "paywall_purchase_cancelled" : "paywall_purchase_failed", { tier, trigger });
+      trackOutcome(e?.userCancelled ? "paywall_purchase_cancelled" : "paywall_purchase_failed");
+    } finally {
+      purchaseInFlight.current = false;
     }
   }
 
@@ -326,7 +342,7 @@ export default function PaywallScreen() {
                 {annualPkg && (
                   <TouchableOpacity
                     testID="paywall-plan-annual"
-                    onPress={() => setSelectedPlan("annual")}
+                    onPress={() => { setSelectedPlan("annual"); void logAnalyticsEvent("membership_billing_period_selected", { tier, plan: "annual" }); }}
                     activeOpacity={0.8}
                     style={[styles.planCardWide, activePlan === "annual" && styles.planCardActive]}
                   >
@@ -343,7 +359,7 @@ export default function PaywallScreen() {
                 {monthlyPkg && (
                   <TouchableOpacity
                     testID="paywall-plan-monthly"
-                    onPress={() => setSelectedPlan("monthly")}
+                    onPress={() => { setSelectedPlan("monthly"); void logAnalyticsEvent("membership_billing_period_selected", { tier, plan: "monthly" }); }}
                     activeOpacity={0.8}
                     style={[styles.planCardWide, activePlan === "monthly" && styles.planCardActive]}
                   >
@@ -494,7 +510,10 @@ export default function PaywallScreen() {
         period={periodLabel(activePkg?.product?.subscriptionPeriod, activePlan)}
         trialDays={trialDaysForPackage(activePkg)}
         onConfirm={confirmPurchase}
-        onCancel={() => setConfirmVisible(false)}
+        onCancel={() => {
+          setConfirmVisible(false);
+          void logAnalyticsEvent("purchase_confirmation_cancelled", { tier, plan: activePlan });
+        }}
       />
     </LinearGradient>
   );

@@ -2,7 +2,7 @@ import { ArrowLeft, Check, Zap, ArrowRight, RefreshCw, ChevronRight, Info, Check
 import type { LucideIcon } from "lucide-react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
@@ -67,6 +67,7 @@ function manageUrl() {
 
 export default function SubscriptionScreen() {
   useScreenView("subscription");
+  useEffect(() => { void logAnalyticsEvent("membership_options_viewed"); }, []);
   const insets = useSafeAreaInsets();
   const { customerInfo, access, restore, isRestoring } = useSubscription();
   const [restoreMsg, setRestoreMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -103,6 +104,7 @@ export default function SubscriptionScreen() {
 
   function upgrade(target: "expeditions" | "pro") {
     if (isPaid) return openManage(); // never buy overlapping products
+    void logAnalyticsEvent("membership_option_selected", { tier: target });
     router.push({ pathname: "/paywall", params: { tier: target, trigger: "subscription_screen" } });
   }
 

@@ -83,7 +83,13 @@ export async function privacyErasureIdentifiers(): Promise<Record<string, string
   return result;
 }
 
-export async function savePrivacyChoice(analytics: boolean, advertising: boolean, openai = false, owner?: string, appsFlyer?: boolean, redditAppsFlyer?: boolean): Promise<void> {
+/** Onboarding changes usage only; it must not grant, renew or withdraw a
+ * separately recorded advertising purpose or change its owner/generation. */
+export function saveUsagePrivacyChoice(analytics: boolean): Promise<void> {
+  return savePrivacyChoice(analytics, false, false, undefined, undefined, undefined, true);
+}
+
+export async function savePrivacyChoice(analytics: boolean, advertising: boolean, openai = false, owner?: string, appsFlyer?: boolean, redditAppsFlyer?: boolean, usageOnly = false): Promise<void> {
   await privacyReady;
   // Fence JS emission and abort outstanding relay requests before asynchronous
   // storage/SDK operations. No past events are replayed after an opt-in.
@@ -109,7 +115,9 @@ export async function savePrivacyChoice(analytics: boolean, advertising: boolean
       : { version: REDDIT_APPSFLYER_CONSENT_VERSION, owner: redditOwner, allowed: allowedReddit,
           generation: Crypto.randomUUID(), choiceAt: Date.now() }
     : undefined;
-  choice = { version: 1, analytics, advertising, openai: openai && !!owner,
+  choice = usageOnly
+    ? { ...(choice ?? { version: 1, advertising: false }), analytics }
+    : { version: 1, analytics, advertising, openai: openai && !!owner,
     openaiOwner: owner, openaiGeneration: Crypto.randomUUID(), openaiChoiceAt: Date.now(),
     ...(afChoice ? { appsFlyer: afChoice } : {}),
     ...(redditChoice ? { redditAppsFlyer: redditChoice } : {}) };
@@ -120,7 +128,7 @@ export async function savePrivacyChoice(analytics: boolean, advertising: boolean
     await AsyncStorage.removeItem(PRIVACY_KEY);
     await queueNative();
     await AsyncStorage.setItem(PRIVACY_KEY, JSON.stringify(choice));
-    if (!advertising) await AsyncStorage.multiRemove(["analytics_install_id_v1", "reddit_first_open_sent_v1"]);
+    if (!choice.advertising) await AsyncStorage.multiRemove(["analytics_install_id_v1", "reddit_first_open_sent_v1"]);
   } catch (error) {
     choice = { version: 1, analytics: false, advertising: false, openai: false,
       openaiOwner: owner, openaiGeneration: choice?.openaiGeneration, openaiChoiceAt: choice?.openaiChoiceAt,

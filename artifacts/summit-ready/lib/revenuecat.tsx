@@ -271,7 +271,7 @@ function useSubscriptionContext() {
               currency: typeof product?.currencyCode === "string" ? product.currencyCode.toUpperCase() : undefined,
             });
           }
-          await logAnalyticsEvent("subscription_purchase_verified", { tier: after.tier, plan });
+          await logAnalyticsEvent("subscription_access_confirmed", { tier: after.tier });
           if (before.tier === "expeditions" && after.training)
             await logAnalyticsEvent("expeditions_to_pro_upgrade", { tier: "pro" });
         });

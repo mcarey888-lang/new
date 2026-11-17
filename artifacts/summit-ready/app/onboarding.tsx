@@ -41,6 +41,7 @@ import { BASECAMP, HIT, SP, TYPE } from "@/constants/tokens";
 import { SREyebrow, SRPanel, SRSubPanel } from "@/components/ui";
 import { useApp } from "@/context/AppContext";
 import { logUsageMilestone, useScreenView } from "@/lib/analytics";
+import { privacyLoaded, privacySnapshot, saveUsagePrivacyChoice, subscribePrivacy } from "@/lib/privacy";
 import {
   BANK_NOTE, BANK_POINTS, COACH_BOUNDARY, COACH_DISCLAIMER, COACH_POINTS,
   INTENT_FOOTNOTE, ONBOARDING_INTENTS, ONBOARDING_PATHS, ONBOARDING_STEPS,
@@ -65,8 +66,29 @@ export default function OnboardingScreen() {
 
   const [index, setIndex] = useState(0);
   const [intent, setIntent] = useState<OnboardingIntent["id"] | null>(null);
+  const [, refreshPrivacy] = useState(0);
+  const [savingUsage, setSavingUsage] = useState(false);
+  const [usageError, setUsageError] = useState(false);
+  const savingUsageRef = useRef(false);
+  const visibleStep = useRef("welcome");
+  useEffect(() => subscribePrivacy(() => refreshPrivacy(n => n + 1)), []);
+
+  async function chooseUsage(allowed: boolean) {
+    if (savingUsageRef.current) return;
+    savingUsageRef.current = true;
+    setSavingUsage(true);
+    setUsageError(false);
+    try {
+      await saveUsagePrivacyChoice(allowed);
+      // This screen is visible NOW after consent; never replay earlier steps.
+      if (allowed && visibleStep.current === "welcome")
+        void logUsageMilestone("onboarding_step_viewed", { step: "welcome" });
+    } catch { setUsageError(true); }
+    finally { savingUsageRef.current = false; setSavingUsage(false); }
+  }
 
   const step = ONBOARDING_STEPS[index];
+  visibleStep.current = step.id;
   const total = ONBOARDING_STEPS.length;
   const first = index === 0;
   const last = index === total - 1;
@@ -147,6 +169,22 @@ export default function OnboardingScreen() {
           </Text>
           {step.lede ? <Text style={styles.lede}>{step.lede}</Text> : null}
         </Section>
+
+        {first && privacyLoaded() && (!privacySnapshot() || usageError) ? (
+          <SRPanel radius={10} style={styles.pathCard}>
+            <Text style={styles.pathTitle}>Help improve SummitReady?</Text>
+            <Text style={styles.pathCopy}>Optional usage analytics shows which screens and actions are useful. No names, emails, routes, location, fitness or coaching content. This does not allow advertising measurement. Use the app normally either way; change your choice in Account settings.</Text>
+            <View style={{ flexDirection: "row", gap: SP.sm, marginTop: SP.sm }}>
+              <Pressable accessibilityRole="button" disabled={savingUsage} onPress={() => void chooseUsage(true)} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: BASECAMP.accent, borderRadius: 8 }}>
+                <Text style={styles.pathTitle}>Allow usage analytics</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" disabled={savingUsage} onPress={() => void chooseUsage(false)} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: BASECAMP.accent, borderRadius: 8 }}>
+                <Text style={styles.pathTitle}>No thanks</Text>
+              </Pressable>
+            </View>
+            {usageError ? <Text accessibilityRole="alert" style={styles.pathCopy}>Could not save. Analytics stays off. Try again or continue without tracking.</Text> : null}
+          </SRPanel>
+        ) : null}
 
         {step.id === "paths" ? (
           <Section entering={enter(80)} style={styles.stack}>

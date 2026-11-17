@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { logAnalyticsEvent } from "@/lib/analytics";
+import { logAnalyticsEvent } from "./analytics";
+import { captureUsagePermission, usagePermissionCurrent } from "./privacy";
 
 const pending = new Set<string>();
 
@@ -9,11 +10,14 @@ export async function onceMembershipAnalytics(
   owner: string | null | undefined, event: string, identity: string,
   emit: () => Promise<unknown>,
 ) {
+  const permission = captureUsagePermission();
+  if (permission === null) return; // Never defer/replay a pre-consent action.
   const key = `membership_analytics_${owner ?? "guest"}_${event}_${identity}`;
   if (pending.has(key)) return;
   pending.add(key);
   try {
     if (await AsyncStorage.getItem(key)) return;
+    if (!usagePermissionCurrent(permission)) return;
     await emit();
     await AsyncStorage.setItem(key, "1");
   } catch {

@@ -43,6 +43,57 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true })));
 });
 describe("SDK and relay runtime consent (mock SDKs; no real measurement)", () => {
+  it("onboarding usage-only choices never widen or rewrite independent partner evidence", async () => {
+    const privacy = await import("../lib/privacy");
+    await privacy.savePrivacyChoice(false, false, false, "user_A", true, false);
+    const previous = privacy.privacySnapshot();
+    await privacy.saveUsagePrivacyChoice(true);
+    expect(privacy.privacySnapshot()).toEqual({ ...previous, analytics: true });
+    await privacy.saveUsagePrivacyChoice(false);
+    expect(privacy.privacySnapshot()).toEqual(previous);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("early refusal permits no events and grants no advertising purpose, including after restart", async () => {
+    const privacy = await import("../lib/privacy");
+    await privacy.saveUsagePrivacyChoice(false);
+    const analytics = await import("../lib/analytics");
+    await analytics.logAnalyticsEvent("membership_options_viewed");
+    expect(mock.sdk.logEvent).not.toHaveBeenCalled();
+    vi.resetModules();
+    const restored = await import("../lib/privacy"); await restored.privacyReady;
+    expect(restored.privacySnapshot()).toMatchObject({ analytics: false, advertising: false });
+    expect(restored.privacySnapshot()?.appsFlyer).toBeUndefined();
+  });
+  it("deduplicated client actions are not saved or replayed when observed before consent", async () => {
+    const privacy = await import("../lib/privacy"); await privacy.privacyReady;
+    const { onceMembershipAnalytics } = await import("../lib/membershipAnalytics");
+    const emit = vi.fn(async () => {});
+    await onceMembershipAnalytics("user_A", "client_action", "synthetic-identity", emit);
+    await privacy.saveUsagePrivacyChoice(true);
+    expect(emit).not.toHaveBeenCalled();
+    await onceMembershipAnalytics("user_A", "client_action", "synthetic-identity", emit);
+    await onceMembershipAnalytics("user_A", "client_action", "synthetic-identity", emit);
+    expect(emit).toHaveBeenCalledTimes(1);
+  });
+  it("usage-only storage failure stays denied across restart", async () => {
+    const privacy = await import("../lib/privacy");
+    mock.failWrite = true;
+    await expect(privacy.saveUsagePrivacyChoice(true)).rejects.toThrow();
+    expect(privacy.captureUsagePermission()).toBeNull();
+    vi.resetModules();
+    const restored = await import("../lib/privacy"); await restored.privacyReady;
+    expect(restored.captureUsagePermission()).toBeNull();
+  });
+  it("client commerce events expose only bounded action categories, never paid proof or raw content", async () => {
+    const privacy = await import("../lib/privacy"); await privacy.saveUsagePrivacyChoice(true);
+    const analytics = await import("../lib/analytics");
+    await analytics.logAnalyticsEvent("paywall_purchase_failed", {
+      tier: "pro", plan: "monthly", trigger: "private route", value: 19, currency: "GBP",
+      email: "synthetic@example.test", error: "nested private failure",
+    });
+    expect(mock.sdk.logEvent).toHaveBeenLastCalledWith("paywall_purchase_failed", { tier: "pro", plan: "monthly" });
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it("new Reddit AppsFlyer consent is independent, owner-scoped and revoked offline across restart", async () => {
     const privacy = await import("../lib/privacy");
     await privacy.savePrivacyChoice(false, true, false, "user_A", true);
