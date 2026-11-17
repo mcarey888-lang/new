@@ -1614,3 +1614,17 @@ mtime_ms = 1794939005616
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/44ab5ac0-3688-4825-8d7b-1c3c28d640af/5eec8ceb-af47-4fc9-9fff-503bd76338a7"
 storage_version_token = "1794939043716400"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "XUW8_gmmdS8_OC-FXqFtr"
+uri = "file://generated-artifacts/tracking-s2s/SummitReady-68d2fc00-COMPLETE-ANDROID-BUILD-INPUT-NATIVE-PATCHED-PRIVATE.zip"
+type = "unspecified"
+title = "Complete private Android build input — 68d2fc00 + native patch"
+description = "Exact reviewed source with the four reviewed native workspace changes already incorporated. Full lockfile, required workspace packages, assets, local plugins, Firebase client configuration, provenance and verified hashes. All advertising locks OFF. No build started."
+logical_id = "d51d497c-41c9-4146-9d12-56effa7de728"
+content_hash = "sha256:c0c11ce72bae71e629e6f8ff2e5c491513c767d62946e3584267ad1df675ec5d"
+size = 38199493
+mtime_ms = 1794939881437
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/d51d497c-41c9-4146-9d12-56effa7de728/a703bc1f-151c-4667-8958-2289c4fe02fc"
+storage_version_token = "1794939921320767"
+content_type = "application/octet-stream"
