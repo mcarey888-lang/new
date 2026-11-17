@@ -1558,3 +1558,31 @@ mtime_ms = 1794494221128
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/8f831b32-3129-4756-b088-a233a1cdbe3c/22f3ba5c-03df-4d1c-a068-9abd97b648cd"
 storage_version_token = "1794494238279366"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "5godTZSOlXWyI7OPE6V22"
+uri = "file://generated-artifacts/tracking-journey/SummitReady-e600f290-TRACKING-JOURNEY-PRIVATE-DELTA.zip"
+type = "unspecified"
+title = "Private tracking review — e600f290"
+description = "Before/after source, unified diff, original commit/tree, per-file hashes, retained synthetic test receipts and the unapplied full-workspace native patch. No credentials or customer data."
+logical_id = "88f1d9cf-f4b7-41dd-bb84-3670a0017195"
+content_hash = "sha256:b0b69f82893d093c93746dab8f953625049fbfe534be304bdd442508797fc7f5"
+size = 434731
+mtime_ms = 1794924671112
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/88f1d9cf-f4b7-41dd-bb84-3670a0017195/fc9f1201-5299-46e8-b07b-241ed6df9a50"
+storage_version_token = "1794924765035551"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "tkgHbbKtAbUtmUdbi3mGm"
+uri = "file://generated-artifacts/tracking-journey/SummitReady-e600f290-COMPLETE-MOBILE-API-SOURCE-PRIVATE.zip"
+type = "unspecified"
+title = "Private complete mobile/API source — e600f290"
+description = "Exact original mobile/API/shared-library source, full workspace lock, matching Firebase client configuration and prepared native patch. Signing/server credentials excluded. No build or deployment performed."
+logical_id = "6194c117-6dec-45b0-b85a-9f478f80d201"
+content_hash = "sha256:8756c298448ba8e2a69cb923428fffc7173598144c661dd90cc50f90015f4aad"
+size = 36295003
+mtime_ms = 1794924674328
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/6194c117-6dec-45b0-b85a-9f478f80d201/ccf73d30-b820-48fc-b169-013e7944c0b3"
+storage_version_token = "1794924767001075"
+content_type = "application/octet-stream"
