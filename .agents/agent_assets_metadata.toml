@@ -1600,3 +1600,17 @@ mtime_ms = 1794935145476
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/7b55db29-f9da-4a13-9be4-b7eed07791fe/927c7842-1fd4-4632-a31f-b8d8c07a56ff"
 storage_version_token = "1794935168235926"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "BB2BtoB1sglJMUXAZb3Gu"
+uri = "file://generated-artifacts/tracking-s2s/SummitReady-68d2fc00-S2S-INTERNAL-PRIVATE-DELTA.zip"
+type = "unspecified"
+title = "Private Android tracking review — 68d2fc00"
+description = "Before/after source, exact original revision/tree, 76 hashed entries, 209 passing synthetic checks, prepared-only native workspace patch and phone checklist. Advertising remains OFF; no build or deployment."
+logical_id = "44ab5ac0-3688-4825-8d7b-1c3c28d640af"
+content_hash = "sha256:de3baa02ce37c1caffded232e389f52200f85ca90725e9865f54ff83f6377b59"
+size = 526742
+mtime_ms = 1794939005616
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/44ab5ac0-3688-4825-8d7b-1c3c28d640af/5eec8ceb-af47-4fc9-9fff-503bd76338a7"
+storage_version_token = "1794939043716400"
+content_type = "application/octet-stream"
