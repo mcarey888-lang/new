@@ -1,5 +1,10 @@
 import { parseAppsFlyerChoice } from "./appsFlyerPolicy";
 import { parseRedditAppsFlyerChoice } from "./redditAppsFlyerConsent";
+import type { AppsFlyerChoice } from "./appsFlyerPolicy";
+import type { RedditAppsFlyerChoice } from "./redditAppsFlyerConsent";
+
+export type MeasurementPartner = "openai" | "reddit";
+export type PartnerChoice = AppsFlyerChoice | RedditAppsFlyerChoice;
 
 /** Purpose-specific, owner-bound preparation. No SDK, routing switch or delivery.
  * Return explicit denials too, so the caller can propagate withdrawals.
@@ -16,4 +21,16 @@ export function partnerChoicesForOwner(
     openai: valid(openai) ? openai : undefined,
     reddit: valid(reddit) ? reddit : undefined,
   };
+}
+
+/** Parsers deliberately return validated COPIES. Object identity is not a
+ * consent fence. Compare the whole purpose/owner/generation/decision instead. */
+export function partnerChoiceCurrent(
+  input: Parameters<typeof partnerChoicesForOwner>[0], owner: string | null,
+  partner: MeasurementPartner, expected: PartnerChoice | undefined, now: number,
+) {
+  const actual = partnerChoicesForOwner(input, owner, now)[partner];
+  return !!expected && !!actual && actual.version === expected.version &&
+    actual.owner === expected.owner && actual.allowed === expected.allowed &&
+    actual.generation === expected.generation && actual.choiceAt === expected.choiceAt;
 }

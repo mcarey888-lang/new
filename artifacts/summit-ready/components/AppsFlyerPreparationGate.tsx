@@ -9,7 +9,8 @@ import { nativeAnalyticsAvailable } from "@/lib/nativeAnalyticsAvailable";
 import { privacyReady, privacySnapshot, privacyChoiceSettled, subscribePrivacy } from "@/lib/privacy";
 import { requestAppsFlyerAuthorization } from "@/lib/appsFlyerDelivery";
 import { loadAppsFlyerAndroid } from "@/lib/appsFlyerAndroid";
-import { partnerChoicesForOwner } from "../utils/partnerMeasurementChoices";
+import { partnerChoicesForOwner, partnerChoiceCurrent } from "../utils/partnerMeasurementChoices";
+import { createPartnerWithdrawalSync } from "../lib/partnerMeasurementWithdrawal";
 
 const JOURNAL = "summitready_appsflyer_quarantine_v1";
 /** The source lock returns before journal/native/network observers. The
@@ -23,6 +24,20 @@ export function AppsFlyerPreparationGate({ children }: { children: React.ReactNo
   useEffect(() => {
     if (!APPSFLYER_RELEASE_VERIFIED || Platform.OS !== "android" || !nativeAnalyticsAvailable()) return;
     let active = true, online = false;
+    const withdrawals = createPartnerWithdrawalSync({
+      now: Date.now, token: () => getToken(),
+      state: () => ({ owner: active ? latest.current : null, online,
+        settled: privacyChoiceSettled(), snapshot: privacySnapshot() }),
+      post: async (partner, body, token, signal) => {
+        const api = await import("@workspace/api-client-react");
+        if (signal.aborted) throw new Error("Optional request cancelled");
+        const options = { signal, redirect: "error" as const,
+          headers: { Authorization: `Bearer ${token}` } };
+        return partner === "openai"
+          ? api.confirmAppsFlyerMeasurement({ ...body, consentVersion: "appsflyer-openai-android-v1" }, options)
+          : api.confirmRedditMeasurement({ ...body, consentVersion: "reddit-android-v1" }, options);
+      },
+    });
     const authorize: Parameters<typeof createAppsFlyerPreparation>[0]["authorize"] = async context => {
       const [api, app] = await Promise.all([import("@workspace/api-client-react"), import("expo-application")]);
       return requestAppsFlyerAuthorization(context, {
@@ -51,18 +66,14 @@ export function AppsFlyerPreparationGate({ children }: { children: React.ReactNo
       // the OpenAI endpoint; Reddit delivery remains unimplemented/source-off.
       const choice = privacyChoiceSettled()
         ? partnerChoicesForOwner(privacySnapshot(), owner, Date.now()).openai : undefined;
-      // Withdrawal must reach the authenticated server even when the SDK is
-      // quarantined. Offline choices remain in the existing privacy store.
-      if (online && choice?.owner === owner && choice.allowed === false) {
-        const request = new AbortController();
-        void authorize?.({ owner: owner!, choice, uid: "", signal: request.signal,
-          current: () => active && latest.current === owner && privacySnapshot()?.appsFlyer === choice });
-      }
+      // Independent denial-only routes still work after native quarantine.
+      // Offline choices stay local; grants are NEVER sent through this helper.
+      withdrawals.reconcile();
       void controller.reconcile({
         owner, choice,
         online, androidInstalled: Platform.OS === "android" && nativeAnalyticsAvailable(),
         current: () => active && latest.current === owner && privacyChoiceSettled() &&
-          privacySnapshot()?.appsFlyer === choice,
+          partnerChoiceCurrent(privacySnapshot(), owner, "openai", choice, Date.now()),
       });
     };
     const unsubscribe = subscribePrivacy(reconcile);
@@ -73,7 +84,7 @@ export function AppsFlyerPreparationGate({ children }: { children: React.ReactNo
     const foreground = AppState.addEventListener("change", state => {
       if (state === "active") reconcile();
     });
-    return () => { active = false; controller.revoke(); unsubscribe(); network(); foreground.remove(); };
+    return () => { active = false; withdrawals.dispose(); controller.revoke(); unsubscribe(); network(); foreground.remove(); };
   }, [owner, getToken]);
   return <>{children}</>;
 }
