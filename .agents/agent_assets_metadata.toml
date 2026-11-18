@@ -1628,3 +1628,17 @@ mtime_ms = 1794939881437
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/d51d497c-41c9-4146-9d12-56effa7de728/a703bc1f-151c-4667-8958-2289c4fe02fc"
 storage_version_token = "1794939921320767"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "_xI3pgnM3QAji0EUSEsVv"
+uri = "file://generated-artifacts/ads-dashboard-journey/SummitReady-14dc1492-PRIVATE-ADS-DASHBOARD-REVIEW.zip"
+type = "unspecified"
+title = "Private Ads dashboard source review — 14dc1492"
+description = "Dashboard-only before/after source, Git patch, per-file hashes and synthetic test receipts."
+logical_id = "b110cd71-358d-4089-8413-fc66608cf264"
+content_hash = "sha256:43935152f36f226d8cd77c6d356fb81d4a5047738a16d6b75dfc8cd1c16654f0"
+size = 42449
+mtime_ms = 1795016104471
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/b110cd71-358d-4089-8413-fc66608cf264/42013a2a-e43b-4a02-8056-29deaefccafe"
+storage_version_token = "1795016111487191"
+content_type = "application/octet-stream"
