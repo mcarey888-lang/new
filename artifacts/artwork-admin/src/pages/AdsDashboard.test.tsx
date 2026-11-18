@@ -37,6 +37,12 @@ const unlockFixture = () => {
   f.storage.set("summitready-admin-key", "synthetic-owner-credential");
   f.diagnostic = { isSuccess: true, isError: false, data: {}, error: null };
 };
+async function importReport(tree: ReturnType<typeof create>, value: string) {
+  await act(async () => tree.root.findByProps({ type: "checkbox" }).props.onChange({ target: { checked: true } }));
+  await act(async () => tree.root.findByProps({ type: "file" }).props.onChange({
+    target: { files: [{ name: "synthetic.json", size: value.length, text: async () => value }] },
+  }));
+}
 describe("actual owner Ads page with synthetic diagnostic boundary, no network", () => {
   it("stays locked without actual diagnostic success and never places the key in cache identity", async () => {
     f.storage.set("summitready-admin-key", "synthetic-owner-credential");
@@ -73,6 +79,53 @@ describe("actual owner Ads page with synthetic diagnostic boundary, no network",
     await act(async () => { resolve(report); await upload!; });
     expect(text(tree)).not.toContain("PRIVATE AGGREGATE LABEL"); expect(f.storage.size).toBe(0);
     expect(f.cancel).toHaveBeenCalled(); expect(f.remove).toHaveBeenCalled();
+    await act(async () => tree.unmount());
+  });
+  it("renders cost order with no rank for missing spend, zero payers or frozen early reports", async () => {
+    unlockFixture(); let tree!: ReturnType<typeof create>;
+    await act(async () => { tree = create(<AdsDashboard />); });
+    const [base] = JSON.parse(report).snapshots;
+    const paid = (id: string, spendGBP: number | null, payers: number, early = false) => ({
+      ...base, id, campaignId: id, spendGBP, verifiedFirstPayingSubscribers: payers,
+      paidEvidence: "server_receipt_aggregate", evidenceRef: "Synthetic receipt aggregate",
+      coverage: "complete", reportingDelayHours: 24,
+      sourceUpdatedAt: early ? "2025-01-03T23:59:59Z" : base.sourceUpdatedAt,
+    });
+    await importReport(tree, JSON.stringify({ version: 1, snapshots: [
+      paid("high-count", 100, 4), paid("low-cost", 10, 1), paid("no-spend", null, 2),
+      paid("verified-zero", 0, 0), paid("early", 1, 1, true),
+    ] }));
+    const rows = tree.root.findAll(node => node.type === "tr" && node.props["data-testid"]?.startsWith("row-ad-"));
+    expect(rows.slice(0, 2).map(node => node.props["data-testid"])).toEqual(["row-ad-low-cost", "row-ad-high-count"]);
+    const rank = (id: string) => tree.root.findByProps({ "data-testid": `rank-${id}` }).children;
+    expect(rank("low-cost")).toEqual(["1"]);
+    for (const id of ["no-spend", "verified-zero", "early"]) expect(rank(id)).toEqual(["—"]);
+    expect(text(tree)).toContain("Source needs an update after the reporting delay");
+    await act(async () => tree.unmount());
+  });
+  it("keeps app-wide and attributed stages distinct, including onboarding completion variants and unavailable versus zero", async () => {
+    unlockFixture(); let tree!: ReturnType<typeof create>;
+    await act(async () => { tree = create(<AdsDashboard />); });
+    const [base] = JSON.parse(report).snapshots;
+    const account = (count: number) => ({ count, unit: "distinct_accounts" });
+    const install = (count: number) => ({ count, unit: "distinct_installations" });
+    await importReport(tree, JSON.stringify({ version: 1, snapshots: [{ ...base, reportedInstalls: 0,
+      attributedJourney: { evidenceRef: "Synthetic ad dedup evidence", stages: { newRegistrations: account(2) } } }],
+      consentedAppWideJourney: { evidenceRef: "Synthetic app dedup evidence", startDate: "2025-01-01", endDate: "2025-01-03",
+        sourceLabel: base.sourceLabel, sourceUpdatedAt: base.sourceUpdatedAt, reviewedAt: base.reviewedAt,
+        stages: { firstOpens: install(8), onboardingStep1: install(7), onboardingTourCompleted: install(4),
+          legacyModeSelectionCompleted: install(1), newRegistrations: account(3), returningSignIns: account(0),
+          pricingViewed: account(6), checkoutStarted: account(1), checkoutCancelled: account(0) } },
+    }));
+    const stage = (id: string) => tree.root.findAllByProps({ "data-testid": `journey-${id}` });
+    expect(stage("newRegistrations").map(node => node.children)).toEqual([["3 distinct accounts"], ["2 distinct accounts"]]);
+    expect(stage("onboardingTourCompleted")[0].children).toEqual(["4 distinct installs"]);
+    expect(stage("legacyModeSelectionCompleted")[0].children).toEqual(["1 distinct installs"]);
+    expect(stage("returningSignIns")[0].children).toEqual(["0 distinct accounts"]);
+    expect(stage("checkoutFailed")[0].findByType("em").children).toEqual(["Unavailable"]);
+    for (const label of ["Not attributed to ads", "Ad-attributed journey", "Onboarding can precede sign-in",
+      "Reported downloads / installs", "Checkout started", "Checkout cancelled", "First paid (gross)"])
+      expect(text(tree)).toContain(label);
     await act(async () => tree.unmount());
   });
 });

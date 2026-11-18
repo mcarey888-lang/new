@@ -4,7 +4,8 @@ import { useGetOpenaiMeasurementDiagnostic, getGetOpenaiMeasurementDiagnosticQue
 import { Download, FileUp, Lock, ShieldCheck, AlertTriangle } from "lucide-react";
 import { ArtworkAdminHeader } from "@/components/ArtworkAdminHeader";
 import { adminKeyHeader } from "@/lib/adminKey";
-import { adMetrics, comparisonGroup, parseAdReport, sortAdReports, type AdSnapshot, type AdSort } from "@/lib/adsReporting";
+import { adMetrics, comparisonGroup, journeyStagesKeys, parseAdDashboardReport, sortAdReports, type AdSnapshot, type AdSort } from "@/lib/adsReporting";
+import { AdsJourneyStages } from "@/components/AdsJourneyStages";
 
 const KEY_STORAGE = "summitready-admin-key";
 const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
@@ -18,11 +19,12 @@ const EVIDENCE: Record<AdSnapshot["paidEvidence"], string> = {
   provider_verified_aggregate: "Provider-verified aggregate",
 };
 const SORTS: Array<{ value: AdSort; label: string }> = [
-  { value: "paid", label: "Verified first paying subscribers (rankable only)" },
+  { value: "paid", label: "Cost per first paying subscriber (lowest first)" },
   { value: "clickCost", label: "Cost per click (lowest first)" },
   { value: "installCost", label: "Cost per reported install (lowest first)" },
 ];
 
+const blankStages = Object.fromEntries(journeyStagesKeys().map(key => [key, null]));
 const TEMPLATE = {
   version: 1,
   snapshots: [{
@@ -34,7 +36,14 @@ const TEMPLATE = {
     attributionWindow: "Replace with platform attribution window", source: "reviewed_snapshot",
     sourceLabel: "Replace with export label", sourceUpdatedAt: "2025-01-08T09:00:00Z", reviewedAt: "2025-01-08T10:00:00Z",
     coverage: "unknown", reportingDelayHours: null,
+    attributedJourney: { evidenceRef: "Replace with reviewed attribution evidence or omit this section", stages: blankStages },
   }],
+  consentedAppWideJourney: {
+    startDate: "2025-01-01", endDate: "2025-01-07",
+    sourceLabel: "Replace with consented app usage export label or omit this section",
+    sourceUpdatedAt: "2025-01-08T09:00:00Z", reviewedAt: "2025-01-08T10:00:00Z",
+    evidenceRef: "Replace with reviewed deduplication evidence", stages: blankStages,
+  },
 };
 
 function U() { return <span className="text-muted-foreground italic">Unavailable</span>; }
@@ -50,8 +59,8 @@ export default function AdsDashboard() {
   const queryClient = useQueryClient();
   const [draftKey, setDraftKey] = useState(() => sessionStorage.getItem(KEY_STORAGE) ?? "");
   const [activeKey, setActiveKey] = useState(() => sessionStorage.getItem(KEY_STORAGE) ?? "");
-  const [rows, setRows] = useState<AdSnapshot[] | null>(null);
-  const [reportName, setReportName] = useState("");
+  const [report, setReport] = useState<ReturnType<typeof parseAdDashboardReport> | null>(null);
+  const rows = report?.snapshots;
   const [reviewed, setReviewed] = useState(false);
   const [importError, setImportError] = useState("");
   const [sort, setSort] = useState<AdSort>("paid");
@@ -69,28 +78,28 @@ export default function AdsDashboard() {
   const access = useRef(unlocked); access.current = unlocked;
   useEffect(() => () => { epoch.current++; }, []);
 
-  const clearPrivate = () => {
+  const clearReport = () => {
     epoch.current++;
-    setRows(null); setReportName(""); setGroup(""); setReviewed(false); setImportError("");
-    queryClient.removeQueries({ queryKey: getGetOpenaiMeasurementDiagnosticQueryKey() });
+    setReport(null); setGroup(""); setReviewed(false); setImportError("");
   };
 
   useEffect(() => {
-    if (diag.isError) { epoch.current++; setRows(null); setReportName(""); setGroup(""); }
+    if (diag.isError) clearReport();
   }, [diag.isError]);
 
   const lock = () => {
     sessionStorage.removeItem(KEY_STORAGE);
     void queryClient.cancelQueries({ queryKey: getGetOpenaiMeasurementDiagnosticQueryKey() });
     setActiveKey(""); setDraftKey("");
-    clearPrivate();
+    clearReport();
+    queryClient.removeQueries({ queryKey: getGetOpenaiMeasurementDiagnosticQueryKey() });
   };
 
   const unlock = (e: FormEvent) => {
     e.preventDefault();
     const k = draftKey.trim();
     if (!k) return;
-    clearPrivate(); setAuthScope(crypto.randomUUID());
+    clearReport(); setAuthScope(crypto.randomUUID());
     queryClient.removeQueries({ queryKey: getGetOpenaiMeasurementDiagnosticQueryKey() });
     sessionStorage.setItem(KEY_STORAGE, k);
     setActiveKey(k);
@@ -103,10 +112,10 @@ export default function AdsDashboard() {
     if (file.size > 1_000_000) { setImportError("Report exceeds 1 MB"); return; }
     const ticket = epoch.current;
     try {
-      const parsed = parseAdReport(await file.text(), reviewed);
+      const parsed = parseAdDashboardReport(await file.text(), reviewed);
       if (ticket !== epoch.current || !access.current) return;
-      setRows(parsed); setReportName(file.name);
-      const groups = Array.from(new Set(parsed.map(comparisonGroup)));
+      setReport(parsed);
+      const groups = Array.from(new Set(parsed.snapshots.map(comparisonGroup)));
       setGroup(groups[0] ?? ""); setSort("paid"); setReviewed(false);
     } catch (err) {
       if (ticket !== epoch.current || !access.current) return;
@@ -126,7 +135,7 @@ export default function AdsDashboard() {
 
   const groups = useMemo(() => (rows ? Array.from(new Set(rows.map(comparisonGroup))) : []), [rows]);
   const now = Date.now();
-  const sorted = useMemo(() => (rows && group ? sortAdReports(rows, sort, group) : []), [rows, group, sort]);
+  const sorted = rows && group ? sortAdReports(rows, sort, group, now) : [];
 
   const authError = diag.isError
     ? (() => {
@@ -152,7 +161,8 @@ export default function AdsDashboard() {
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
         {unlocked && <p className="text-sm text-muted-foreground">
           Snapshots are owner-reviewed aggregate claims, not live feeds or independently validated totals.
-          Paid evidence must count first genuine charges, excluding trials, free access and ordinary renewals.
+          Paid evidence must count genuine first charges only: no access activations, trials, test purchases,
+          restores, renewals or complimentary reviewer access.
           First gross paid subscriptions are not net revenue after refunds. Never upload customer records or credentials.
         </p>}
         <section>
@@ -205,7 +215,7 @@ export default function AdsDashboard() {
                     className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-secondary">
                     <Download className="h-4 w-4" aria-hidden="true" /> Download blank template
                   </button>
-                  {rows ? <button type="button" onClick={() => { setRows(null); setGroup(""); setReportName(""); }} className="rounded-md px-3 py-2 text-sm text-muted-foreground hover:text-foreground" data-testid="button-clear-report">Clear report</button> : null}
+                  {report ? <button type="button" onClick={clearReport} className="rounded-md px-3 py-2 text-sm text-muted-foreground hover:text-foreground" data-testid="button-clear-report">Clear report</button> : null}
                 </div>
                 {importError ? <p role="alert" className="mt-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm" data-testid="status-import-error">Import rejected: {importError}</p> : null}
               </div>
@@ -216,17 +226,35 @@ export default function AdsDashboard() {
               </div>
             </section>
 
-            {!rows ? (
+            {report && (
+              <section className="rounded-lg border border-border bg-card p-5" aria-labelledby="app-wide-journey">
+                <h3 id="app-wide-journey" className="font-semibold">Consented app-wide journey</h3>
+                <p className="text-sm text-muted-foreground">Not attributed to ads. Downloads and verified first payments are shown separately in the ad snapshots when evidenced.</p>
+                {report.consentedAppWideJourney ? (
+                  <>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      {report.consentedAppWideJourney.startDate} to {report.consentedAppWideJourney.endDate} · {report.consentedAppWideJourney.sourceLabel} · {report.consentedAppWideJourney.evidenceRef}
+                      {" · Updated "}{dt.format(new Date(report.consentedAppWideJourney.sourceUpdatedAt))}
+                      {" · reviewed "}{dt.format(new Date(report.consentedAppWideJourney.reviewedAt))}
+                    </p>
+                    <AdsJourneyStages journey={report.consentedAppWideJourney} includeFirstOpens />
+                  </>
+                ) : <p className="mt-2 text-sm">App-wide observations: <U /></p>}
+              </section>
+            )}
+            {!report ? (
               <section className="rounded-lg border border-dashed border-border p-10 text-center" data-testid="status-empty">
                 <p className="font-medium">No report loaded</p>
                 <p className="mt-1 text-sm text-muted-foreground">Import a reviewed aggregate snapshot to compare campaigns or ads. No example figures are shown.</p>
               </section>
+            ) : !rows?.length ? (
+              <p className="text-sm">Ad-attributed snapshots: <U /></p>
             ) : (
               <section className="space-y-4" aria-labelledby="ads-compare-title">
                 <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                   <div>
                     <h3 id="ads-compare-title" className="font-semibold">Comparison</h3>
-                    <p className="text-xs text-muted-foreground" data-testid="text-report-name">{reportName} · {rows.length} snapshots · {groups.length} comparison group{groups.length === 1 ? "" : "s"}</p>
+                    <p className="text-xs text-muted-foreground" data-testid="text-report-name">{rows.length} ad snapshots · {groups.length} comparison group{groups.length === 1 ? "" : "s"}</p>
                   </div>
                   <div className="flex flex-col gap-3 sm:flex-row">
                     <label className="text-xs text-muted-foreground">Comparison group (same level, period and attribution window)
@@ -243,7 +271,7 @@ export default function AdsDashboard() {
                     </label>
                   </div>
                 </div>
-                <p className="text-xs text-muted-foreground">Rows are never summed across campaign and ad levels. Unavailable values sort last. {sort !== "paid" ? "Cost sorts rank spend efficiency only, not paying outcomes." : "Only settled, complete, evidence-backed rows rank by paid outcomes."}</p>
+                <p className="text-xs text-muted-foreground">Ad snapshots are never summed across campaign and ad levels. Unavailable values sort last. {sort !== "paid" ? "This sort ranks click or install cost, not paying outcomes." : "Paid cost ranking requires verified first charges, known spend, complete coverage and a source update reviewed after the reporting delay."}</p>
 
                 <div className="overflow-x-auto rounded-lg border border-border">
                   <table className="w-full min-w-[1000px] text-sm">
@@ -254,7 +282,7 @@ export default function AdsDashboard() {
                         <th scope="col" className="px-3 py-2 text-right">Spend</th>
                         <th scope="col" className="px-3 py-2 text-right">Clicks</th>
                         <th scope="col" className="px-3 py-2 text-right">CPC</th>
-                        <th scope="col" className="px-3 py-2 text-right">Reported installs</th>
+                        <th scope="col" className="px-3 py-2 text-right">Reported downloads / installs</th>
                         <th scope="col" className="px-3 py-2 text-right">CPI</th>
                         <th scope="col" className="px-3 py-2 text-right">First opens</th>
                         <th scope="col" className="px-3 py-2 text-right">First paid (gross)</th>
@@ -265,13 +293,19 @@ export default function AdsDashboard() {
                     <tbody>
                       {sorted.map((s, i) => {
                         const m = adMetrics(s, now);
+                        const rankValue = sort === "paid" ? m.costPerPayingSubscriber : m[sort];
                         return (
                           <tr key={s.id} className="border-t border-border align-top" data-testid={`row-ad-${s.id}`}>
-                            <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{i + 1}</td>
+                            <td className="px-3 py-2 font-mono text-xs text-muted-foreground" data-testid={`rank-${s.id}`}>{rankValue === null ? "—" : i + 1}</td>
                             <td className="px-3 py-2">
                               <div className="text-xs text-primary">{PLATFORM[s.platform]}</div>
                               <div className="font-medium">{s.level === "ad" ? s.adName : s.campaignName}</div>
                               {s.level === "ad" ? <div className="text-xs text-muted-foreground">in {s.campaignName}</div> : null}
+                              <details className="mt-2 text-xs">
+                                <summary className="cursor-pointer text-primary" data-testid={`toggle-journey-${s.id}`}>Ad-attributed journey</summary>
+                                {s.attributedJourney && <p className="mt-2">Evidence: {s.attributedJourney.evidenceRef}</p>}
+                                <AdsJourneyStages journey={s.attributedJourney} />
+                              </details>
                             </td>
                             <td className="px-3 py-2 text-right font-mono tabular-nums">{fmtG(s.spendGBP)}</td>
                             <td className="px-3 py-2 text-right font-mono tabular-nums">{fmtN(s.clicks)}</td>
@@ -286,7 +320,7 @@ export default function AdsDashboard() {
                               <div className="text-muted-foreground">{s.sourceLabel} · coverage {s.coverage} · delay {s.reportingDelayHours === null ? "unavailable" : `${s.reportingDelayHours}h`}</div>
                               <div className="text-muted-foreground">Updated {dt.format(new Date(s.sourceUpdatedAt))} · reviewed {dt.format(new Date(s.reviewedAt))}</div>
                               {m.paidRankable ? (
-                                <div className="mt-1 text-primary">Paid-rankable</div>
+                                <div className="mt-1 text-primary">Eligible for paid cost ranking</div>
                               ) : (
                                 <ul className="mt-1 list-disc pl-4 text-amber-400" aria-label="Not paid-rankable because">
                                   {m.reasons.map((r) => <li key={r}>{r}</li>)}
