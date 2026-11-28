@@ -1642,3 +1642,31 @@ mtime_ms = 1795016104471
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/b110cd71-358d-4089-8413-fc66608cf264/42013a2a-e43b-4a02-8056-29deaefccafe"
 storage_version_token = "1795016111487191"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "JU_FPQR08k3N3px6mrBzk"
+uri = "file://generated-artifacts/ios-rejection/SummitReady-31dfb6b8-PRIVATE-IOS-REVIEW.zip"
+type = "unspecified"
+title = "iOS fixes — private review evidence"
+description = "Exact before/after source, unified patch, hashes and 40-test receipts. Candidate 31dfb6b8. SHA-256 0ce963a3115cb9f8cb0ce0f6a477d39cdf99b142eb9881216dc611af7f7e66ed."
+logical_id = "9b8dfd25-d75d-41a6-84e2-afcd0069b574"
+content_hash = "sha256:0ce963a3115cb9f8cb0ce0f6a477d39cdf99b142eb9881216dc611af7f7e66ed"
+size = 81162
+mtime_ms = 1795825551514
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/9b8dfd25-d75d-41a6-84e2-afcd0069b574/8c037877-d58f-4c53-b876-56c669060bd1"
+storage_version_token = "1795825567941577"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "YUBXerZ4hOWlgADEm_Tt_"
+uri = "file://generated-artifacts/ios-rejection/SummitReady-31dfb6b8-PRIVATE-IOS-FULL-SOURCE.zip"
+type = "unspecified"
+title = "iOS candidate — complete private source"
+description = "Exact candidate plus mobile workspace dependencies, assets, original lockfile and public build configuration. 702 verified manifest entries; no signing credentials, environment files or customer data. No build started."
+logical_id = "5d66ff55-f297-4ace-8086-6019a144543c"
+content_hash = "sha256:07e5cbcdfb1853811d1c253fe4f74e3b65afdc888b2e80e0a1a8f2cd2c4aac74"
+size = 35138728
+mtime_ms = 1795825553370
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/5d66ff55-f297-4ace-8086-6019a144543c/fd39b0ac-e2f3-433e-a1c2-ad734df56026"
+storage_version_token = "1795825569765883"
+content_type = "application/octet-stream"
