@@ -1,0 +1,232 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { runInNewContext } from "node:vm";
+import { execFileSync } from "node:child_process";
+import ts from "typescript";
+import React, { act } from "react";
+import { create } from "react-test-renderer";
+import { describe, it, expect, vi } from "vitest";
+import { activateAppleSession, appleFailureMessage, appleMissingProfile, type AppleFlowResult } from "./iosAppleFlow";
+
+const require = createRequire(import.meta.url);
+const app = join(import.meta.dirname, "..");
+// Actual pinned SDK implementation, substituting only native APIs/resources.
+function nativeSDK(firstTime = false, missing = false) {
+  const signIn = { status: null as string | null, createdSessionId: null as string | null,
+    firstFactorVerification: { status: firstTime ? "transferable" : "verified" },
+    create: vi.fn(async (_params: unknown) => { signIn.status = firstTime ? "needs_identifier" : "complete";
+      signIn.createdSessionId = firstTime ? null : "synthetic-session"; }) };
+  const signUp = { status: null as string | null, createdSessionId: null as string | null,
+    missingFields: [] as string[], unverifiedFields: [] as string[],
+    create: vi.fn(async () => { signUp.status = missing ? "missing_requirements" : "complete";
+      signUp.missingFields = missing ? ["firstName"] : [];
+      signUp.createdSessionId = missing ? null : "synthetic-new-session"; }) };
+  const setActive = vi.fn(async () => {});
+  const apple = { isAvailableAsync: vi.fn(async () => true),
+    signInAsync: vi.fn(async (_params: unknown) => ({ identityToken: "synthetic-token", email: null, fullName: null })),
+    AppleAuthenticationScope: { EMAIL: 1, FULL_NAME: 0 } };
+  const source = readFileSync(join(app, "node_modules/@clerk/expo/dist/hooks/useSignInWithApple.ios.js"), "utf8")
+    .replace('import("expo-apple-authentication")', "Promise.resolve(apple)")
+    .replace('import("expo-crypto")', "Promise.resolve(crypto)");
+  const module = { exports: {} as any };
+  runInNewContext(source, { module, exports: module.exports, apple, crypto: { randomUUID: () => "synthetic-nonce" },
+    require: (id: string) => id === "@clerk/react/legacy" ? {
+      useSignIn: () => ({ signIn, setActive, isLoaded: true }), useSignUp: () => ({ signUp, isLoaded: true }),
+    } : { errorThrower: { throw: (message: string) => { throw new Error(message); } } },
+  });
+  return { ...module.exports.useSignInWithApple(), signIn, signUp, setActive, apple };
+}
+describe("installed SDK iOS Apple path with synthetic native/Clerk boundaries", () => {
+  it.each([false, true])("forwards nonce and token, correctly transfers firstTime=%s without requiring Apple name/email again", async firstTime => {
+    const f = nativeSDK(firstTime);
+    const result = await f.startAppleAuthenticationFlow();
+    expect(f.apple.signInAsync).toHaveBeenCalledWith(expect.objectContaining({ nonce: "synthetic-nonce" }));
+    expect(f.signIn.create).toHaveBeenCalledWith({ strategy: "oauth_token_apple", token: "synthetic-token" });
+    expect(f.signUp.create).toHaveBeenCalledTimes(firstTime ? 1 : 0);
+    expect(await activateAppleSession(result)).toBe(firstTime ? "sign_up" : "login");
+    expect(f.setActive).toHaveBeenCalledOnce();
+  });
+  it("returns missing required profile fields rather than pretending to have a session", async () => {
+    const result = await nativeSDK(true, true).startAppleAuthenticationFlow();
+    expect(appleMissingProfile(result)).toEqual(["firstName"]);
+    expect(await activateAppleSession(result)).toBeNull();
+  });
+  it("native cancellation has no session and makes no token/provider request", async () => {
+    const f = nativeSDK(); f.apple.signInAsync.mockRejectedValueOnce({ code: "ERR_REQUEST_CANCELED" });
+    expect((await f.startAppleAuthenticationFlow()).createdSessionId).toBeNull();
+    expect(f.signIn.create).not.toHaveBeenCalled();
+  });
+  it("private relay email remains opaque to our app: only the Apple token is forwarded", async () => {
+    const f = nativeSDK(true);
+    f.apple.signInAsync.mockResolvedValueOnce({ identityToken: "synthetic-relay-token",
+      email: "synthetic@privaterelay.appleid.com", fullName: null } as any);
+    await f.startAppleAuthenticationFlow();
+    expect(f.signIn.create).toHaveBeenCalledExactlyOnceWith({ strategy: "oauth_token_apple", token: "synthetic-relay-token" });
+    expect(f.signUp.create).toHaveBeenCalledWith({ transfer: true, unsafeMetadata: undefined });
+  });
+  it("proves why the former new-account status check misses a transferable Apple attempt", async () => {
+    const source = readFileSync(join(app, "app/(auth)/sign-in.tsx"), "utf8");
+    const file = ts.createSourceFile("screen.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    let callback = "";
+    function visit(node: ts.Node) {
+      if (ts.isVariableDeclaration(node) && node.name.getText(file) === "handleApple" &&
+          node.initializer && ts.isCallExpression(node.initializer))
+        callback = node.initializer.arguments[0].getText(file);
+      ts.forEachChild(node, visit);
+    }
+    visit(file); expect(callback).not.toBe("");
+    const signUp = { create: vi.fn(), finalize: vi.fn() }, setError = vi.fn();
+    const compiled = ts.transpileModule(`const oldApple = ${callback}; oldApple`, {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
+    }).outputText;
+    const oldApple = runInNewContext(compiled, {
+      AppleAuthentication: { signInAsync: async () => ({ identityToken: "synthetic" }),
+        AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 } },
+      signIn: { status: "needs_first_factor", isTransferable: true, create: async () => ({ error: null }) },
+      signUp, setError, setAppleLoading: vi.fn(), logLogin: vi.fn(), logSignUp: vi.fn(),
+      finishAuthentication: vi.fn(), withTimeout: (p: unknown) => p,
+    });
+    await oldApple();
+    expect(signUp.create).not.toHaveBeenCalled();
+    expect(setError).toHaveBeenCalledWith("Apple sign-in didn't complete — please try again.");
+    const fixed = nativeSDK(true);
+    expect(await activateAppleSession(await fixed.startAppleAuthenticationFlow())).toBe("sign_up");
+  });
+});
+describe("session activation, missing requirements and safe error boundaries", () => {
+  it.each(["login", "sign_up"] as const)("does not complete %s after activation rejects", async kind => {
+    const result: AppleFlowResult = { createdSessionId: "synthetic",
+      [kind === "login" ? "signIn" : "signUp"]: { status: "complete", createdSessionId: "synthetic" },
+      setActive: vi.fn(async () => { throw new Error("synthetic provider failure"); }) };
+    await expect(activateAppleSession(result)).rejects.toThrow();
+  });
+  it("rejects stale/ambiguous session evidence and pending session tasks", async () => {
+    const attempt = { status: "complete", createdSessionId: "synthetic" };
+    const setActive = vi.fn(async () => {});
+    expect(await activateAppleSession({ createdSessionId: "different", signIn: attempt, setActive })).toBeNull();
+    expect(await activateAppleSession({ createdSessionId: "synthetic", signIn: attempt, signUp: attempt, setActive })).toBeNull();
+    expect(setActive).not.toHaveBeenCalled();
+    await expect(activateAppleSession({ createdSessionId: "synthetic", signIn: attempt,
+      setActive: async ({ navigate }) => { await navigate({ session: { currentTask: {} } }); },
+    })).rejects.toThrow("another verification");
+  });
+  it("only offers supported profile fields; never fabricates email, legal consent or verification", () => {
+    for (const missingFields of [["email_address"], ["legal_accepted"], ["phone_number"]]) {
+      expect(appleMissingProfile({ createdSessionId: null, signUp: { status: "missing_requirements", missingFields } })).toBeNull();
+    }
+    expect(appleMissingProfile({ createdSessionId: null, signUp: { status: "missing_requirements",
+      missingFields: ["firstName"], unverifiedFields: ["email_address"] } })).toBeNull();
+    expect(appleFailureMessage({ code: "ERR_REQUEST_CANCELED" })).toBe("");
+    expect(appleFailureMessage({ message: "secret nested provider details" })).not.toContain("secret");
+  });
+});
+
+// Execute the actual iOS component; no native renderer or network.
+function componentFixture() {
+  const f = nativeSDK();
+  const source = readFileSync(join(app, "components/IOSAppleSignIn.ios.tsx"), "utf8");
+  const js = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX,
+    module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+  const module = { exports: {} as any };
+  const start = vi.fn(async (): Promise<AppleFlowResult> => ({
+    createdSessionId: "synthetic-session", signIn: { status: "complete", createdSessionId: "synthetic-session" },
+    setActive: vi.fn(async () => {}),
+  }));
+  const events = { logLogin: vi.fn(), logSignUp: vi.fn() };
+  const model = { activateAppleSession, appleFailureMessage, appleMissingProfile };
+  runInNewContext(js, { module, exports: module.exports, require: (id: string) => {
+    if (id === "react" || id === "react/jsx-runtime") return require(id);
+    if (id === "@clerk/expo/apple") return { useSignInWithApple: () => ({ startAppleAuthenticationFlow: start }) };
+    if (id === "@clerk/expo") return { useAuth: () => ({ isLoaded: true }) };
+    if (id === "expo-apple-authentication") return { ...f.apple, AppleAuthenticationButton: "AppleButton",
+      AppleAuthenticationButtonType: { SIGN_IN: 0, SIGN_UP: 1 }, AppleAuthenticationButtonStyle: { BLACK: 0 } };
+    if (id === "react-native") return { View: "View", Text: "Text", TextInput: "TextInput", TouchableOpacity: "Button",
+      ActivityIndicator: "Spinner", StyleSheet: { create: (v: unknown) => v } };
+    if (id.endsWith("/iosAppleFlow")) return model;
+    if (id.endsWith("/analytics")) return events;
+    if (id.endsWith("/withTimeout")) return { withTimeout: (p: unknown) => p };
+    if (id.endsWith("/theme")) return { T: {} };
+    throw new Error("Unexpected import");
+  } });
+  return { start, events, Component: module.exports.default };
+}
+describe("actual iOS component success/recovery, no live analytics", () => {
+  it("does not report failed activation or cancellation; permits a subsequent successful retry", async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const f = componentFixture(), onError = vi.fn(), onSuccess = vi.fn();
+    f.start.mockResolvedValueOnce({ createdSessionId: null });
+    let tree!: ReturnType<typeof create>;
+    await act(async () => { tree = create(React.createElement(f.Component, {
+      mode: "sign_in", disabled: false, onBusy: vi.fn(), onError, onSuccess,
+    })); });
+    await act(async () => tree.root.findByType("AppleButton").props.onPress());
+    expect(onError).toHaveBeenCalledWith(null); expect(onSuccess).not.toHaveBeenCalled();
+    await act(async () => tree.root.findByType("AppleButton").props.onPress());
+    expect(onSuccess).toHaveBeenCalledOnce(); expect(f.events.logLogin).toHaveBeenCalledWith("apple");
+    await act(async () => tree.unmount());
+  });
+  it("collects required profile information and only reports signup after actual session activation", async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const f = componentFixture(), onSuccess = vi.fn();
+    const update = vi.fn(async () => ({ status: "complete", createdSessionId: "synthetic-new-session" }));
+    f.start.mockResolvedValueOnce({ createdSessionId: null, signUp: { status: "missing_requirements",
+      missingFields: ["firstName"], update }, setActive: vi.fn(async () => {}) });
+    let tree!: ReturnType<typeof create>;
+    await act(async () => { tree = create(React.createElement(f.Component, {
+      mode: "sign_up", disabled: false, onBusy: vi.fn(), onError: vi.fn(), onSuccess,
+    })); });
+    await act(async () => tree.root.findByType("AppleButton").props.onPress());
+    expect(onSuccess).not.toHaveBeenCalled();
+    await act(async () => tree.root.findByProps({ testID: "apple-profile-firstName" }).props.onChangeText("Synthetic"));
+    await act(async () => tree.root.findByProps({ testID: "apple-profile-continue" }).props.onPress());
+    expect(update).toHaveBeenCalledWith({ firstName: "Synthetic" });
+    expect(onSuccess).toHaveBeenCalledOnce(); expect(f.events.logSignUp).toHaveBeenCalledWith("apple");
+    await act(async () => tree.unmount());
+  });
+  it("activation failure leaves retry/email usable and emits no success events", async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const f = componentFixture(), onSuccess = vi.fn(), onError = vi.fn();
+    f.start.mockResolvedValueOnce({ createdSessionId: "synthetic", signIn: { status: "complete", createdSessionId: "synthetic" },
+      setActive: async () => { throw new Error("Never display provider/PII details"); } });
+    let tree!: ReturnType<typeof create>;
+    await act(async () => { tree = create(React.createElement(f.Component, {
+      mode: "sign_in", disabled: false, onBusy: vi.fn(), onError, onSuccess,
+    })); });
+    await act(async () => tree.root.findByType("AppleButton").props.onPress());
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(f.events.logLogin).not.toHaveBeenCalled(); expect(f.events.logSignUp).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenLastCalledWith("Apple sign-in could not finish. Try again, or use email sign-in.");
+    expect(tree.root.findByType("AppleButton")).toBeTruthy();
+    await act(async () => tree.unmount());
+  });
+});
+describe("Android source/permissions/version and existing auth remain unchanged", () => {
+  const base = "df3dd0b0ff5f10052446996487be47de3f3ace14";
+  const original = (path: string) => execFileSync("git", ["show", `${base}:artifacts/summit-ready/${path}`], { encoding: "utf8" });
+  it.each(["sign-in", "sign-up"])("only replaces the iOS render branch in %s; existing Android/email/Google callbacks are byte-identical", screen => {
+    function withoutIOS(source: string) {
+      return source.replace('import IOSAppleSignIn from "@/components/IOSAppleSignIn";\n', "")
+        .replace(/\{Platform\.OS === "ios" && \([\s\S]*?\n          \)\}/g, "IOS_ONLY");
+    }
+    const before = original(`app/(auth)/${screen}.tsx`);
+    const after = readFileSync(join(app, `app/(auth)/${screen}.tsx`), "utf8");
+    expect(after).toContain("<IOSAppleSignIn");
+    expect(withoutIOS(after)).toBe(withoutIOS(before));
+    const fallback = readFileSync(join(app, "components/IOSAppleSignIn.tsx"), "utf8");
+    expect(fallback).toContain("return null"); expect(fallback).not.toMatch(/^import /m);
+  });
+  it("changes only iOS photo purpose, not Android configuration, version, signing or dependencies", () => {
+    const before = JSON.parse(original("app.json")), after = JSON.parse(readFileSync(join(app, "app.json"), "utf8"));
+    const text = after.expo.ios.infoPlist.NSPhotoLibraryUsageDescription;
+    expect(text).toMatch(/profile or cover photo/); expect(text).toMatch(/community post/);
+    expect(text).toMatch(/expedition journal/); expect(text).toMatch(/For example/);
+    delete after.expo.ios.infoPlist.NSPhotoLibraryUsageDescription;
+    expect(after).toEqual(before);
+    for (const file of ["eas.json", "package.json", "react-native.config.js"]) {
+      expect(readFileSync(join(app, file), "utf8")).toBe(original(file));
+    }
+    expect(execFileSync("git", ["rev-parse", "review/android-native-68d2fc00"], { encoding: "utf8" }).trim())
+      .toBe("de508f6a051494dacb7a55cf89426bbb2c285bce");
+  });
+});

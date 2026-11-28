@@ -1,5 +1,6 @@
 import { useAuth, useSignIn, useSSO, useSignUp } from "@clerk/expo";
 import * as AppleAuthentication from "expo-apple-authentication";
+import IOSAppleSignIn from "@/components/IOSAppleSignIn";
 import * as ExpoLinking from "expo-linking";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -376,15 +377,8 @@ export default function SignInScreen() {
           <Text style={s.subtitle}>Sign in to continue your training</Text>
 
           {Platform.OS === "ios" && (
-            appleLoading
-              ? <View style={s.appleBtnLoading}><ActivityIndicator color="#fff" /></View>
-              : <AppleAuthentication.AppleAuthenticationButton
-                  buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-                  buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-                  cornerRadius={14}
-                  style={s.appleBtn}
-                  onPress={handleApple}
-                />
+            <IOSAppleSignIn mode="sign_in" disabled={loading || googleLoading}
+              onBusy={setAppleLoading} onError={setError} onSuccess={finishAuthentication} />
           )}
 
           <TouchableOpacity

@@ -20,7 +20,7 @@
 - [Expo web API CORS origin](expo-web-api-cors.md) — Expo web uses a distinct `.expo.` origin; allow it explicitly or fetch fails while cross-origin images can still mask the failure.
 - [App Store screenshot fake status bar](app-store-screenshot-status-bar.md) — never draw simulated "9:41"/WiFi-text status bars in marketing screenshot generators; triggers Apple 2.3.10 rejection.
 - [Clerk dev telemetry message](clerk-dev-telemetry.md) — "connected to development instances" message is triggered by NODE_ENV=development, NOT by sk_test_ key; sk_live_ with NODE_ENV=development still shows it.
-- [Sign in with Apple via Clerk on Expo](clerk-apple-signin-expo.md) — native expo-apple-authentication + signIn.create(oauth_token_apple); needs_transfer for new accounts; do NOT upgrade @clerk/expo past 3.3.0.
+- [Native Apple sign-in](clerk-apple-signin-expo.md) — preserve Clerk 3.3.0; older transfer-status advice was wrong; native/provider success still requires device evidence.
 - [Firebase iOS plist required for prebuild](firebase-ios-plist-required.md) — @react-native-firebase/app plugin requires ios.googleServicesFile even for Android-only setups; placeholder plist unblocks build.
 - [Firebase GOOGLE_APP_ID format crash](firebase-google-app-id-format.md) — GOOGLE_APP_ID must match `1:\d+:ios:[0-9a-fA-F]+`; non-hex suffix (e.g. "placeholder-not-configured") throws NSException at launch via FIRApp.configure() before JS starts.
 - [Firebase RNFB non-modular headers fix](firebase-rnfb-defines-module.md) — DEFINES_MODULE=NO for RNFB* targets in post_install; ALLOW_NON_MODULAR and -Wno flags both fail in Xcode 15 + RN 0.81.5.

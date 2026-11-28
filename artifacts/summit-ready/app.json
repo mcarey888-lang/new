@@ -19,6 +19,7 @@
       "usesAppleSignIn": true,
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "SummitReady accesses photos you choose to set your profile or cover photo, attach a photo to a community post, or add a photo to your expedition journal. For example, choose a summit photo to add to your hike journal.",
         "FIREBASE_ANALYTICS_COLLECTION_ENABLED": false,
         "GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED": false,
         "GOOGLE_ANALYTICS_DEFAULT_ALLOW_ANALYTICS_STORAGE": false,
