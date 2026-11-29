@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
+import type { ConsentSettings } from "@react-native-firebase/analytics";
 import { nativeAnalyticsAvailable } from "./nativeAnalyticsAvailable";
 import { PRIVACY_KEY, parsePrivacyChoice, permits, type PrivacyChoice } from "../utils/privacyConsent";
 import { APPSFLYER_CONSENT_VERSION, type AppsFlyerChoice } from "../utils/appsFlyerPolicy";
@@ -39,10 +40,13 @@ async function configureNative(expectedRevision: number): Promise<void> {
   await sdk.setAnalyticsCollectionEnabled(false);
   // Google advertising identifiers and signals remain off even when Reddit
   // measurement is chosen. iOS does not use the Reddit relay.
-  await sdk.setConsent({
-    analyticsStorage: optionalAllowed("analytics"),
-    adStorage: false, adUserData: false, adPersonalization: false,
-  });
+  // RNFirebase forwards these keys verbatim. Android reads snake_case Bundle
+  // keys; camelCase booleans pass JS validation but leave native consent denied.
+  const consent: ConsentSettings = {
+    analytics_storage: optionalAllowed("analytics"),
+    ad_storage: false, ad_user_data: false, ad_personalization: false,
+  };
+  await sdk.setConsent(consent);
   if (expectedRevision === revision && optionalAllowed("analytics")) {
     await sdk.setAnalyticsCollectionEnabled(true);
   } else if (!optionalAllowed("analytics")) {
@@ -64,7 +68,12 @@ export const privacyReady = AsyncStorage.getItem(PRIVACY_KEY)
 
 let nativeInitialisation: Promise<void> | undefined;
 export function initialiseNativePrivacy() {
-  return nativeInitialisation ??= privacyReady.then(() => queueNative());
+  return nativeInitialisation ??= privacyReady.then(() => queueNative()).catch(error => {
+    // A transient SDK failure must not poison every later event, even after a
+    // subsequent consent save succeeds. Retry configuration, never old events.
+    nativeInitialisation = undefined;
+    throw error;
+  });
 }
 
 /** Read existing identifiers only for the person's erasure request. Never

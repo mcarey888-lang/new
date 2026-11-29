@@ -40,9 +40,25 @@ beforeEach(() => {
   vi.resetModules(); vi.clearAllMocks(); mock.store.clear();
   mock.platform = "android"; mock.failWrite = false;
   mock.executionEnvironment = "standalone"; mock.appOwnership = null;
+  vi.stubGlobal("__DEV__", false);
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true })));
 });
 describe("SDK and relay runtime consent (mock SDKs; no real measurement)", () => {
+  it("recovers from an initial native setup rejection after a later successful save, without replaying the failed event", async () => {
+    mock.store.set("summitready_privacy_choice_v1", JSON.stringify({ version: 1, analytics: true, advertising: false }));
+    const privacy = await import("../lib/privacy"); await privacy.privacyReady;
+    const analytics = await import("../lib/analytics");
+    mock.sdk.setConsent.mockRejectedValueOnce(new Error("Synthetic transient SDK failure"));
+    await analytics.logAnalyticsEvent("paywall_viewed", { tier: "pro" });
+    expect(mock.sdk.logEvent).not.toHaveBeenCalled();
+    await privacy.saveUsagePrivacyChoice(true);
+    await analytics.logAnalyticsEvent("membership_options_viewed");
+    expect(mock.sdk.logEvent).toHaveBeenCalledExactlyOnceWith("membership_options_viewed", {});
+    expect(mock.sdk.setConsent).toHaveBeenLastCalledWith({
+      analytics_storage: true, ad_storage: false, ad_user_data: false, ad_personalization: false,
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it("onboarding usage-only choices never widen or rewrite independent partner evidence", async () => {
     const privacy = await import("../lib/privacy");
     await privacy.savePrivacyChoice(false, false, false, "user_A", true, false);
@@ -283,7 +299,7 @@ describe("SDK and relay runtime consent (mock SDKs; no real measurement)", () =>
     await privacy.savePrivacyChoice(false, false);
     await analytics.logAnalyticsEvent("login");
     expect(mock.sdk.logEvent).toHaveBeenCalledTimes(1);
-    expect(mock.sdk.setConsent).toHaveBeenLastCalledWith({ analyticsStorage: false, adStorage: false, adUserData: false, adPersonalization: false });
+    expect(mock.sdk.setConsent).toHaveBeenLastCalledWith({ analytics_storage: false, ad_storage: false, ad_user_data: false, ad_personalization: false });
     expect(mock.sdk.resetAnalyticsData).toHaveBeenCalled();
   });
   it("keeps the Reddit release locked despite opt-in and discards old identifiers on withdrawal", async () => {
