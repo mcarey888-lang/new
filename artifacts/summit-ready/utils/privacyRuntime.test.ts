@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("expo-router", () => ({ useFocusEffect: vi.fn() }));
 const mock = vi.hoisted(() => ({
   platform: "android",
   executionEnvironment: "standalone",

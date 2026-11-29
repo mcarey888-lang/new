@@ -9,7 +9,7 @@ import { ClerkProvider, useAuth } from "@clerk/expo";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, Image, Platform, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { T } from "@/constants/theme";
@@ -30,6 +30,7 @@ import { ChallengesProvider } from "@/context/ChallengesContext";
 import { Stage8Provider } from "@/context/Stage8Context";
 import { SubscriptionProvider } from "@/lib/revenuecat";
 import { logAppOpen, logFirstOpenForReddit } from "@/lib/analytics";
+import { setUsageAnalyticsOwner } from "@/lib/privacy";
 import { clerkTokenCache } from "@/utils/clerkTokenCache";
 import { scheduleClerkStartupFallback } from "@/utils/clerkStartupFallback";
 import { installGlobalErrorHandler } from "@/utils/globalErrorHandler";
@@ -64,6 +65,12 @@ function AuthBridge({ children }: { children: React.ReactNode }) {
   getTokenRef.current = getToken;
   const [configuredUserId, setConfiguredUserId] = useState<string | null | undefined>(undefined);
   const currentUserId = isLoaded ? userId ?? null : undefined;
+
+  // Fence prior account work before focused screens' passive analytics effects.
+  // Does not change authentication, subscription state or advertising consent.
+  useLayoutEffect(() => {
+    setUsageAnalyticsOwner(currentUserId);
+  }, [currentUserId]);
 
   useEffect(() => {
     if (!isLoaded) return;

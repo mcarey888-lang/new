@@ -1,11 +1,13 @@
-import { useEffect } from "react";
-import { Platform } from "react-native";
+import { useCallback } from "react";
+import { AppState, Platform } from "react-native";
+import { useFocusEffect } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
-import { optionalAllowed, privacyReady, optionalRequest, releaseOptionalRequest, initialiseNativePrivacy } from "./privacy";
+import { optionalAllowed, privacyReady, optionalRequest, releaseOptionalRequest, usageNativeReadyForEvent } from "./privacy";
 import { nativeAnalyticsAvailable } from "./nativeAnalyticsAvailable";
 import { REDDIT_MEASUREMENT_RELEASE_VERIFIED } from "../utils/redditPolicy";
-import { captureUsagePermission, usagePermissionCurrent } from "./privacy";
+import { usagePermissionAtEvent, usagePermissionCurrent } from "./privacy";
+import { usageFailure, usageHandedToSDK } from "./usageDiagnostics";
 import { safeUsageFields, type UsageFields, type UsageMilestone } from "../utils/usageMilestones";
 import { safeCommerceUsage } from "../utils/commerceUsage";
 
@@ -88,16 +90,22 @@ function isAndroid(): boolean {
   return Platform.OS === "android";
 }
 
+let analyticsInstance: Promise<ReturnType<typeof import("@react-native-firebase/analytics").default>> | undefined;
 async function getAnalyticsInstance() {
-  await initialiseNativePrivacy();
-  const analyticsModule = await import("@react-native-firebase/analytics");
-  return analyticsModule.default();
+  await usageNativeReadyForEvent();
+  // Concurrent foreground visits share module acquisition, not event payloads.
+  // Failed acquisition is retryable only for subsequent eligible work.
+  return analyticsInstance ??= import("@react-native-firebase/analytics").then(module => module.default()).catch(error => {
+    analyticsInstance = undefined;
+    throw error;
+  });
 }
 
 /** Consent-gated Firebase event with a deliberately narrow parameter allowlist. */
 export async function logAnalyticsEvent(name: string, params?: EventParams): Promise<void> {
-  const ticket = captureUsagePermission();
-  if (ticket === null || !nativeAnalyticsAvailable()) return;
+  if (!nativeAnalyticsAvailable()) return;
+  const ticket = await usagePermissionAtEvent();
+  if (ticket === null) return;
   try {
     const analytics = await getAnalyticsInstance();
     if (!usagePermissionCurrent(ticket)) return;
@@ -106,28 +114,27 @@ export async function logAnalyticsEvent(name: string, params?: EventParams): Pro
     const milestone = safeUsageFields(name as UsageMilestone, params as UsageFields);
     const safe = safeCommerceUsage(params);
     await analytics.logEvent(name, milestone ?? safe);
-  } catch (err) {
-    if (__DEV__) {
-      console.warn(`[analytics] Failed to log event "${name}"`, err);
-    }
+    usageHandedToSDK("event");
+  } catch {
+    usageFailure("event_failed");
   }
 }
 
 /** Consent-gated native screen_view. */
-export async function logScreenView(screenName: string, screenClass?: string): Promise<void> {
-  const ticket = captureUsagePermission();
-  if (ticket === null || !nativeAnalyticsAvailable()) return;
+export async function logScreenView(screenName: string, screenClass?: string, current = () => true): Promise<void> {
+  if (!current() || !nativeAnalyticsAvailable()) return;
+  const ticket = await usagePermissionAtEvent();
+  if (ticket === null || !current()) return;
   try {
     const analytics = await getAnalyticsInstance();
-    if (!usagePermissionCurrent(ticket)) return;
+    if (!usagePermissionCurrent(ticket) || !current()) return;
     await analytics.logScreenView({
       screen_name: screenName,
       screen_class: screenClass ?? screenName,
     });
-  } catch (err) {
-    if (__DEV__) {
-      console.warn(`[analytics] Failed to log screen_view "${screenName}"`, err);
-    }
+    usageHandedToSDK("screen");
+  } catch {
+    usageFailure("screen_failed");
   }
 }
 
@@ -138,19 +145,27 @@ export function logUsageMilestone(name: UsageMilestone, fields?: UsageFields): P
 }
 
 /**
- * Reusable hook — fires `logScreenView` once when the screen component
- * mounts. For stack screens (auth, setup, paywall, etc.) a fresh mount
- * happens on every navigation, so this is a true per-visit screen_view.
- * For bottom-tab screens (kept mounted by the navigator after first visit),
- * this fires once per tab per app session rather than on every re-focus —
- * a deliberate simplification to avoid depending on internal navigation
- * hooks not already used elsewhere in this codebase.
+ * One attempt per foreground focus interval, including kept-mounted tabs.
+ * Blur/background cancels pending work, redraws do not create visits.
+ * Consent grant alone never retries an earlier visit. Re-enter to count.
  */
 export function useScreenView(screenName: string, screenClass?: string): void {
-  useEffect(() => {
-    logScreenView(screenName, screenClass);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useFocusEffect(useCallback(() => {
+    let active = false;
+    let generation = 0;
+    let focused = true;
+    const enter = (state: string | null) => {
+      const next = state === "active";
+      if (next === active) return;
+      active = next;
+      const visit = ++generation;
+      if (next) void logScreenView(screenName, screenClass,
+        () => focused && active && visit === generation);
+    };
+    enter(AppState.currentState);
+    const listener = AppState.addEventListener("change", enter);
+    return () => { focused = false; active = false; generation += 1; listener.remove(); };
+  }, [screenName, screenClass]));
 }
 
 // ── Named event helpers (19 events) ─────────────────────────────────────────

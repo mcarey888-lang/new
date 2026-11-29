@@ -5,11 +5,15 @@ import { nativeAnalyticsAvailable } from "./nativeAnalyticsAvailable";
 import { PRIVACY_KEY, parsePrivacyChoice, permits, type PrivacyChoice } from "../utils/privacyConsent";
 import { APPSFLYER_CONSENT_VERSION, type AppsFlyerChoice } from "../utils/appsFlyerPolicy";
 import { REDDIT_APPSFLYER_CONSENT_VERSION, type RedditAppsFlyerChoice } from "../utils/redditAppsFlyerConsent";
+import { usageFailure, usageNativeReady } from "./usageDiagnostics";
 
 let choice: PrivacyChoice | null = null;
 let loaded = false;
 let writingChoice = false;
 let revision = 0;
+let usageOwner: string | null | undefined;
+let usageOwnerBound = false;
+let nativeAccountResetNeeded = false;
 const listeners = new Set<() => void>();
 const requests = new Set<AbortController>();
 let nativeQueue = Promise.resolve();
@@ -18,9 +22,37 @@ export const privacyLoaded = () => loaded;
 export const privacyChoiceSettled = () => !writingChoice;
 /** A grant generation, not an identity. A withdrawal/regrant invalidates old work. */
 export const captureUsagePermission = (): number | null =>
-  loaded && !writingChoice && permits(choice, "analytics") ? revision : null;
+  loaded && !writingChoice && (!usageOwnerBound || usageOwner !== undefined) &&
+    permits(choice, "analytics") ? revision : null;
 export const usagePermissionCurrent = (ticket: number): boolean =>
   ticket === revision && captureUsagePermission() !== null;
+/** Only wait for the ORIGINAL persisted choice. A new grant/change cannot
+ * retroactively authorize work started before it. No event journal or replay. */
+export function usagePermissionAtEvent(): number | null | Promise<number | null> {
+  if (loaded) return captureUsagePermission();
+  const originalRevision = revision;
+  return privacyReady.then(() =>
+    originalRevision === revision ? captureUsagePermission() : null);
+}
+
+/** Called by the auth bridge before passive screen effects. IDs stay in memory
+ * and are never sent to Firebase. Device usage choice remains independent of
+ * account-scoped advertising choices; only NEW work may use it after a switch. */
+export function setUsageAnalyticsOwner(owner: string | null | undefined) {
+  if (!usageOwnerBound) {
+    if (owner !== undefined) { usageOwner = owner; usageOwnerBound = true; }
+    return;
+  }
+  if (owner === usageOwner) return;
+  usageOwner = owner;
+  revision += 1;
+  // Reset the anonymous native instance between accounts. Serialize with all
+  // consent configuration; an already-received provider request is not recalled.
+  nativeAccountResetNeeded = true;
+  queueNative();
+  // Attach a handler immediately even if no subsequent event awaits the queue.
+  void nativeQueue.catch(() => usageFailure("native_setup_failed"));
+}
 export const subscribePrivacy = (listener: () => void) => {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
@@ -38,6 +70,12 @@ async function configureNative(expectedRevision: number): Promise<void> {
   if (!nativeAnalyticsAvailable()) return;
   const sdk = (await import("@react-native-firebase/analytics")).default();
   await sdk.setAnalyticsCollectionEnabled(false);
+  if (nativeAccountResetNeeded) {
+    // A failed reset stays required across setup retries. Never enable a new
+    // account using the previous anonymous SDK instance after a reset failure.
+    await sdk.resetAnalyticsData();
+    if (expectedRevision === revision) nativeAccountResetNeeded = false;
+  }
   // Google advertising identifiers and signals remain off even when Reddit
   // measurement is chosen. iOS does not use the Reddit relay.
   // RNFirebase forwards these keys verbatim. Android reads snake_case Bundle
@@ -48,7 +86,7 @@ async function configureNative(expectedRevision: number): Promise<void> {
   };
   await sdk.setConsent(consent);
   if (expectedRevision === revision && optionalAllowed("analytics")) {
-    await sdk.setAnalyticsCollectionEnabled(true);
+    if (!usageOwnerBound || usageOwner !== undefined) await sdk.setAnalyticsCollectionEnabled(true);
   } else if (!optionalAllowed("analytics")) {
     await sdk.resetAnalyticsData();
   }
@@ -63,17 +101,33 @@ export const privacyReady = AsyncStorage.getItem(PRIVACY_KEY)
   .then(async raw => {
     choice = parsePrivacyChoice(raw);
   })
-  .catch(() => { choice = null; }) // A failed initialisation is not consent.
+  .catch(() => { choice = null; usageFailure("consent_read_failed"); }) // Failure is not consent.
   .finally(() => { loaded = true; notify(); });
 
 let nativeInitialisation: Promise<void> | undefined;
 export function initialiseNativePrivacy() {
-  return nativeInitialisation ??= privacyReady.then(() => queueNative()).catch(error => {
+  return nativeInitialisation ??= privacyReady.then(() => queueNative()).then(() => {
+    usageNativeReady();
+  }).catch(error => {
     // A transient SDK failure must not poison every later event, even after a
     // subsequent consent save succeeds. Retry configuration, never old events.
     nativeInitialisation = undefined;
+    usageFailure("native_setup_failed");
     throw error;
   });
+}
+
+/** A successful initial setup is not permission to bypass a later save/reset.
+ * A failed queue operation is retried by a NEW eligible action, not by replay. */
+export async function usageNativeReadyForEvent(): Promise<void> {
+  await initialiseNativePrivacy();
+  try {
+    await nativeQueue;
+  } catch (error) {
+    nativeInitialisation = undefined;
+    usageFailure("native_setup_failed");
+    throw error;
+  }
 }
 
 /** Read existing identifiers only for the person's erasure request. Never
