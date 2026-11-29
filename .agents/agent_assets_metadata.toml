@@ -1726,3 +1726,17 @@ mtime_ms = 1795962453620
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/0ad80609-2dac-4553-98cd-986671c5b9e4/0a86969a-d999-4bf4-9e2d-8e9f53263414"
 storage_version_token = "1795963409435294"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "nVqAkrBpUDkXKLs9MxCgY"
+uri = "file://generated-artifacts/internal-screen-diagnostics-review/SummitReady-8b3d6540-PRIVATE-INTERNAL-SCREEN-DIAGNOSTICS-REVIEW.zip"
+type = "unspecified"
+title = "Internal-only Android diagnostics — private review"
+description = "Exact runtime/test source delta, build-selector patch and hashes, 51 passing checks, preserved-source failure reproduction and phone checklist. No build or live event. Missing Firebase receipt remains unresolved."
+logical_id = "5670f4da-c632-4690-8c39-9a011856f4ed"
+content_hash = "sha256:3786947fa95d4d1d2d81876efe21d0f095e1a622fdc8ce7e888586fea4774ae3"
+size = 57636
+mtime_ms = 1795963890412
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/5670f4da-c632-4690-8c39-9a011856f4ed/317522a6-7959-417c-ac79-2ed1c61b8f6d"
+storage_version_token = "1795963903063220"
+content_type = "application/octet-stream"
