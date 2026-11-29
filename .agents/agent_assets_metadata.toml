@@ -1698,3 +1698,17 @@ mtime_ms = 1795922251161
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/59c783a5-c619-4930-8c94-b2f4753901a2/044988a2-209a-4745-9004-b9f82ed2e60a"
 storage_version_token = "1795922262725853"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "8a0AsaLs7sIljEDQMN6Li"
+uri = "file://generated-artifacts/firebase-visits-review/SummitReady-fdde4539-PRIVATE-FIREBASE-VISITS-REVIEW.zip"
+type = "unspecified"
+title = "Firebase visits fix — private source review"
+description = "Exact fdde4539 source delta: nine changed files before/after, unified diff, 23 verified manifest entries, 56 synthetic test receipts, TypeScript result, preservation hashes and Android phone checklist. No new build or live measurement."
+logical_id = "540fb31e-be50-4b69-8262-b114eec0991d"
+content_hash = "sha256:a582b65164f320afe60e77ec7878362a69f9da9923f30fbcfc96b143589cac44"
+size = 69935
+mtime_ms = 1795952074095
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/540fb31e-be50-4b69-8262-b114eec0991d/d9724692-b8c9-4426-8519-75c17e079636"
+storage_version_token = "1795952095079082"
+content_type = "application/octet-stream"
