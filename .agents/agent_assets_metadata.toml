@@ -1684,3 +1684,17 @@ mtime_ms = 1795910996748
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/0c5d06d7-96f5-4b19-930a-ab55c606dfc0/b1781015-4aca-4c80-a5f9-7d402f702ece"
 storage_version_token = "1795911020888775"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "P6wpmKHCBmj2teCJIzk2A"
+uri = "file://generated-artifacts/firebase-test-build-input/SummitReady-a14848b1-PRIVATE-ANDROID-IOS-BUILD-INPUT.zip"
+type = "unspecified"
+title = "SummitReady — private Android and iOS build input"
+description = "Reviewed Firebase candidate a14848b1 plus the preserved four-file native overlay. Complete mobile/workspace dependencies, public client configuration, 713 verified manifest entries, retained test receipts and local build-owner handoff. Source input only; no new build or upload."
+logical_id = "59c783a5-c619-4930-8c94-b2f4753901a2"
+content_hash = "sha256:8f983799fbd49934b1834ddf5a98c1e440fdc6d87a16aa012e7e6a41367c95d8"
+size = 35219360
+mtime_ms = 1795922251161
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/59c783a5-c619-4930-8c94-b2f4753901a2/044988a2-209a-4745-9004-b9f82ed2e60a"
+storage_version_token = "1795922262725853"
+content_type = "application/octet-stream"
