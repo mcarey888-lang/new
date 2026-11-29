@@ -1670,3 +1670,17 @@ mtime_ms = 1795825553370
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/5d66ff55-f297-4ace-8086-6019a144543c/fd39b0ac-e2f3-433e-a1c2-ad734df56026"
 storage_version_token = "1795825569765883"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "MyTjuXnHxtFU52JxTc9rZ"
+uri = "file://generated-artifacts/firebase-usage-review/SummitReady-a14848b1-PRIVATE-FIREBASE-USAGE-REVIEW.zip"
+type = "unspecified"
+title = "Firebase usage fix — private source review"
+description = "Candidate a14848b1: before/after files, exact diff, SDK/native contract evidence, preservation receipt and synthetic tests. 24 verified manifest entries. SHA-256 51a0fe3b449b933bb24cb3136750275e87140a0b4d027e66a7a1b8db8d19fa5e. No build or live event sent."
+logical_id = "0c5d06d7-96f5-4b19-930a-ab55c606dfc0"
+content_hash = "sha256:51a0fe3b449b933bb24cb3136750275e87140a0b4d027e66a7a1b8db8d19fa5e"
+size = 73023
+mtime_ms = 1795910996748
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/0c5d06d7-96f5-4b19-930a-ab55c606dfc0/b1781015-4aca-4c80-a5f9-7d402f702ece"
+storage_version_token = "1795911020888775"
+content_type = "application/octet-stream"
