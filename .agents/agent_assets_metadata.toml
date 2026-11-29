@@ -1712,3 +1712,17 @@ mtime_ms = 1795952074095
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/540fb31e-be50-4b69-8262-b114eec0991d/2d30dbdd-7088-44e4-b13d-679ce59b2f96"
 storage_version_token = "1795954392940390"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "ztOjjeY3Oyx54iD2cX911"
+uri = "file://generated-artifacts/firebase-android-screen-review/SummitReady-4991eece-PRIVATE-ANDROID-SCREEN-DIAGNOSTICS-REVIEW.zip"
+type = "unspecified"
+title = "Android Firebase screen diagnostics — private review"
+description = "Exact before/after source and diff, 24-entry hash manifest, recorded test failures and passing results, installed SDK evidence and phone checklist. Diagnostic correction only; actual build101 receipt cause remains unresolved."
+logical_id = "0ad80609-2dac-4553-98cd-986671c5b9e4"
+content_hash = "sha256:ef319e3d7067546599c6473b90c88f89fc1e61ceaaaf3e84cb4027708fce7188"
+size = 58010
+mtime_ms = 1795962453620
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/0ad80609-2dac-4553-98cd-986671c5b9e4/7167481c-0af7-4b52-a3ca-f457a88e316f"
+storage_version_token = "1795962465433059"
+content_type = "application/octet-stream"
