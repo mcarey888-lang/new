@@ -29,3 +29,14 @@ diagnosis and must not be presented as an established device failure.
 **How to apply:** Keep focus/blur/background and consent/account generations in
 synthetic lifecycle cases. Label navigator mocks and source-derived SDK models
 explicitly, and reserve receipt claims for actual owner-device/provider evidence.
+
+Do not replace the Firebase screen transport solely because automatic native
+events appear but manual screen events do not.
+
+**Why:** The installed release JavaScript accepted the existing screen payload
+and forwarded it to its native boundary; previous silent gate returns and
+invisible handoff counters left the actual phone failure stage unobserved.
+
+**How to apply:** First distinguish focus/attempt, block, pending setup,
+dispatch rejection and SDK resolution with local payload-free diagnostics.
+SDK resolution still does not establish transport or receipt.

@@ -10,6 +10,8 @@ import { usagePermissionAtEvent, usagePermissionCurrent } from "./privacy";
 import { usageFailure, usageHandedToSDK } from "./usageDiagnostics";
 import { safeUsageFields, type UsageFields, type UsageMilestone } from "../utils/usageMilestones";
 import { safeCommerceUsage } from "../utils/commerceUsage";
+import { screenAttempt, screenBlocked, screenFailed, screenFocusInterval,
+  screenSDKInvoked, screenSDKResolved, type ScreenBlock } from "./androidScreenDiagnostics";
 
 /**
  * Consent-gated native usage analytics. Reddit remains Android-only and has
@@ -122,18 +124,29 @@ export async function logAnalyticsEvent(name: string, params?: EventParams): Pro
 
 /** Consent-gated native screen_view. */
 export async function logScreenView(screenName: string, screenClass?: string, current = () => true): Promise<void> {
-  if (!current() || !nativeAnalyticsAvailable()) return;
+  const diagnostic = isAndroid();
+  if (diagnostic) screenAttempt();
+  const blocked = (reason: ScreenBlock) => { if (diagnostic) screenBlocked(reason); };
+  if (!current()) { blocked("visit_no_longer_current"); return; }
+  if (!nativeAnalyticsAvailable()) { blocked("native_unavailable"); return; }
   const ticket = await usagePermissionAtEvent();
-  if (ticket === null || !current()) return;
+  if (ticket === null) { blocked("consent_not_granted_or_unresolved"); return; }
+  if (!current()) { blocked("visit_no_longer_current"); return; }
+  let stage: "setup" | "dispatch" = "setup";
   try {
     const analytics = await getAnalyticsInstance();
-    if (!usagePermissionCurrent(ticket) || !current()) return;
+    if (!usagePermissionCurrent(ticket)) { blocked("permission_changed"); return; }
+    if (!current()) { blocked("visit_no_longer_current"); return; }
+    stage = "dispatch";
+    if (diagnostic) screenSDKInvoked();
     await analytics.logScreenView({
       screen_name: screenName,
       screen_class: screenClass ?? screenName,
     });
+    if (diagnostic) screenSDKResolved();
     usageHandedToSDK("screen");
   } catch {
+    if (diagnostic) screenFailed(stage);
     usageFailure("screen_failed");
   }
 }
@@ -151,6 +164,7 @@ export function logUsageMilestone(name: UsageMilestone, fields?: UsageFields): P
  */
 export function useScreenView(screenName: string, screenClass?: string): void {
   useFocusEffect(useCallback(() => {
+    if (isAndroid()) screenFocusInterval();
     let active = false;
     let generation = 0;
     let focused = true;

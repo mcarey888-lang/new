@@ -3,7 +3,7 @@ import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const f = vi.hoisted(() => ({
-  focused: true, appState: "active" as string | null, platform: "android",
+  focused: true, appState: "active" as string | null, platform: "android", preview: false,
   read: null as Promise<string | null> | null, failRead: false,
   listeners: new Set<(state: string) => void>(),
   store: new Map<string, string>(),
@@ -32,7 +32,9 @@ vi.mock("expo-router", () => ({
     React.useEffect(() => { if (f.focused) return callback(); }, [callback, f.focused]);
   },
 }));
-vi.mock("expo-constants", () => ({ default: { executionEnvironment: "standalone" } }));
+vi.mock("expo-constants", () => ({ default: {
+  get executionEnvironment() { return f.preview ? "storeClient" : "standalone"; },
+} }));
 vi.mock("expo-crypto", () => ({ randomUUID: () => "synthetic-only" }));
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: {
   getItem: async (key: string) => {
@@ -55,7 +57,7 @@ let tree: ReturnType<typeof create> | undefined;
 beforeEach(() => {
   vi.resetModules(); vi.clearAllMocks();
   f.store.clear(); f.listeners.clear(); f.read = null; f.failRead = false;
-  f.focused = true; f.appState = "active"; f.platform = "android";
+  f.focused = true; f.appState = "active"; f.platform = "android"; f.preview = false;
   f.sdk.setConsent.mockReset().mockResolvedValue(undefined);
   f.sdk.setAnalyticsCollectionEnabled.mockReset().mockResolvedValue(undefined);
   f.sdk.resetAnalyticsData.mockReset().mockResolvedValue(undefined);
@@ -89,6 +91,75 @@ async function state(value: string) {
   });
 }
 describe("focused visit reporting with synthetic navigation/native boundaries", () => {
+  it("distinguishes blocked attempts from SDK invocation and resolution without storing screen data", async () => {
+    const { analytics, privacy } = await mount(false);
+    const { androidScreenDiagnostics } = await import("../lib/androidScreenDiagnostics");
+    expect(androidScreenDiagnostics()).toMatchObject({ focusIntervals: 1, attempted: 1,
+      blocked: 1, sdkInvoked: 0, sdkResolved: 0, pending: 0,
+      lastBlock: "consent_not_granted_or_unresolved" });
+    await privacy.saveUsagePrivacyChoice(true);
+    expect(androidScreenDiagnostics().attempted).toBe(1); // No replay on grant.
+    await analytics.logScreenView("subscription");
+    expect(androidScreenDiagnostics()).toMatchObject({ attempted: 2, blocked: 1,
+      sdkInvoked: 1, sdkResolved: 1, failed: 0, pending: 0 });
+    expect(JSON.stringify(androidScreenDiagnostics())).not.toContain("subscription");
+  });
+  it("distinguishes setup failure from uncertain native dispatch without retrying either screen", async () => {
+    f.store.set(KEY, stored(true));
+    f.sdk.setConsent.mockRejectedValueOnce(new Error("PRIVATE-CREDENTIAL-MARKER"));
+    const { logScreenView } = await import("../lib/analytics");
+    const { androidScreenDiagnostics } = await import("../lib/androidScreenDiagnostics");
+    await logScreenView("subscription");
+    expect(androidScreenDiagnostics()).toMatchObject({ attempted: 1, failed: 1,
+      sdkInvoked: 0, pending: 0, lastFailureStage: "setup" });
+    f.sdk.logScreenView.mockRejectedValueOnce(new Error("PRIVATE-CREDENTIAL-MARKER"));
+    await logScreenView("subscription");
+    expect(androidScreenDiagnostics()).toMatchObject({ attempted: 2, failed: 2,
+      sdkInvoked: 1, sdkResolved: 0, pending: 0, lastFailureStage: "dispatch" });
+    expect(JSON.stringify(androidScreenDiagnostics())).not.toContain("PRIVATE");
+    expect(f.sdk.logScreenView).toHaveBeenCalledTimes(1);
+  });
+  it("exposes pending and permission-changed outcomes during withdrawal", async () => {
+    f.store.set(KEY, stored(true));
+    const setup = deferred<void>(); f.sdk.setConsent.mockImplementationOnce(() => setup.promise);
+    const { logScreenView } = await import("../lib/analytics");
+    const privacy = await import("../lib/privacy");
+    const { androidScreenDiagnostics } = await import("../lib/androidScreenDiagnostics");
+    const pending = logScreenView("subscription");
+    await vi.waitFor(() => expect(f.sdk.setConsent).toHaveBeenCalledTimes(1));
+    expect(androidScreenDiagnostics()).toMatchObject({ attempted: 1, pending: 1, sdkInvoked: 0 });
+    const withdraw = privacy.saveUsagePrivacyChoice(false);
+    await Promise.resolve();
+    setup.resolve(); await Promise.all([pending, withdraw]);
+    expect(androidScreenDiagnostics()).toMatchObject({ pending: 0, blocked: 1,
+      lastBlock: "permission_changed", sdkInvoked: 0 });
+  });
+  it("does not change the iOS dispatch path or record Android diagnostics on iOS", async () => {
+    f.platform = "ios";
+    await mount();
+    const { androidScreenDiagnostics } = await import("../lib/androidScreenDiagnostics");
+    expect(f.sdk.logScreenView).toHaveBeenCalledExactlyOnceWith({ screen_name: "subscription", screen_class: "subscription" });
+    expect(androidScreenDiagnostics()).toMatchObject({ focusIntervals: 0, attempted: 0, sdkInvoked: 0 });
+  });
+  it("labels a no-longer-current visit without initializing the SDK", async () => {
+    f.platform = "android";
+    // Direct obsolete visit cancels before storage or SDK work.
+    const { logScreenView } = await import("../lib/analytics");
+    await logScreenView("subscription", undefined, () => false);
+    const { androidScreenDiagnostics } = await import("../lib/androidScreenDiagnostics");
+    expect(androidScreenDiagnostics()).toMatchObject({ attempted: 1, blocked: 1,
+      lastBlock: "visit_no_longer_current", pending: 0 });
+    expect(f.sdk.setConsent).not.toHaveBeenCalled();
+  });
+  it("labels Expo Go native unavailability without initializing Firebase", async () => {
+    f.preview = true;
+    await mount();
+    const { androidScreenDiagnostics } = await import("../lib/androidScreenDiagnostics");
+    expect(androidScreenDiagnostics()).toMatchObject({ attempted: 1, blocked: 1,
+      lastBlock: "native_unavailable", pending: 0 });
+    expect(f.sdk.setConsent).not.toHaveBeenCalled();
+    expect(f.sdk.logScreenView).not.toHaveBeenCalled();
+  });
   it("counts fresh focus, not ordinary redraws or repeated active notifications", async () => {
     const { Screen } = await mount();
     expect(f.sdk.logScreenView).toHaveBeenCalledExactlyOnceWith({ screen_name: "subscription", screen_class: "subscription" });
