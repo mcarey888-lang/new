@@ -10,8 +10,7 @@ import { usagePermissionAtEvent, usagePermissionCurrent } from "./privacy";
 import { usageFailure, usageHandedToSDK } from "./usageDiagnostics";
 import { safeUsageFields, type UsageFields, type UsageMilestone } from "../utils/usageMilestones";
 import { safeCommerceUsage } from "../utils/commerceUsage";
-import { screenAttempt, screenBlocked, screenFailed, screenFocusInterval,
-  screenSDKInvoked, screenSDKResolved, type ScreenBlock } from "./androidScreenDiagnostics";
+import { beginScreenDiagnostic, screenFocusInterval, type ScreenFailureStage } from "./androidScreenDiagnostics";
 
 /**
  * Consent-gated native usage analytics. Reddit remains Android-only and has
@@ -124,29 +123,31 @@ export async function logAnalyticsEvent(name: string, params?: EventParams): Pro
 
 /** Consent-gated native screen_view. */
 export async function logScreenView(screenName: string, screenClass?: string, current = () => true): Promise<void> {
-  const diagnostic = isAndroid();
-  if (diagnostic) screenAttempt();
-  const blocked = (reason: ScreenBlock) => { if (diagnostic) screenBlocked(reason); };
-  if (!current()) { blocked("visit_no_longer_current"); return; }
-  if (!nativeAnalyticsAvailable()) { blocked("native_unavailable"); return; }
-  const ticket = await usagePermissionAtEvent();
-  if (ticket === null) { blocked("consent_not_granted_or_unresolved"); return; }
-  if (!current()) { blocked("visit_no_longer_current"); return; }
-  let stage: "setup" | "dispatch" = "setup";
+  const diagnostic = beginScreenDiagnostic();
+  let stage: ScreenFailureStage = "eligibility";
   try {
+    if (!current()) { diagnostic.blocked("visit_no_longer_current"); return; }
+    if (!nativeAnalyticsAvailable()) { diagnostic.blocked("native_unavailable"); return; }
+    const ticket = await usagePermissionAtEvent();
+    if (ticket === null) { diagnostic.blocked("consent_not_granted_or_unresolved"); return; }
+    if (!current()) { diagnostic.blocked("visit_no_longer_current"); return; }
+    stage = "setup";
     const analytics = await getAnalyticsInstance();
-    if (!usagePermissionCurrent(ticket)) { blocked("permission_changed"); return; }
-    if (!current()) { blocked("visit_no_longer_current"); return; }
+    if (!usagePermissionCurrent(ticket)) { diagnostic.blocked("permission_changed"); return; }
+    if (!current()) { diagnostic.blocked("visit_no_longer_current"); return; }
     stage = "dispatch";
-    if (diagnostic) screenSDKInvoked();
+    diagnostic.invoked();
     await analytics.logScreenView({
       screen_name: screenName,
       screen_class: screenClass ?? screenName,
     });
-    if (diagnostic) screenSDKResolved();
+    diagnostic.resolved();
     usageHandedToSDK("screen");
-  } catch {
-    if (diagnostic) screenFailed(stage);
+  } catch (error) {
+    diagnostic.failed(stage);
+    // Preserve the pre-existing early rejection contract, including on iOS.
+    // Only account for it; do not swallow, retry or transmit the failed view.
+    if (stage === "eligibility") throw error;
     usageFailure("screen_failed");
   }
 }

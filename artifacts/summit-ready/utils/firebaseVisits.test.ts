@@ -56,6 +56,8 @@ function deferred<T>() {
 let tree: ReturnType<typeof create> | undefined;
 beforeEach(() => {
   vi.resetModules(); vi.clearAllMocks();
+  vi.stubEnv("EXPO_PUBLIC_BUILD_VARIANT", "measurement-internal");
+  vi.stubEnv("EXPO_PUBLIC_SCREEN_DIAGNOSTICS", "true");
   f.store.clear(); f.listeners.clear(); f.read = null; f.failRead = false;
   f.focused = true; f.appState = "active"; f.platform = "android"; f.preview = false;
   f.sdk.setConsent.mockReset().mockResolvedValue(undefined);
@@ -71,7 +73,7 @@ afterEach(async () => {
   if (tree) await act(async () => { tree!.unmount(); });
   tree = undefined;
   expect(fetch).not.toHaveBeenCalled();
-  vi.restoreAllMocks(); vi.unstubAllGlobals();
+  vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs();
 });
 async function mount(saved = true) {
   f.store.set(KEY, stored(saved));
@@ -151,14 +153,44 @@ describe("focused visit reporting with synthetic navigation/native boundaries", 
       lastBlock: "visit_no_longer_current", pending: 0 });
     expect(f.sdk.setConsent).not.toHaveBeenCalled();
   });
-  it("labels Expo Go native unavailability without initializing Firebase", async () => {
+  it("keeps internal diagnostics off in Expo Go without initializing Firebase", async () => {
     f.preview = true;
     await mount();
     const { androidScreenDiagnostics } = await import("../lib/androidScreenDiagnostics");
-    expect(androidScreenDiagnostics()).toMatchObject({ attempted: 1, blocked: 1,
-      lastBlock: "native_unavailable", pending: 0 });
+    expect(androidScreenDiagnostics()).toMatchObject({ attempted: 0, blocked: 0, pending: 0 });
     expect(f.sdk.setConsent).not.toHaveBeenCalled();
     expect(f.sdk.logScreenView).not.toHaveBeenCalled();
+  });
+  it("keeps ordinary release screen behavior but never accumulates diagnostic counters", async () => {
+    vi.stubEnv("EXPO_PUBLIC_BUILD_VARIANT", "production");
+    vi.stubEnv("EXPO_PUBLIC_SCREEN_DIAGNOSTICS", "false");
+    const { analytics } = await mount();
+    await analytics.logScreenView("subscription");
+    const { androidScreenDiagnostics } = await import("../lib/androidScreenDiagnostics");
+    expect(f.sdk.logScreenView).toHaveBeenCalledTimes(2);
+    expect(androidScreenDiagnostics()).toMatchObject({ focusIntervals: 0, attempted: 0, pending: 0,
+      blocked: 0, failed: 0, sdkInvoked: 0, sdkResolved: 0 });
+  });
+  it("accounts for a thrown visit guard before native setup, preserving its rejection", async () => {
+    const { logScreenView } = await import("../lib/analytics");
+    await expect(logScreenView("subscription", undefined, () => {
+      throw new Error("PRIVATE-CREDENTIAL-MARKER");
+    })).rejects.toThrow("PRIVATE-CREDENTIAL-MARKER");
+    const { androidScreenDiagnostics } = await import("../lib/androidScreenDiagnostics");
+    expect(androidScreenDiagnostics()).toMatchObject({ attempted: 1, failed: 1,
+      pending: 0, sdkInvoked: 0, lastFailureStage: "eligibility" });
+    expect(f.sdk.setConsent).not.toHaveBeenCalled();
+    expect(JSON.stringify(androidScreenDiagnostics())).not.toContain("PRIVATE");
+  });
+  it("accounts for rejected permission lookup before native setup instead of leaving pending", async () => {
+    const privacy = await import("../lib/privacy");
+    vi.spyOn(privacy, "usagePermissionAtEvent").mockImplementationOnce(() => Promise.reject(new Error("synthetic eligibility failure")));
+    const { logScreenView } = await import("../lib/analytics");
+    await expect(logScreenView("subscription")).rejects.toThrow("synthetic eligibility failure");
+    const { androidScreenDiagnostics } = await import("../lib/androidScreenDiagnostics");
+    expect(androidScreenDiagnostics()).toMatchObject({ attempted: 1, failed: 1,
+      pending: 0, sdkInvoked: 0, lastFailureStage: "eligibility" });
+    expect(f.sdk.setConsent).not.toHaveBeenCalled();
   });
   it("counts fresh focus, not ordinary redraws or repeated active notifications", async () => {
     const { Screen } = await mount();

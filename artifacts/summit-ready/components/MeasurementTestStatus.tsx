@@ -1,11 +1,11 @@
 import React, { useState } from "react";
-import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
+import { View, Text, Pressable, StyleSheet } from "react-native";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { T } from "@/constants/theme";
 import { nativeAnalyticsAvailable } from "@/lib/nativeAnalyticsAvailable";
 import { measurementSourceDisabled, runMeasurementDiagnostics, type MeasurementCheck } from "@/lib/measurementDiagnostics";
-import { androidScreenDiagnostics } from "../lib/androidScreenDiagnostics";
+import { androidScreenDiagnostics, internalScreenDiagnosticsEnabled } from "../lib/androidScreenDiagnostics";
 
 /** Tester-facing, local-only. No admin credential, provider SDK or user data. */
 export function MeasurementTestStatus() {
@@ -20,7 +20,7 @@ export function MeasurementTestStatus() {
     try { setChecks(await runMeasurementDiagnostics()); }
     catch { setChecks([{ name: "Local diagnostic", status: "FAIL" }]); }
     finally {
-      if (Platform.OS === "android") setScreens(androidScreenDiagnostics());
+      if (internalScreenDiagnosticsEnabled()) setScreens(androidScreenDiagnostics());
       setBusy(false);
     }
   }
@@ -35,7 +35,7 @@ export function MeasurementTestStatus() {
       <Text style={styles.title}>{busy ? "Checking…" : "Run local checks"}</Text>
     </Pressable>
     {checks?.map(check => <Text key={check.name} style={styles.body}>{check.status} · {check.name}</Text>)}
-    {Platform.OS === "android" && screens && <View testID="android-screen-diagnostics">
+    {internalScreenDiagnosticsEnabled() && screens && <View testID="android-screen-diagnostics">
       <Text style={styles.title}>Firebase screen path · this process only</Text>
       <Text style={styles.body}>Focus intervals: {screens.focusIntervals} · attempted: {screens.attempted} · pending: {screens.pending}</Text>
       <Text style={styles.body}>Blocked: {screens.blocked} · failed: {screens.failed} · SDK invoked: {screens.sdkInvoked} · SDK resolved: {screens.sdkResolved}</Text>

@@ -40,3 +40,14 @@ invisible handoff counters left the actual phone failure stage unobserved.
 **How to apply:** First distinguish focus/attempt, block, pending setup,
 dispatch rejection and SDK resolution with local payload-free diagnostics.
 SDK resolution still does not establish transport or receipt.
+
+Keep technical Firebase screen diagnostics an explicitly enabled internal
+Android testing feature, not an ordinary customer-settings feature.
+
+**Why:** The owner rejected Android-only visibility as insufficient isolation
+before the next internal test. Diagnostics must not widen tracking or become
+a normal-release data feature.
+
+**How to apply:** Gate collection as well as presentation, retain default-off
+normal profiles, and keep local diagnostic counts distinct from consented
+analytics and confirmed provider receipt.

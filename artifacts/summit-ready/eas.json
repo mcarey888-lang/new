@@ -8,6 +8,10 @@
       "extends": "production",
       "distribution": "store",
       "environment": "production",
+      "env": {
+        "EXPO_PUBLIC_BUILD_VARIANT": "measurement-internal",
+        "EXPO_PUBLIC_SCREEN_DIAGNOSTICS": "true"
+      },
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
@@ -20,6 +24,8 @@
         "buildType": "apk"
       },
       "env": {
+        "EXPO_PUBLIC_BUILD_VARIANT": "development",
+        "EXPO_PUBLIC_SCREEN_DIAGNOSTICS": "false",
         "EAS_BUILD_NO_EXPO_GO_WARNING": "true",
         "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_dmFsaWQtZWFnbGUtNTcuY2xlcmsuYWNjb3VudHMuZGV2JA",
         "EXPO_PUBLIC_REVENUECAT_TEST_API_KEY": "test_NufKmHEkeErPpazVGfLCOIqZmCB",
@@ -36,6 +42,8 @@
         "buildType": "apk"
       },
       "env": {
+        "EXPO_PUBLIC_BUILD_VARIANT": "preview",
+        "EXPO_PUBLIC_SCREEN_DIAGNOSTICS": "false",
         "EAS_BUILD_NO_EXPO_GO_WARNING": "true",
         "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsuYXV0aC5zdW1taXRyZWFkeS51ayQ",
         "EXPO_PUBLIC_REVENUECAT_TEST_API_KEY": "test_NufKmHEkeErPpazVGfLCOIqZmCB",
@@ -55,6 +63,8 @@
         "buildType": "app-bundle"
       },
       "env": {
+        "EXPO_PUBLIC_BUILD_VARIANT": "production",
+        "EXPO_PUBLIC_SCREEN_DIAGNOSTICS": "false",
         "EAS_BUILD_NO_EXPO_GO_WARNING": "true",
         "EXPO_PUBLIC_REVENUECAT_USE_TEST_STORE": "false",
         "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsuYXV0aC5zdW1taXRyZWFkeS51ayQ",

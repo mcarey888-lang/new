@@ -1,6 +1,6 @@
 import React from "react";
 import { act, create } from "react-test-renderer";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const f = vi.hoisted(() => ({ platform: "android" }));
 vi.mock("react-native", () => ({ View: "View", Text: "Text", Pressable: "Pressable",
   StyleSheet: { create: (value: unknown) => value }, Platform: { get OS() { return f.platform; } } }));
@@ -12,7 +12,11 @@ vi.mock("@/lib/measurementDiagnostics", () => ({
   measurementSourceDisabled: () => true,
   runMeasurementDiagnostics: vi.fn(async () => []),
 }));
-afterEach(() => { vi.unstubAllGlobals(); f.platform = "android"; });
+beforeEach(() => {
+  vi.stubEnv("EXPO_PUBLIC_BUILD_VARIANT", "measurement-internal");
+  vi.stubEnv("EXPO_PUBLIC_SCREEN_DIAGNOSTICS", "true");
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); f.platform = "android"; });
 describe("Android local screen diagnostic panel", () => {
   it.each(["android", "ios"])("refreshes counters only on Android; %s presentation", async platform => {
     f.platform = platform;
@@ -27,6 +31,18 @@ describe("Android local screen diagnostic panel", () => {
     expect(tree.root.findAllByProps({ testID: "android-screen-diagnostics" })).toHaveLength(platform === "android" ? 1 : 0);
     if (platform === "android") expect(JSON.stringify(tree.toJSON())).toContain("NOT Firebase receipt");
     expect(network).not.toHaveBeenCalled();
+    await act(async () => tree.unmount());
+  });
+  it("hides new technical diagnostics in ordinary Android settings without removing the existing status panel", async () => {
+    vi.stubEnv("EXPO_PUBLIC_BUILD_VARIANT", "production");
+    vi.stubEnv("EXPO_PUBLIC_SCREEN_DIAGNOSTICS", "false");
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const { MeasurementTestStatus } = await import("../components/MeasurementTestStatus");
+    let tree!: ReturnType<typeof create>;
+    await act(async () => { tree = create(React.createElement(MeasurementTestStatus)); });
+    await act(async () => { await tree.root.findByProps({ testID: "run-measurement-checks" }).props.onPress(); });
+    expect(tree.root.findAllByProps({ testID: "android-screen-diagnostics" })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: "measurement-test-status" })).toHaveLength(1);
     await act(async () => tree.unmount());
   });
 });

@@ -80,6 +80,8 @@ describe("actual store-test worker preflight, no native installation", () => {
     const config = JSON.parse(fs.readFileSync(path.join(root, "eas.json"), "utf8"));
     expect(config.cli.appVersionSource).toBe("remote");
     expect(config.build["measurement-internal"]).toEqual({ extends: "production", distribution: "store",
-      environment: "production", autoIncrement: true, android: { buildType: "app-bundle" } });
+      environment: "production", autoIncrement: true,
+      env: { EXPO_PUBLIC_BUILD_VARIANT: "measurement-internal", EXPO_PUBLIC_SCREEN_DIAGNOSTICS: "true" },
+      android: { buildType: "app-bundle" } });
   });
 });
