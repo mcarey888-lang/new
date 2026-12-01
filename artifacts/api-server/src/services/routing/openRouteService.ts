@@ -12,6 +12,9 @@ type Point = { lat: number; lng: number };
 const TIMEOUT_MS = 8000;
 const MAX_PENDING = 8;
 const PROFILE = "foot-hiking";
+// HeiGIT retired api.openrouteservice.org in November 2026 (HTTP 410).
+// The replacement retains existing credentials, quota and request/response shapes.
+const API_BASE = "https://api.heigit.org/openrouteservice/v2";
 const ATTRIBUTION = "© openrouteservice by HeiGIT | Data from OpenStreetMap · CC BY-SA 4.0";
 export const routingAttribution = ATTRIBUTION;
 
@@ -131,8 +134,8 @@ export function createHikingRouter(options: {
           try {
             const response = await Promise.race([
               (async () => {
-                const url = from ? `https://api.openrouteservice.org/v2/directions/${PROFILE}/geojson`
-                  : `https://api.openrouteservice.org/v2/snap/${PROFILE}`;
+                const url = from ? `${API_BASE}/directions/${PROFILE}/geojson`
+                  : `${API_BASE}/snap/${PROFILE}`;
                 const result = await (options.fetcher ?? fetch)(url, {
                   method: "POST",
                   headers: { Authorization: options.key, "Content-Type": "application/json" },

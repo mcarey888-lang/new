@@ -28,7 +28,7 @@ describe("hosted hiking routing", () => {
     const { router, fetcher } = setup();
     const result = await router.snap(a, b, 45);
     expect(result.outcome).toBe("routed");
-    expect(fetcher.mock.calls[0][0]).toBe("https://api.openrouteservice.org/v2/directions/foot-hiking/geojson");
+    expect(fetcher.mock.calls[0][0]).toBe("https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson");
     const init = fetcher.mock.calls[0][1]!;
     expect(JSON.parse(init.body as string)).toEqual({
       coordinates: [[-4, 53.12], [-4, 53.121]], radiuses: [45, 45], instructions: false, elevation: false,
@@ -61,14 +61,14 @@ describe("hosted hiking routing", () => {
     expect(await router.snap(null, b, 45)).toMatchObject({
       outcome: "snapped", point: { lat: 53.121, lng: -4 }, wayName: "Footpath",
     });
-    expect(String(fetcher.mock.calls[0][0])).toContain("/v2/snap/foot-hiking");
+    expect(fetcher.mock.calls[0][0]).toBe("https://api.heigit.org/openrouteservice/v2/snap/foot-hiking");
     expect(JSON.parse(fetcher.mock.calls[0][1]?.body as string)).toEqual({ locations: [[-4, 53.121]], radius: 45 });
   });
   it("distinguishes an explicitly unmapped first point from a malformed reply", async () => {
     expect(await setup({ locations: [null] }).router.snap(null, b, 45)).toEqual({ outcome: "off_path", which: "to" });
     expect((await setup({}).router.snap(null, b, 45)).outcome).toBe("unavailable");
   });
-  it.each([401, 403, 500, 503])("does not fabricate a route on HTTP %s", async status => {
+  it.each([401, 403, 410, 500, 503])("does not fabricate a route on HTTP %s", async status => {
     const { router, store } = setup({}, status);
     expect((await router.snap(a, b, 45)).outcome).toBe("unavailable");
     expect(store.put).not.toHaveBeenCalled();
