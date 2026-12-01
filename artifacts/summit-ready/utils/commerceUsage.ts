@@ -6,5 +6,7 @@ export function safeCommerceUsage(input: Record<string, unknown> = {}): Record<s
   if (TIERS.includes(input.tier as typeof TIERS[number])) result.tier = input.tier as string;
   if (input.plan === "monthly" || input.plan === "annual") result.plan = input.plan;
   if (["email", "email_mfa", "google", "apple"].includes(input.method as string)) result.method = input.method as string;
+  if (["sandbox", "production", "unverified"].includes(input.environment as string))
+    result.environment = input.environment as string;
   return result;
 }

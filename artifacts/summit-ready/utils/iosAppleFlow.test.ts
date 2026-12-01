@@ -144,7 +144,10 @@ function componentFixture() {
     if (id === "react-native") return { View: "View", Text: "Text", TextInput: "TextInput", TouchableOpacity: "Button",
       ActivityIndicator: "Spinner", StyleSheet: { create: (v: unknown) => v } };
     if (id.endsWith("/iosAppleFlow")) return model;
-    if (id.endsWith("/analytics")) return events;
+    if (id.endsWith("/analytics")) return {
+      prepareAuthenticationUsage: (_session: string) =>
+        (event: string, method: string) => event === "sign_up" ? events.logSignUp(method) : events.logLogin(method),
+    };
     if (id.endsWith("/withTimeout")) return { withTimeout: (p: unknown) => p };
     if (id.endsWith("/theme")) return { T: {} };
     throw new Error("Unexpected import");
@@ -152,6 +155,25 @@ function componentFixture() {
   return { start, events, Component: module.exports.default };
 }
 describe("actual iOS component success/recovery, no live analytics", () => {
+  it("retains successful activation usage if the auth transition unmounts the screen", async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const f = componentFixture(), onSuccess = vi.fn();
+    let resolve!: () => void;
+    const pending = new Promise<void>(done => { resolve = done; });
+    const setActive = vi.fn(() => pending);
+    f.start.mockResolvedValueOnce({ createdSessionId: "synthetic-session",
+      signIn: { status: "complete", createdSessionId: "synthetic-session" }, setActive });
+    let tree!: ReturnType<typeof create>;
+    await act(async () => { tree = create(React.createElement(f.Component, {
+      mode: "sign_in", disabled: false, onBusy: vi.fn(), onError: vi.fn(), onSuccess,
+    })); });
+    await act(async () => tree.root.findByType("AppleButton").props.onPress());
+    expect(setActive).toHaveBeenCalledOnce();
+    await act(async () => tree.unmount());
+    await act(async () => { resolve(); await pending; });
+    expect(f.events.logLogin).toHaveBeenCalledExactlyOnceWith("apple");
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
   it("does not report failed activation or cancellation; permits a subsequent successful retry", async () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     const f = componentFixture(), onError = vi.fn(), onSuccess = vi.fn();
@@ -201,13 +223,19 @@ describe("actual iOS component success/recovery, no live analytics", () => {
     await act(async () => tree.unmount());
   });
 });
-describe("Android source/permissions/version and existing auth remain unchanged", () => {
+describe("Apple fixes remain preserved outside explicitly authorized measurement changes", () => {
   const base = "df3dd0b0ff5f10052446996487be47de3f3ace14";
   const original = (path: string) => execFileSync("git", ["show", `${base}:artifacts/summit-ready/${path}`], { encoding: "utf8" });
-  it.each(["sign-in", "sign-up"])("only replaces the iOS render branch in %s; existing Android/email/Google callbacks are byte-identical", screen => {
+  it.each(["sign-in", "sign-up"])("preserves %s authentication logic outside the iOS branch and usage instrumentation", screen => {
     function withoutIOS(source: string) {
       return source.replace('import IOSAppleSignIn from "@/components/IOSAppleSignIn";\n', "")
-        .replace(/\{Platform\.OS === "ios" && \([\s\S]*?\n          \)\}/g, "IOS_ONLY");
+        .replace(/\{Platform\.OS === "ios" && \([\s\S]*?\n          \)\}/g, "IOS_ONLY")
+        // This repair deliberately changes usage capture/handoff, not auth.
+        .split("\n").filter(line => !line.includes('from "@/lib/analytics"')
+          && !line.includes("const completeUsage =")
+          && !line.includes("void completeUsage(")
+          && !line.includes("void logSignUp(")
+          && !line.includes("void logLogin(")).join("\n");
     }
     const before = original(`app/(auth)/${screen}.tsx`);
     const after = readFileSync(join(app, `app/(auth)/${screen}.tsx`), "utf8");
@@ -216,15 +244,20 @@ describe("Android source/permissions/version and existing auth remain unchanged"
     const fallback = readFileSync(join(app, "components/IOSAppleSignIn.tsx"), "utf8");
     expect(fallback).toContain("return null"); expect(fallback).not.toMatch(/^import /m);
   });
-  it("changes only iOS photo purpose, not Android configuration, version, signing or dependencies", () => {
+  it("preserves photo wording, versions, signing and dependencies, allowing only the named Android screen plugin", () => {
     const before = JSON.parse(original("app.json")), after = JSON.parse(readFileSync(join(app, "app.json"), "utf8"));
     const text = after.expo.ios.infoPlist.NSPhotoLibraryUsageDescription;
     expect(text).toMatch(/profile or cover photo/); expect(text).toMatch(/community post/);
     expect(text).toMatch(/expedition journal/); expect(text).toMatch(/For example/);
     delete after.expo.ios.infoPlist.NSPhotoLibraryUsageDescription;
+    after.expo.plugins = after.expo.plugins.filter((plugin: unknown) => plugin !== "./plugins/withManualAndroidScreens.js");
     expect(after).toEqual(before);
     for (const file of ["eas.json", "package.json", "react-native.config.js"]) {
-      expect(readFileSync(join(app, file), "utf8")).toBe(original(file));
+      // Preserve the current reviewed build102 configuration, including its
+      // later internal-only selectors; do not demand the older iOS repair's EAS.
+      expect(readFileSync(join(app, file), "utf8")).toBe(execFileSync("git", [
+        "show", `b08bc4c3fcd0f80faf7d427225c94dc47f21c3ce:artifacts/summit-ready/${file}`,
+      ], { encoding: "utf8" }));
     }
     expect(execFileSync("git", ["rev-parse", "review/android-native-68d2fc00"], { encoding: "utf8" }).trim())
       .toBe("de508f6a051494dacb7a55cf89426bbb2c285bce");

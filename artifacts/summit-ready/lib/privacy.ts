@@ -11,6 +11,10 @@ let choice: PrivacyChoice | null = null;
 let loaded = false;
 let writingChoice = false;
 let revision = 0;
+let consentRevision = 0;
+let authTransitions = 0;
+let usageSession: string | null = null;
+const authListeners = new Set<() => void>();
 let usageOwner: string | null | undefined;
 let usageOwnerBound = false;
 let nativeAccountResetNeeded = false;
@@ -38,12 +42,20 @@ export function usagePermissionAtEvent(): number | null | Promise<number | null>
 /** Called by the auth bridge before passive screen effects. IDs stay in memory
  * and are never sent to Firebase. Device usage choice remains independent of
  * account-scoped advertising choices; only NEW work may use it after a switch. */
-export function setUsageAnalyticsOwner(owner: string | null | undefined) {
+export function setUsageAnalyticsOwner(owner: string | null | undefined, sessionId?: string | null) {
+  const session = owner ? sessionId ?? null : null;
+  const changed = owner !== usageOwner || session !== usageSession;
+  usageSession = session;
+  if (changed) authTransitions += 1;
   if (!usageOwnerBound) {
     if (owner !== undefined) { usageOwner = owner; usageOwnerBound = true; }
+    authListeners.forEach(listener => listener());
     return;
   }
-  if (owner === usageOwner) return;
+  if (owner === usageOwner) {
+    authListeners.forEach(listener => listener());
+    return;
+  }
   usageOwner = owner;
   revision += 1;
   // Reset the anonymous native instance between accounts. Serialize with all
@@ -52,6 +64,40 @@ export function setUsageAnalyticsOwner(owner: string | null | undefined) {
   queueNative();
   // Attach a handler immediately even if no subsequent event awaits the queue.
   void nativeQueue.catch(() => usageFailure("native_setup_failed"));
+  authListeners.forEach(listener => listener());
+}
+
+/** A one-use, process-local successful-auth handoff, captured BEFORE activation.
+ * Only its exact SDK session may cross one owner transition. No stored events,
+ * later grants, unrelated accounts, or arbitrary generation rebasing.
+ * Session/owner values remain local and are never analytics properties.
+ */
+export function captureAuthenticationUsagePermission(sessionId: string | null | undefined) {
+  const permitted = captureUsagePermission() !== null && !!sessionId;
+  const consent = consentRevision;
+  const transitions = authTransitions;
+  let used = false;
+  return async (): Promise<number | null> => {
+    if (used || !permitted) return null;
+    used = true;
+    return new Promise(resolve => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (ticket: number | null) => {
+        authListeners.delete(check);
+        if (timer !== undefined) clearTimeout(timer);
+        resolve(ticket);
+      };
+      const check = () => {
+        if (consent !== consentRevision || captureUsagePermission() === null ||
+            authTransitions > transitions + 1) return finish(null);
+        if (usageOwner && usageSession === sessionId) return finish(captureUsagePermission());
+        if (authTransitions !== transitions) finish(null);
+      };
+      authListeners.add(check);
+      timer = setTimeout(() => finish(null), 5000);
+      check();
+    });
+  };
 }
 export const subscribePrivacy = (listener: () => void) => {
   listeners.add(listener);
@@ -157,7 +203,9 @@ export async function savePrivacyChoice(analytics: boolean, advertising: boolean
   // Fence JS emission and abort outstanding relay requests before asynchronous
   // storage/SDK operations. No past events are replayed after an opt-in.
   revision += 1;
+  consentRevision += 1;
   writingChoice = true;
+  authListeners.forEach(listener => listener());
   requests.forEach(controller => controller.abort());
   requests.clear();
   const previousAF = choice?.appsFlyer;

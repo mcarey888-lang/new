@@ -6,7 +6,7 @@ import * as Crypto from "expo-crypto";
 import { optionalAllowed, privacyReady, optionalRequest, releaseOptionalRequest, usageNativeReadyForEvent } from "./privacy";
 import { nativeAnalyticsAvailable } from "./nativeAnalyticsAvailable";
 import { REDDIT_MEASUREMENT_RELEASE_VERIFIED } from "../utils/redditPolicy";
-import { usagePermissionAtEvent, usagePermissionCurrent } from "./privacy";
+import { usagePermissionAtEvent, usagePermissionCurrent, captureAuthenticationUsagePermission } from "./privacy";
 import { usageFailure, usageHandedToSDK } from "./usageDiagnostics";
 import { safeUsageFields, type UsageFields, type UsageMilestone } from "../utils/usageMilestones";
 import { safeCommerceUsage } from "../utils/commerceUsage";
@@ -104,21 +104,40 @@ async function getAnalyticsInstance() {
 
 /** Consent-gated Firebase event with a deliberately narrow parameter allowlist. */
 export async function logAnalyticsEvent(name: string, params?: EventParams): Promise<void> {
-  if (!nativeAnalyticsAvailable()) return;
-  const ticket = await usagePermissionAtEvent();
-  if (ticket === null) return;
+  await handoffAnalyticsEvent(name, params);
+}
+
+/** True means SDK promise resolved, NEVER provider receipt/delivery. */
+export async function handoffAnalyticsEvent(name: string, params?: EventParams): Promise<boolean> {
+  if (!nativeAnalyticsAvailable()) return false;
+  return dispatchUsageEvent(name, params, await usagePermissionAtEvent());
+}
+
+async function dispatchUsageEvent(name: string, params: EventParams | undefined, ticket: number | null): Promise<boolean> {
+  if (ticket === null || !nativeAnalyticsAvailable()) return false;
   try {
     const analytics = await getAnalyticsInstance();
-    if (!usagePermissionCurrent(ticket)) return;
+    if (!usagePermissionCurrent(ticket)) return false;
     // Never send location names, readiness scores or coaching text as analytics.
     // Only the bounded milestone schema may introduce step/surface values.
     const milestone = safeUsageFields(name as UsageMilestone, params as UsageFields);
     const safe = safeCommerceUsage(params);
     await analytics.logEvent(name, milestone ?? safe);
     usageHandedToSDK("event");
+    return true;
   } catch {
     usageFailure("event_failed");
+    return false;
   }
+}
+
+/** Capture before finalize/setActive; call only after successful activation.
+ * A failed/cancelled auth never completes this one-use action.
+ */
+export function prepareAuthenticationUsage(sessionId: string | null | undefined) {
+  const permission = captureAuthenticationUsagePermission(sessionId);
+  return async (event: "sign_up" | "login", method: "email" | "email_mfa" | "google" | "apple") =>
+    dispatchUsageEvent(event, { method }, await permission());
 }
 
 /** Consent-gated native screen_view. */

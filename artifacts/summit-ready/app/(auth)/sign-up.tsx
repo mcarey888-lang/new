@@ -25,7 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { T } from "@/constants/theme";
 import { withTimeout } from "@/utils/withTimeout";
 import { usePaywallAuthReturn } from "@/utils/paywallAuthReturn";
-import { logLogin, logSignUp, useScreenView } from "@/lib/analytics";
+import { prepareAuthenticationUsage, useScreenView } from "@/lib/analytics";
 import { completedSSOOutcome } from "@/utils/socialAuthOutcome";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -147,9 +147,10 @@ export default function SignUpScreen() {
       }
 
       if (signUp.status === "complete") {
+        const completeUsage = prepareAuthenticationUsage(signUp.createdSessionId);
         const { error: finalizeErr } = await withTimeout(signUp.finalize(), 20000) as any;
         if (!finalizeErr) {
-          void logSignUp("email");
+          void completeUsage("sign_up", "email");
           finishAuthentication();
         } else {
           setError(getClerkErrorMessage(finalizeErr, "Could not finish creating your account."));
@@ -186,9 +187,9 @@ export default function SignUpScreen() {
       const sessionId = createdSessionId ?? (ssoSignIn?.createdSessionId as string | null | undefined);
       if (sessionId && ssoSetActive) {
         const outcome = completedSSOOutcome(sessionId, ssoSignIn, ssoSignUp);
+        const completeUsage = prepareAuthenticationUsage(sessionId);
         await withTimeout(ssoSetActive({ session: sessionId }), 20000);
-        if (outcome === "sign_up") void logSignUp("google");
-        else if (outcome === "login") void logLogin("google");
+        if (outcome) void completeUsage(outcome, "google");
         finishAuthentication();
       } else {
         setError("Google sign-in didn't complete — please try again.");
@@ -230,9 +231,10 @@ export default function SignUpScreen() {
 
       if (signIn.status === "complete") {
         // Existing Clerk account — sign in directly
+        const completeUsage = prepareAuthenticationUsage(signIn.createdSessionId);
         const { error: finalizeErr } = await withTimeout(signIn.finalize(), 20000) as any;
         if (!finalizeErr) {
-          void logLogin("apple");
+          void completeUsage("login", "apple");
           finishAuthentication();
         } else {
           setError(getClerkErrorMessage(finalizeErr, "Apple sign-up didn't complete — please try again."));
@@ -249,9 +251,10 @@ export default function SignUpScreen() {
         }
 
         if (signUp.status === "complete") {
+          const completeUsage = prepareAuthenticationUsage(signUp.createdSessionId);
           const { error: finalizeErr } = await withTimeout(signUp.finalize(), 20000) as any;
           if (!finalizeErr) {
-            void logSignUp("apple");
+            void completeUsage("sign_up", "apple");
             finishAuthentication();
           } else {
             setError(getClerkErrorMessage(finalizeErr, "Apple sign-up didn't complete — please try again."));

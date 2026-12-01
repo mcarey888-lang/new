@@ -196,6 +196,7 @@
       "baseUrl": "/mobile"
     },
     "plugins": [
+      "./plugins/withManualAndroidScreens.js",
       "./plugins/withAppsFlyerAndroid.js",
       "./plugins/withMeasurementBackupRules.js",
       [

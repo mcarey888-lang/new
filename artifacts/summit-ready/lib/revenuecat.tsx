@@ -3,9 +3,7 @@ import { Platform } from "react-native";
 import { useAuth } from "@clerk/expo";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
-import { logPurchase, logTrialStarted, logSubscriptionStarted } from "@/lib/analytics";
-import { onceMembershipAnalytics } from "@/lib/membershipAnalytics";
-import { logAnalyticsEvent } from "@/lib/analytics";
+import { reportPurchaseUsage } from "@/lib/purchaseUsage";
 import { loadPurchases } from "@/lib/revenuecatSdk";
 import { verifiedTrialDays } from "@/utils/membershipTrial";
 import { createSubscriptionIdentity } from "@/utils/subscriptionIdentity";
@@ -258,23 +256,9 @@ function useSubscriptionContext() {
       const entitlement = Object.values(customerInfo.entitlements.active).find(e =>
         canonicalProduct(e.productIdentifier) === canonicalProduct(packageToPurchase?.product?.identifier ?? ""));
       if (entitlement) {
-        const plan = entitlement.productIdentifier;
         const after = accessFromEntitlements(cachedEntitlementIds(customerInfo));
-        void onceMembershipAnalytics(userId, "verified_purchase", `${plan}_${entitlement.latestPurchaseDate}`, async () => {
-          if (entitlement.periodType === "TRIAL") await logTrialStarted({ plan });
-          else {
-            await logSubscriptionStarted({ plan });
-            const product = packageToPurchase?.product;
-            await logPurchase({
-              plan,
-              value: typeof product?.price === "number" ? product.price : undefined,
-              currency: typeof product?.currencyCode === "string" ? product.currencyCode.toUpperCase() : undefined,
-            });
-          }
-          await logAnalyticsEvent("subscription_access_confirmed", { tier: after.tier });
-          if (before.tier === "expeditions" && after.training)
-            await logAnalyticsEvent("expeditions_to_pro_upgrade", { tier: "pro" });
-        });
+        void reportPurchaseUsage(ticket.owner, entitlement, after.tier,
+          before.tier === "expeditions" && after.training);
       }
     },
   });

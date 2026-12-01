@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { logAnalyticsEvent } from "./analytics";
+import { handoffAnalyticsEvent } from "./analytics";
 import { captureUsagePermission, usagePermissionCurrent } from "./privacy";
 
 const pending = new Set<string>();
@@ -18,8 +18,11 @@ export async function onceMembershipAnalytics(
   try {
     if (await AsyncStorage.getItem(key)) return;
     if (!usagePermissionCurrent(permission)) return;
-    await emit();
-    await AsyncStorage.setItem(key, "1");
+    const sdkResolved = await emit();
+    // A swallowed/blocked/failed call (or an account/consent change) is not
+    // successful handoff. No automatic retry: only a fresh eligible action.
+    if (sdkResolved === true && usagePermissionCurrent(permission))
+      await AsyncStorage.setItem(key, "1");
   } catch {
     // Analytics must never block or invalidate an activity/purchase.
   } finally {
@@ -31,5 +34,5 @@ export function logMembershipOnce(
   owner: string | null | undefined, event: string,
   properties: Record<string, string | number | boolean> = {}, identity = "first",
 ) {
-  return onceMembershipAnalytics(owner, event, identity, () => logAnalyticsEvent(event, properties));
+  return onceMembershipAnalytics(owner, event, identity, () => handoffAnalyticsEvent(event, properties));
 }

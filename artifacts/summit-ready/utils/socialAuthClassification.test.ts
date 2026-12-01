@@ -44,6 +44,7 @@ function fixture(provider: string, outcome: "login" | "sign_up", fail = false) {
     signIn.status = null; signUp.status = null;
   });
   const sso = { createdSessionId: current, setActive, signIn, signUp };
+  const logLogin = vi.fn(), logSignUp = vi.fn();
   return {
     sso, setActive, signIn, signUp, completedSSOOutcome,
     startSSOFlow: vi.fn(async (_options: unknown) => sso),
@@ -53,7 +54,9 @@ function fixture(provider: string, outcome: "login" | "sign_up", fail = false) {
     withTimeout: (promise: Promise<unknown>, _ms: number) => promise,
     getClerkErrorMessage: (_error: unknown, fallback: string) => fallback,
     setGoogleLoading: vi.fn(), setAppleLoading: vi.fn(), setError: vi.fn(),
-    logLogin: vi.fn(), logSignUp: vi.fn(), finishAuthentication: vi.fn(),
+    logLogin, logSignUp, finishAuthentication: vi.fn(),
+    prepareAuthenticationUsage: (_session: string) =>
+      (event: string, method: string) => event === "sign_up" ? logSignUp(method) : logLogin(method),
   };
 }
 

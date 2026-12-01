@@ -4,7 +4,7 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { T } from "@/constants/theme";
-import { logLogin, logSignUp } from "@/lib/analytics";
+import { prepareAuthenticationUsage } from "@/lib/analytics";
 import { activateAppleSession, appleFailureMessage, appleMissingProfile, type AppleFlowResult, type AppleProfileField } from "@/utils/iosAppleFlow";
 import { withTimeout } from "@/utils/withTimeout";
 
@@ -51,14 +51,17 @@ export default function IOSAppleSignIn({ mode, disabled, onBusy, onError, onSucc
       // The SDK intentionally returns a null session on native cancellation.
       if (!result.createdSessionId && result.signUp?.status !== "missing_requirements"
           && result.signIn?.status !== "needs_second_factor" && result.signIn?.status !== "needs_client_trust") return;
+      const completeUsage = prepareAuthenticationUsage(result.createdSessionId);
       const outcome = await activateAppleSession(result);
+      // Activation can unmount the auth screen. Its consent/session-bound usage
+      // handoff must not depend on whether UI callbacks are still safe to run.
+      if (outcome) void completeUsage(outcome, "apple");
       if (!alive.current) return;
       if (!outcome) {
         onError("Apple sign-in needs another step. Try again or use email sign-in; no email or profile details will be guessed.");
         return;
       }
       setPending(null); setValues({});
-      if (outcome === "sign_up") void logSignUp("apple"); else void logLogin("apple");
       onSuccess();
     } catch (error) {
       if (alive.current) {

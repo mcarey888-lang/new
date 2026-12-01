@@ -60,7 +60,7 @@ function UserSwitchGuard({ children }: { children: React.ReactNode }) {
  * Must live inside ClerkProvider so useAuth() works.
  */
 function AuthBridge({ children }: { children: React.ReactNode }) {
-  const { getToken, isLoaded, userId } = useAuth();
+  const { getToken, isLoaded, userId, sessionId } = useAuth();
   const getTokenRef = useRef(getToken);
   getTokenRef.current = getToken;
   const [configuredUserId, setConfiguredUserId] = useState<string | null | undefined>(undefined);
@@ -69,8 +69,8 @@ function AuthBridge({ children }: { children: React.ReactNode }) {
   // Fence prior account work before focused screens' passive analytics effects.
   // Does not change authentication, subscription state or advertising consent.
   useLayoutEffect(() => {
-    setUsageAnalyticsOwner(currentUserId);
-  }, [currentUserId]);
+    setUsageAnalyticsOwner(currentUserId, isLoaded ? sessionId : undefined);
+  }, [currentUserId, isLoaded, sessionId]);
 
   useEffect(() => {
     if (!isLoaded) return;

@@ -84,7 +84,7 @@ describe("SDK and relay runtime consent (mock SDKs; no real measurement)", () =>
   it("deduplicated client actions are not saved or replayed when observed before consent", async () => {
     const privacy = await import("../lib/privacy"); await privacy.privacyReady;
     const { onceMembershipAnalytics } = await import("../lib/membershipAnalytics");
-    const emit = vi.fn(async () => {});
+    const emit = vi.fn(async () => true);
     await onceMembershipAnalytics("user_A", "client_action", "synthetic-identity", emit);
     await privacy.saveUsagePrivacyChoice(true);
     expect(emit).not.toHaveBeenCalled();

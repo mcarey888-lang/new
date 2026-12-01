@@ -43,7 +43,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({ default: {
 } }));
 vi.mock("@react-native-firebase/analytics", () => ({ default: () => f.sdk }));
 
-type Auth = { isLoaded: boolean; userId: string | null; getToken: () => Promise<string | null> };
+type Auth = { isLoaded: boolean; userId: string | null; sessionId?: string; getToken: () => Promise<string | null> };
 const getToken = async () => "synthetic-token-never-used";
 const initialAuth: Auth = { isLoaded: true, userId: "synthetic_A", getToken };
 const AuthContext = createContext<Auth>(initialAuth);
@@ -167,6 +167,16 @@ afterEach(async () => {
 });
 
 describe("actual root declarations with synthetic retained auth and native boundaries", () => {
+  it.each(["sign_up", "login"] as const)("hands off successful %s through the actual AuthBridge transition", async event => {
+    await boot(saved(), { isLoaded: true, userId: null, getToken });
+    const complete = analytics.prepareAuthenticationUsage("synthetic-activated-session");
+    // Successful finalize may resolve before the bridge's next React commit.
+    const pending = complete(event, "google");
+    await update({ isLoaded: true, userId: "synthetic_A", sessionId: "synthetic-activated-session", getToken });
+    expect(await pending).toBe(true);
+    expect(f.sdk.logEvent).toHaveBeenCalledWith(event, { method: "google" });
+    expect(f.operations.indexOf("reset")).toBeLessThan(f.operations.indexOf(`event:${event}`));
+  });
   it("starts with retained login and saved consent, navigates and resumes without sign-in or reset", async () => {
     await boot(); await advance();
     await update(auth, "virtual_tab"); await update(auth, "expedition_profile");

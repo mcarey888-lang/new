@@ -29,6 +29,7 @@ vi.mock("@/lib/analytics", () => ({
   logAnalyticsEvent: vi.fn(),
 }));
 vi.mock("@/lib/membershipAnalytics", () => ({ onceMembershipAnalytics: vi.fn() }));
+vi.mock("@/lib/purchaseUsage", () => ({ reportPurchaseUsage: vi.fn() }));
 vi.mock("@/utils/membershipTrial", async () => import("./membershipTrial"));
 vi.mock("@/utils/subscriptionIdentity", async () => import("./subscriptionIdentity"));
 vi.mock("@/context/LocalRecordingContext", () => ({ useLocalRecording: () => null }));

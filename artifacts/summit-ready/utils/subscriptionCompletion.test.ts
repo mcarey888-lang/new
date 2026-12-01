@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Hook boundary harness: no native SDK, browser, store, credentials or network.
 // Real TanStack MutationObserver option replacement; only React/native edges are mocked.
@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   mutations: [] as any[],
   cursor: 0,
   client: null as any,
+  reportPurchaseUsage: vi.fn(),
   sdk: {
     configure: vi.fn(), setLogLevel: vi.fn(), LOG_LEVEL: { DEBUG: 0 },
     logIn: vi.fn(async () => ({})), logOut: vi.fn(async () => ({})),
@@ -27,7 +28,11 @@ vi.mock("@/lib/analytics", () => ({
   logSubscriptionStarted: vi.fn(), logAnalyticsEvent: vi.fn(),
 }));
 vi.mock("@/lib/membershipAnalytics", () => ({ onceMembershipAnalytics: vi.fn() }));
+vi.mock("@/lib/purchaseUsage", () => ({ reportPurchaseUsage: h.reportPurchaseUsage }));
 vi.mock("@/lib/revenuecatSdk", () => ({ loadPurchases: async () => h.sdk }));
+vi.mock("@/utils/membershipTrial", async () => import("./membershipTrial"));
+vi.mock("@/utils/subscriptionIdentity", async () => import("./subscriptionIdentity"));
+vi.mock("@/context/LocalRecordingContext", () => ({ useLocalRecording: () => null }));
 vi.mock("@tanstack/react-query", async () => {
   const { QueryClient, MutationObserver } = await vi.importActual<any>("@tanstack/react-query");
   const client = () => {
@@ -65,11 +70,44 @@ describe("actual subscription provider delayed completion", () => {
   beforeEach(() => {
     vi.resetModules(); vi.clearAllMocks();
     h.owner = "owner-a"; h.cache.clear(); h.mutations = []; h.cursor = 0; h.client = null;
+    vi.stubGlobal("__DEV__", false);
     h.sdk.logIn.mockResolvedValue({}); h.sdk.logOut.mockResolvedValue({});
     // Synthetic process-local inputs only.
     process.env.EXPO_PUBLIC_REVENUECAT_TEST_API_KEY = "synthetic-test";
     process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY = "synthetic-ios";
     process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY = "synthetic-android";
+  });
+  afterEach(() => { h.client?.clear(); vi.unstubAllGlobals(); });
+
+  it.each(["NORMAL", "TRIAL"])("keeps sandbox %s entitlement access and passes its environment to usage labelling", async periodType => {
+    const module = await import("../lib/revenuecat");
+    h.cursor = 0;
+    const api = (module.SubscriptionProvider({ children: null }) as any).props.value;
+    const entitlement = { productIdentifier: "pro_monthly", periodType, isSandbox: true,
+      latestPurchaseDate: "synthetic-date", expirationDate: null };
+    h.sdk.purchasePackage.mockResolvedValueOnce({ customerInfo: {
+      ...info, entitlements: { active: { pro: entitlement } },
+    } });
+    await api.purchase({ identifier: "pro_monthly", product: { identifier: "pro_monthly" } });
+    expect(h.cache.size).toBeGreaterThan(0);
+    expect(h.reportPurchaseUsage).toHaveBeenCalledWith("owner-a", entitlement, expect.any(String), false);
+    h.cursor = 0;
+    expect((module.SubscriptionProvider({ children: null }) as any).props.value.isSubscribed).toBe(true);
+  });
+
+  it.each(["restore", "cancelled"] as const)("does not label %s as a purchase success", async operation => {
+    const module = await import("../lib/revenuecat");
+    h.cursor = 0;
+    const api = (module.SubscriptionProvider({ children: null }) as any).props.value;
+    if (operation === "restore") {
+      h.sdk.restorePurchases.mockResolvedValueOnce(info);
+      await api.restore();
+      expect(h.cache.size).toBeGreaterThan(0);
+    } else {
+      h.sdk.purchasePackage.mockRejectedValueOnce({ userCancelled: true });
+      await expect(api.purchase({ identifier: "pro_monthly" })).rejects.toBeDefined();
+    }
+    expect(h.reportPurchaseUsage).not.toHaveBeenCalled();
   });
 
   it.each(["purchase", "restore"] as const)(

@@ -41,6 +41,19 @@ invisible handoff counters left the actual phone failure stage unobserved.
 dispatch rejection and SDK resolution with local payload-free diagnostics.
 SDK resolution still does not establish transport or receipt.
 
+Bind successful-auth usage handoffs to the exact activated SDK session and to
+consent captured before activation; do not simply rebase old event generations.
+
+**Why:** Synthetic execution demonstrated that successful finalization can race
+the owner's privacy reset and drop its own success event. Native Apple activation
+can also unmount the screen before its promise returns; UI-liveness guards must
+not silently discard an otherwise eligible successful-auth handoff.
+
+**How to apply:** Keep authentication outcome, usage consent, matching session
+transition and UI callbacks separate. Permit only that bounded in-memory
+transition, never later consent or another account, and retain native receipt as
+a distinct unverified claim.
+
 Keep technical Firebase screen diagnostics an explicitly enabled internal
 Android testing feature, not an ordinary customer-settings feature.
 
