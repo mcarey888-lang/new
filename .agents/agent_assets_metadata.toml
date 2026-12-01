@@ -1754,3 +1754,17 @@ mtime_ms = 1795973740105
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/7b382bde-cd11-4336-b64e-84077424b3b2/bb54e146-535a-4198-9010-a59e6c1e46f3"
 storage_version_token = "1795991253804469"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "gR6kaLzexJCemREf_x8VI"
+uri = "file://generated-artifacts/firebase-handoff-review/SummitReady-437d5cf5-PRIVATE-FIREBASE-HANDOFF-REVIEW.zip"
+type = "unspecified"
+title = "Private Firebase journey handoff review — 437d5cf5"
+description = "Exact before/after source, unified diff, original/result commit and tree, 46-entry hash manifest, scoped test receipts including failures, preservation evidence and Android phone checklist. Review delta only; not a built binary."
+logical_id = "4a0b2e09-10e1-4d31-a927-ebcd2b1a5678"
+content_hash = "sha256:5b59825d859bdca13c47f7cc6f03fbfec37d703696e24a498cd5fb05c5f4b024"
+size = 155735
+mtime_ms = 1796140020408
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/4a0b2e09-10e1-4d31-a927-ebcd2b1a5678/6c610977-505d-4b3d-bda3-b5321332a305"
+storage_version_token = "1796140059841273"
+content_type = "application/octet-stream"
