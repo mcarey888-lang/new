@@ -1796,3 +1796,17 @@ mtime_ms = 1796235609803
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/5d4b91bc-ec9e-47b0-af5e-7fbccf6467eb/471d11f6-7a3a-45cd-bfd2-a6da54023305"
 storage_version_token = "1796238850828607"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "AhXWiixSrfrPptEVUpJOn"
+uri = "file://generated-artifacts/conversion-consent-build-input/SummitReady-6c3e96c9-PRIVATE-ANDROID-BUILD-INPUT.zip"
+type = "unspecified"
+title = "Private Android build input — 6c3e96c9"
+description = "Complete preserved mobile candidate and required local workspace dependencies/assets/public client configuration, full workspace lock and reviewed native overlay incorporated once. 718 source files; 736 hash-verified payload entries. Includes exact source/build identities, comparison with retained build103 input, prior test receipts and OFF-state phone checklist. Export only: no build or EAS upload started."
+logical_id = "d3be2721-185d-4415-b544-4c4ebd9a3516"
+content_hash = "sha256:e0f415b64cff8f4fb42c39c24e76bf2f5f0c419f2d991a32b163b0eb671069d8"
+size = 35306044
+mtime_ms = 1796239392826
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/d3be2721-185d-4415-b544-4c4ebd9a3516/fe570826-0f5e-4091-b2e2-c6a87d811c57"
+storage_version_token = "1796239432381010"
+content_type = "application/octet-stream"
