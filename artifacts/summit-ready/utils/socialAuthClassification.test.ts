@@ -45,6 +45,7 @@ function fixture(provider: string, outcome: "login" | "sign_up", fail = false) {
   });
   const sso = { createdSessionId: current, setActive, signIn, signUp };
   const logLogin = vi.fn(), logSignUp = vi.fn();
+  const completeRegistration = vi.fn(async (_outcome: string, _session: string) => false);
   return {
     sso, setActive, signIn, signUp, completedSSOOutcome,
     startSSOFlow: vi.fn(async (_options: unknown) => sso),
@@ -55,8 +56,10 @@ function fixture(provider: string, outcome: "login" | "sign_up", fail = false) {
     getClerkErrorMessage: (_error: unknown, fallback: string) => fallback,
     setGoogleLoading: vi.fn(), setAppleLoading: vi.fn(), setError: vi.fn(),
     logLogin, logSignUp, finishAuthentication: vi.fn(),
+    completeRegistration,
+    prepareRegistrationMeasurement: vi.fn(() => completeRegistration),
     prepareAuthenticationUsage: (_session: string) =>
-      (event: string, method: string) => event === "sign_up" ? logSignUp(method) : logLogin(method),
+      async (event: string, method: string) => event === "sign_up" ? logSignUp(method) : logLogin(method),
   };
 }
 
@@ -71,6 +74,11 @@ for (const screen of ["sign-in", "sign-up"]) {
         expect(emitted).toHaveBeenCalledExactlyOnceWith(provider);
         expect(other).not.toHaveBeenCalled();
         expect(f.finishAuthentication).toHaveBeenCalledOnce();
+        await Promise.resolve();
+        expect(f.completeRegistration).toHaveBeenCalledExactlyOnceWith(outcome, "synthetic-session-current");
+        expect(f.prepareRegistrationMeasurement.mock.invocationCallOrder[0]).toBeLessThan(
+          provider === "google" ? f.startSSOFlow.mock.invocationCallOrder[0]
+            : f.AppleAuthentication.signInAsync.mock.invocationCallOrder[0]);
         if (provider === "google") expect(f.setActive).toHaveBeenCalledExactlyOnceWith({ session: "synthetic-session-current" });
         else expect(outcome === "login" ? f.signIn.finalize : f.signUp.finalize).toHaveBeenCalledOnce();
       });
@@ -80,6 +88,7 @@ for (const screen of ["sign-in", "sign-up"]) {
         expect(f.logLogin).not.toHaveBeenCalled();
         expect(f.logSignUp).not.toHaveBeenCalled();
         expect(f.finishAuthentication).not.toHaveBeenCalled();
+        expect(f.completeRegistration).not.toHaveBeenCalled();
         expect(f.setError).toHaveBeenCalledWith(expect.any(String));
       });
     }

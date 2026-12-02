@@ -27,6 +27,8 @@ import { withTimeout } from "@/utils/withTimeout";
 import { usePaywallAuthReturn } from "@/utils/paywallAuthReturn";
 import { prepareAuthenticationUsage, useScreenView } from "@/lib/analytics";
 import { completedSSOOutcome } from "@/utils/socialAuthOutcome";
+import { prepareRegistrationMeasurement } from "@/lib/registrationMeasurement";
+import { RegistrationMeasurementChoices } from "@/components/RegistrationMeasurementChoices";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -69,6 +71,7 @@ export default function SignUpScreen() {
   const [appleLoading, setAppleLoading] = useState(false);
   const [needsVerification, setNeedsVerification] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const registrationAttempt = useRef<ReturnType<typeof prepareRegistrationMeasurement> | null>(null);
 
   useEffect(() => {
     if (Platform.OS !== "android") return;
@@ -93,6 +96,7 @@ export default function SignUpScreen() {
     setLoading(true);
     setSignUpPhase("security");
     setError(null);
+    registrationAttempt.current = prepareRegistrationMeasurement();
     try {
       const { error: createErr } = await withTimeout(
         signUp.create({ emailAddress: email.trim(), password }),
@@ -148,9 +152,14 @@ export default function SignUpScreen() {
 
       if (signUp.status === "complete") {
         const completeUsage = prepareAuthenticationUsage(signUp.createdSessionId);
+        const completeRegistration = registrationAttempt.current;
+        const registrationSession = signUp.createdSessionId;
         const { error: finalizeErr } = await withTimeout(signUp.finalize(), 20000) as any;
         if (!finalizeErr) {
-          void completeUsage("sign_up", "email");
+          // Preserve the existing usage handoff before persisting partner choices
+          // (a privacy save intentionally fences older usage tickets).
+          void completeUsage("sign_up", "email").then(() =>
+            completeRegistration?.("sign_up", registrationSession));
           finishAuthentication();
         } else {
           setError(getClerkErrorMessage(finalizeErr, "Could not finish creating your account."));
@@ -175,6 +184,7 @@ export default function SignUpScreen() {
   const handleGoogle = useCallback(async () => {
     setGoogleLoading(true);
     setError(null);
+    const completeRegistration = prepareRegistrationMeasurement();
     try {
       // No timeout here: the user is interacting with an on-screen browser
       // (Google's account picker / password / 2FA), which can legitimately
@@ -189,7 +199,8 @@ export default function SignUpScreen() {
         const outcome = completedSSOOutcome(sessionId, ssoSignIn, ssoSignUp);
         const completeUsage = prepareAuthenticationUsage(sessionId);
         await withTimeout(ssoSetActive({ session: sessionId }), 20000);
-        if (outcome) void completeUsage(outcome, "google");
+        if (outcome) void completeUsage(outcome, "google").then(() =>
+          completeRegistration(outcome, sessionId));
         finishAuthentication();
       } else {
         setError("Google sign-in didn't complete — please try again.");
@@ -207,6 +218,7 @@ export default function SignUpScreen() {
   const handleApple = useCallback(async () => {
     setAppleLoading(true);
     setError(null);
+    const completeRegistration = prepareRegistrationMeasurement();
     try {
       const credential = await AppleAuthentication.signInAsync({
         requestedScopes: [
@@ -231,10 +243,12 @@ export default function SignUpScreen() {
 
       if (signIn.status === "complete") {
         // Existing Clerk account — sign in directly
+        const registrationSession = signIn.createdSessionId;
         const completeUsage = prepareAuthenticationUsage(signIn.createdSessionId);
         const { error: finalizeErr } = await withTimeout(signIn.finalize(), 20000) as any;
         if (!finalizeErr) {
-          void completeUsage("login", "apple");
+          void completeUsage("login", "apple").then(() =>
+            completeRegistration("login", registrationSession));
           finishAuthentication();
         } else {
           setError(getClerkErrorMessage(finalizeErr, "Apple sign-up didn't complete — please try again."));
@@ -251,10 +265,12 @@ export default function SignUpScreen() {
         }
 
         if (signUp.status === "complete") {
+          const registrationSession = signUp.createdSessionId;
           const completeUsage = prepareAuthenticationUsage(signUp.createdSessionId);
           const { error: finalizeErr } = await withTimeout(signUp.finalize(), 20000) as any;
           if (!finalizeErr) {
-            void completeUsage("sign_up", "apple");
+            void completeUsage("sign_up", "apple").then(() =>
+              completeRegistration("sign_up", registrationSession));
             finishAuthentication();
           } else {
             setError(getClerkErrorMessage(finalizeErr, "Apple sign-up didn't complete — please try again."));
@@ -354,6 +370,7 @@ export default function SignUpScreen() {
 
           <Text style={s.title}>Create your account</Text>
           <Text style={s.subtitle}>Join SummitReady and start your mountain journey</Text>
+          <RegistrationMeasurementChoices busy={loading || googleLoading || appleLoading} />
 
           {Platform.OS === "ios" && (
             <IOSAppleSignIn mode="sign_up" disabled={loading || googleLoading}

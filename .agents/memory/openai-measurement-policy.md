@@ -8,6 +8,20 @@ Reddit-labelled permission or infer attribution from campaign names/UTMs.
 An unavailable original ad reference means no attributed conversion.
 Credentials alone must not enable reporting before independent verification.
 
+Pre-registration partner choices must be captured before the account-creation
+request, then bound only to its exact successful new-account session. Finalize
+is too late to establish pre-creation permission. Keep abandoned drafts
+process-local, short-lived and one-attempt; never attach them on returning login.
+
+**Why:** Account-scoped consent first offered after signup cannot authorize a
+registration that has already occurred. Saving partner preferences during auth
+also changes the privacy generation and can discard an in-flight Firebase
+success event unless the existing usage handoff finishes first.
+
+**How to apply:** Preserve actual earlier decision times rather than backdating.
+Keep server-created account time authoritative, no replay on later grants, and
+fence slow persistence against newer withdrawal/account-switch decisions.
+
 **Why:** The owner requested genuine Android acquisitions and first payments,
 not client success messages, trial/test purchases or invented ad attribution,
 and explicitly prohibited live reporting during implementation preparation.

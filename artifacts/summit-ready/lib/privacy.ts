@@ -10,6 +10,7 @@ import { usageFailure, usageNativeReady } from "./usageDiagnostics";
 let choice: PrivacyChoice | null = null;
 let loaded = false;
 let writingChoice = false;
+let activeChoiceSaves = 0;
 let revision = 0;
 let consentRevision = 0;
 let authTransitions = 0;
@@ -21,9 +22,11 @@ let nativeAccountResetNeeded = false;
 const listeners = new Set<() => void>();
 const requests = new Set<AbortController>();
 let nativeQueue = Promise.resolve();
+let choiceStorageQueue = Promise.resolve();
 export const privacySnapshot = () => choice;
 export const privacyLoaded = () => loaded;
 export const privacyChoiceSettled = () => !writingChoice;
+export const privacyDecisionRevision = () => consentRevision;
 /** A grant generation, not an identity. A withdrawal/regrant invalidates old work. */
 export const captureUsagePermission = (): number | null =>
   loaded && !writingChoice && (!usageOwnerBound || usageOwner !== undefined) &&
@@ -198,13 +201,37 @@ export function saveUsagePrivacyChoice(analytics: boolean): Promise<void> {
   return savePrivacyChoice(analytics, false, false, undefined, undefined, undefined, true);
 }
 
-export async function savePrivacyChoice(analytics: boolean, advertising: boolean, openai = false, owner?: string, appsFlyer?: boolean, redditAppsFlyer?: boolean, usageOnly = false): Promise<void> {
+type RegistrationChoices = {
+  appsFlyer: AppsFlyerChoice; redditAppsFlyer: RedditAppsFlyerChoice;
+  decisionRevision: number;
+  current(): boolean;
+};
+
+/** Attach a real earlier choice to its newly activated account, never re-date it.
+ * The caller proves a one-use successful signup/session transition. This does
+ * not start the SDK, report registration or grant legacy direct-CAPI permission. */
+export async function saveRegistrationPartnerChoices(
+  registration: RegistrationChoices,
+): Promise<boolean> {
   await privacyReady;
+  if (writingChoice || registration.decisionRevision !== consentRevision || !registration.current() ||
+      usageOwner !== registration.appsFlyer.owner ||
+      registration.redditAppsFlyer.owner !== usageOwner) return false;
+  await savePrivacyChoice(choice?.analytics === true, false, false, usageOwner,
+    registration.appsFlyer.allowed, registration.redditAppsFlyer.allowed, false, registration);
+  return registration.current() && choice?.appsFlyer === registration.appsFlyer &&
+    choice?.redditAppsFlyer === registration.redditAppsFlyer;
+}
+
+export async function savePrivacyChoice(analytics: boolean, advertising: boolean, openai = false, owner?: string, appsFlyer?: boolean, redditAppsFlyer?: boolean, usageOnly = false, registration?: RegistrationChoices): Promise<void> {
+  await privacyReady;
+  if (registration && (registration.decisionRevision !== consentRevision || !registration.current())) return;
   // Fence JS emission and abort outstanding relay requests before asynchronous
   // storage/SDK operations. No past events are replayed after an opt-in.
   revision += 1;
   consentRevision += 1;
   writingChoice = true;
+  activeChoiceSaves += 1;
   authListeners.forEach(listener => listener());
   requests.forEach(controller => controller.abort());
   requests.clear();
@@ -230,17 +257,40 @@ export async function savePrivacyChoice(analytics: boolean, advertising: boolean
     ? { ...(choice ?? { version: 1, advertising: false }), analytics }
     : { version: 1, analytics, advertising, openai: openai && !!owner,
     openaiOwner: owner, openaiGeneration: Crypto.randomUUID(), openaiChoiceAt: Date.now(),
-    ...(afChoice ? { appsFlyer: afChoice } : {}),
-    ...(redditChoice ? { redditAppsFlyer: redditChoice } : {}) };
+    ...(afChoice ? { appsFlyer: registration?.appsFlyer ?? afChoice } : {}),
+    ...(redditChoice ? { redditAppsFlyer: registration?.redditAppsFlyer ?? redditChoice } : {}) };
+  const next = choice;
+  const expected = revision;
   notify();
   try {
-    // Remove a prior grant first: a failed write must not resurrect that grant
-    // on the next launch. A failed removal is surfaced to the person.
-    await AsyncStorage.removeItem(PRIVACY_KEY);
-    await queueNative();
-    await AsyncStorage.setItem(PRIVACY_KEY, JSON.stringify(choice));
-    if (!choice.advertising) await AsyncStorage.multiRemove(["analytics_install_id_v1", "reddit_first_open_sent_v1"]);
+    // Serialize persistence so an older signup handoff cannot overwrite a newer
+    // withdrawal while storage/native setup is pending. Fence immediately above;
+    // only the current revision can persist. No events are queued or replayed.
+    const operation = choiceStorageQueue.catch(() => {}).then(async () => {
+      const current = () => expected === revision && (!registration || registration.current());
+      const cancelRegistration = async () => {
+        // An account switch during a slow write must not leave an uncommitted
+        // grant available if the same account returns later. Never overwrite a
+        // newer settings choice: this candidate must still own the snapshot.
+        if (registration && choice === next) {
+          choice = { ...next, appsFlyer: { ...registration.appsFlyer, allowed: false },
+            redditAppsFlyer: { ...registration.redditAppsFlyer, allowed: false } };
+          revision += 1; consentRevision += 1; notify();
+          await AsyncStorage.removeItem(PRIVACY_KEY);
+        }
+      };
+      if (!current()) { await cancelRegistration(); return; }
+      await AsyncStorage.removeItem(PRIVACY_KEY);
+      await queueNative();
+      if (!current()) { await cancelRegistration(); return; }
+      await AsyncStorage.setItem(PRIVACY_KEY, JSON.stringify(next));
+      if (!current()) { await cancelRegistration(); return; }
+      if (!next.advertising) await AsyncStorage.multiRemove(["analytics_install_id_v1", "reddit_first_open_sent_v1"]);
+    });
+    choiceStorageQueue = operation;
+    await operation;
   } catch (error) {
+    if (expected !== revision) throw error;
     choice = { version: 1, analytics: false, advertising: false, openai: false,
       openaiOwner: owner, openaiGeneration: choice?.openaiGeneration, openaiChoiceAt: choice?.openaiChoiceAt,
       ...(afChoice ? { appsFlyer: { ...afChoice, allowed: false } } : {}),
@@ -251,7 +301,8 @@ export async function savePrivacyChoice(analytics: boolean, advertising: boolean
     await AsyncStorage.removeItem(PRIVACY_KEY).catch(() => {});
     throw error;
   } finally {
-    writingChoice = false;
+    activeChoiceSaves -= 1;
+    writingChoice = activeChoiceSaves > 0;
     notify();
   }
 }

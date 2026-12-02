@@ -31,6 +31,20 @@ function fixture(partner: "openai" | "reddit" = "openai") {
 }
 
 describe.each(["openai", "reddit"] as const)("%s S2S actual services/store, synthetic wire/provider", partner => {
+  it("accepts a real earlier choice, not a backdated late grant, for new registration only", async () => {
+    const early = fixture(partner);
+    const createdAt = AF_NOW - 500;
+    early.b.userCreatedAt = async () => createdAt;
+    early.input.choiceAt = createdAt - 500; // Choice before synthetic account creation.
+    await early.bind();
+    expect(early.send.mock.calls.map(c => c[1].name)).toEqual(["sr_registration"]);
+    expect(early.send.mock.calls[0][1].at).toBe(createdAt);
+    const late = fixture(partner);
+    late.b.userCreatedAt = async () => createdAt;
+    late.input.choiceAt = createdAt + 1; // Even 1 ms late must not replay signup.
+    await late.bind();
+    expect(late.send).not.toHaveBeenCalled();
+  });
   it("binds once, waits for install processing, and pays on day eight WITHOUT a new client confirmation", async () => {
     const f = fixture(partner);
     expect(await f.confirm()).toBe("accepted"); expect(f.send).not.toHaveBeenCalled();

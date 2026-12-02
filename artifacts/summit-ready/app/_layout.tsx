@@ -31,6 +31,7 @@ import { Stage8Provider } from "@/context/Stage8Context";
 import { SubscriptionProvider } from "@/lib/revenuecat";
 import { logAppOpen, logFirstOpenForReddit } from "@/lib/analytics";
 import { setUsageAnalyticsOwner } from "@/lib/privacy";
+import { setRegistrationMeasurementOwner } from "@/lib/registrationMeasurement";
 import { clerkTokenCache } from "@/utils/clerkTokenCache";
 import { scheduleClerkStartupFallback } from "@/utils/clerkStartupFallback";
 import { installGlobalErrorHandler } from "@/utils/globalErrorHandler";
@@ -70,6 +71,7 @@ function AuthBridge({ children }: { children: React.ReactNode }) {
   // Does not change authentication, subscription state or advertising consent.
   useLayoutEffect(() => {
     setUsageAnalyticsOwner(currentUserId, isLoaded ? sessionId : undefined);
+    setRegistrationMeasurementOwner(currentUserId, isLoaded ? sessionId : undefined);
   }, [currentUserId, isLoaded, sessionId]);
 
   useEffect(() => {

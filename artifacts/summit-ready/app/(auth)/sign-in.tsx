@@ -26,6 +26,8 @@ import { withTimeout } from "@/utils/withTimeout";
 import { usePaywallAuthReturn } from "@/utils/paywallAuthReturn";
 import { prepareAuthenticationUsage, useScreenView } from "@/lib/analytics";
 import { completedSSOOutcome } from "@/utils/socialAuthOutcome";
+import { prepareRegistrationMeasurement } from "@/lib/registrationMeasurement";
+import { RegistrationMeasurementChoices } from "@/components/RegistrationMeasurementChoices";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -209,6 +211,7 @@ export default function SignInScreen() {
   const handleGoogle = useCallback(async () => {
     setGoogleLoading(true);
     setError(null);
+    const completeRegistration = prepareRegistrationMeasurement();
     try {
       // No timeout here: the user is interacting with an on-screen browser
       // (Google's account picker / password / 2FA), which can legitimately
@@ -223,7 +226,8 @@ export default function SignInScreen() {
         const outcome = completedSSOOutcome(sessionId, ssoSignIn, ssoSignUp);
         const completeUsage = prepareAuthenticationUsage(sessionId);
         await withTimeout(ssoSetActive({ session: sessionId }), 20000);
-        if (outcome) void completeUsage(outcome, "google");
+        if (outcome) void completeUsage(outcome, "google").then(() =>
+          completeRegistration(outcome, sessionId));
         finishAuthentication();
       } else {
         setError("Google sign-in didn't complete — please try again.");
@@ -241,6 +245,7 @@ export default function SignInScreen() {
   const handleApple = useCallback(async () => {
     setAppleLoading(true);
     setError(null);
+    const completeRegistration = prepareRegistrationMeasurement();
     try {
       const credential = await AppleAuthentication.signInAsync({
         requestedScopes: [
@@ -264,10 +269,12 @@ export default function SignInScreen() {
       }
 
       if (signIn.status === "complete") {
+        const registrationSession = signIn.createdSessionId;
         const completeUsage = prepareAuthenticationUsage(signIn.createdSessionId);
         const { error: finalizeErr } = await withTimeout(signIn.finalize(), 20000) as any;
         if (!finalizeErr) {
-          void completeUsage("login", "apple");
+          void completeUsage("login", "apple").then(() =>
+            completeRegistration("login", registrationSession));
           finishAuthentication();
         } else {
           setError(getClerkErrorMessage(finalizeErr, "Apple sign-in didn't complete — please try again."));
@@ -284,10 +291,12 @@ export default function SignInScreen() {
         }
 
         if (signUp.status === "complete") {
+          const registrationSession = signUp.createdSessionId;
           const completeUsage = prepareAuthenticationUsage(signUp.createdSessionId);
           const { error: finalizeErr } = await withTimeout(signUp.finalize(), 20000) as any;
           if (!finalizeErr) {
-            void completeUsage("sign_up", "apple");
+            void completeUsage("sign_up", "apple").then(() =>
+              completeRegistration("sign_up", registrationSession));
             finishAuthentication();
           } else {
             setError(getClerkErrorMessage(finalizeErr, "Apple sign-in didn't complete — please try again."));
@@ -379,6 +388,7 @@ export default function SignInScreen() {
 
           <Text style={s.title}>Welcome back</Text>
           <Text style={s.subtitle}>Sign in to continue your training</Text>
+          <RegistrationMeasurementChoices busy={loading || googleLoading || appleLoading} />
 
           {Platform.OS === "ios" && (
             <IOSAppleSignIn mode="sign_in" disabled={loading || googleLoading}

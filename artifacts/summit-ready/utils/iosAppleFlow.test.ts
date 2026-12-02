@@ -86,6 +86,7 @@ describe("installed SDK iOS Apple path with synthetic native/Clerk boundaries", 
       signIn: { status: "needs_first_factor", isTransferable: true, create: async () => ({ error: null }) },
       signUp, setError, setAppleLoading: vi.fn(), logLogin: vi.fn(), logSignUp: vi.fn(),
       finishAuthentication: vi.fn(), withTimeout: (p: unknown) => p,
+      prepareRegistrationMeasurement: () => async () => false,
     });
     await oldApple();
     expect(signUp.create).not.toHaveBeenCalled();
@@ -232,6 +233,12 @@ describe("Apple fixes remain preserved outside explicitly authorized measurement
         .replace(/\{Platform\.OS === "ios" && \([\s\S]*?\n          \)\}/g, "IOS_ONLY")
         // This repair deliberately changes usage capture/handoff, not auth.
         .split("\n").filter(line => !line.includes('from "@/lib/analytics"')
+          && !line.includes("RegistrationMeasurement")
+          && !line.includes("registrationAttempt")
+          && !line.includes("registrationSession")
+          && !line.includes("completeRegistration")
+          && !line.includes("// Preserve the existing usage handoff")
+          && !line.includes("// (a privacy save intentionally")
           && !line.includes("const completeUsage =")
           && !line.includes("void completeUsage(")
           && !line.includes("void logSignUp(")

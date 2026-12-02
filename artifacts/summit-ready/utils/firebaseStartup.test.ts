@@ -62,6 +62,7 @@ let route: string;
 let Root: React.ComponentType;
 let privacy: typeof import("../lib/privacy");
 let analytics: typeof import("../lib/analytics");
+let registration: typeof import("../lib/registrationMeasurement");
 const pass = ({ children }: React.PropsWithChildren) => React.createElement(React.Fragment, null, children);
 const tokenGetter = vi.fn();
 const useAuth = () => useContext(AuthContext);
@@ -91,6 +92,7 @@ async function boot(raw: string | null = saved(), initial: Auth = initialAuth) {
   auth = initial; route = "subscription";
   analytics = await import("../lib/analytics");
   privacy = await import("../lib/privacy");
+  registration = await import("../lib/registrationMeasurement");
   function Screen({ name }: { name: string }) {
     analytics.useScreenView(name);
     return React.createElement("synthetic-screen", { name });
@@ -107,6 +109,7 @@ async function boot(raw: string | null = saved(), initial: Auth = initialAuth) {
     React, useState: React.useState, useRef: React.useRef, useEffect,
     useLayoutEffect: React.useLayoutEffect, useAuth, setAuthTokenGetter: tokenGetter,
     setUsageAnalyticsOwner: privacy.setUsageAnalyticsOwner,
+    setRegistrationMeasurementOwner: registration.setRegistrationMeasurementOwner,
     logAppOpen: analytics.logAppOpen, logFirstOpenForReddit: analytics.logFirstOpenForReddit,
     privacySnapshot: privacy.privacySnapshot, privacyLoaded: privacy.privacyLoaded,
     subscribePrivacy: privacy.subscribePrivacy, savePrivacyChoice: privacy.savePrivacyChoice,
@@ -167,6 +170,20 @@ afterEach(async () => {
 });
 
 describe("actual root declarations with synthetic retained auth and native boundaries", () => {
+  it("binds the pre-registration choice through actual AuthBridge without losing consented signup usage", async () => {
+    await boot(saved(), { isLoaded: true, userId: null, getToken });
+    registration.chooseRegistrationMeasurement(true, false);
+    const chosenAt = registration.registrationMeasurementSnapshot()!.choiceAt;
+    const completeRegistration = registration.prepareRegistrationMeasurement();
+    const completeUsage = analytics.prepareAuthenticationUsage("synthetic-activated-session");
+    const completed = completeUsage("sign_up", "google").then(() =>
+      completeRegistration("sign_up", "synthetic-activated-session"));
+    await update({ isLoaded: true, userId: "user_A", sessionId: "synthetic-activated-session", getToken });
+    expect(await completed).toBe(true);
+    expect(f.sdk.logEvent).toHaveBeenCalledExactlyOnceWith("sign_up", { method: "google" });
+    expect(privacy.privacySnapshot()?.appsFlyer).toMatchObject({ owner: "user_A", allowed: true, choiceAt: chosenAt });
+    expect(privacy.privacySnapshot()?.redditAppsFlyer?.allowed).toBe(false);
+  });
   it.each(["sign_up", "login"] as const)("hands off successful %s through the actual AuthBridge transition", async event => {
     await boot(saved(), { isLoaded: true, userId: null, getToken });
     const complete = analytics.prepareAuthenticationUsage("synthetic-activated-session");
