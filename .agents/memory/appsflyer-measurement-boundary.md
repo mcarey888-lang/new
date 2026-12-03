@@ -3,6 +3,20 @@ name: AppsFlyer cost and privacy boundary
 description: Owner-authorized free-only preparation and single-delivery-route policy
 ---
 
+Controlled owner-test preparation is separately authorized, but public sharing
+and all actual outbound traffic remain disabled until destination/procedure review.
+Do not block independent enrollment-safety preparation on provider routing.
+
+**Why:** The owner explicitly requested reviewable tester-only safeguards while
+test routing remained unresolved, with every other user and all budgets unchanged.
+
+**How to apply:** Start with empty reviewed enrollment; require both account and
+device proof, short expiry, separate partner choices and explicit re-enrollment
+after relaunch. No hidden UI or environment switch may grant eligibility. Keep
+local simulation, SDK acknowledgment, provider receipt and attributed conversion
+as separate claims. OpenAI direct `validate_only` is a non-recording schema check,
+not proof of the selected AppsFlyer route or a reason to add a second sender.
+
 AppsFlyer is the owner's selected eventual Android ChatGPT delivery route, not
 an additional route alongside direct OpenAI CAPI.
 

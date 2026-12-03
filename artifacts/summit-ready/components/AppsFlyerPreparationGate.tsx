@@ -11,6 +11,9 @@ import { loadAppsFlyerAndroid } from "@/lib/appsFlyerAndroid";
 import { partnerChoicesForOwner, partnerChoiceCurrent } from "../utils/partnerMeasurementChoices";
 import { createPartnerWithdrawalSync } from "../lib/partnerMeasurementWithdrawal";
 import { createPartnerServerBinding } from "../lib/partnerServerBinding";
+import { attachControlledMeasurement, controlledTestBuildEnabled,
+  resolveControlledTestIdentity, CONTROLLED_DEVICE_PROOF_KEY,
+  CONTROLLED_DEVICE_LEASE_KEY } from "../lib/controlledMeasurementRuntime";
 
 const JOURNAL = "summitready_appsflyer_quarantine_v1";
 /** The source lock returns before journal/native/network observers. The
@@ -18,9 +21,69 @@ const JOURNAL = "summitready_appsflyer_quarantine_v1";
  * There is no fallback to direct OpenAI or a premium attribution API.
  */
 export function AppsFlyerPreparationGate({ children }: { children: React.ReactNode }) {
-  const { userId, isLoaded, getToken } = useAuth();
+  const { userId, sessionId, isLoaded, getToken } = useAuth();
   const owner = isLoaded ? userId ?? null : null;
   const latest = useRef(owner); latest.current = owner;
+  const latestSession = useRef(sessionId); latestSession.current = sessionId;
+  // Independent, non-transmitting test preparation. Never widens the original
+  // production gate below. Empty source enrollment cannot start any SDK or I/O.
+  useEffect(() => {
+    if (!controlledTestBuildEnabled(Platform.OS, nativeAnalyticsAvailable())) return;
+    let active = true;
+    let foreground = AppState.currentState === "active";
+    let nativeBuild: string | null = null;
+    let identity: { ownerDigest: string; deviceDigest: string } | null = null;
+    const observer = attachControlledMeasurement({
+      now: Date.now, monotonic: () => performance.now(),
+      state: () => ({
+        internalAndroid: controlledTestBuildEnabled(Platform.OS, nativeAnalyticsAvailable()),
+        nativeBuild, owner: active && latest.current === owner && latestSession.current === sessionId ? owner : null,
+        session: sessionId ?? null, ownerDigest: identity?.ownerDigest ?? null,
+        deviceDigest: identity?.deviceDigest ?? null, foreground,
+        settled: privacyChoiceSettled(), choices: privacySnapshot(),
+      }),
+    });
+    const reconcile = () => { if (active) observer.reconcile(); };
+    reconcile();
+    const unsubscribe = subscribePrivacy(reconcile);
+    const foregroundSubscription = AppState.addEventListener("change", state => {
+      foreground = state === "active";
+      reconcile();
+    });
+    // Expiry/withdrawal rechecks abort local permits, not a claimed native purge.
+    const expiry = setInterval(reconcile, 1000);
+    void (async () => {
+      try {
+        const app = await import("expo-application");
+        const proof = owner ? await resolveControlledTestIdentity(owner, app.nativeBuildVersion, {
+          hash: async value => {
+            const crypto = await import("expo-crypto");
+            return crypto.digestStringAsync(crypto.CryptoDigestAlgorithm.SHA256, value);
+          },
+          readDeviceProof: async () => {
+            const store = await import("expo-secure-store");
+            return store.getItemAsync(CONTROLLED_DEVICE_PROOF_KEY);
+          },
+          readLease: async () => {
+            const store = await import("expo-secure-store");
+            return store.getItemAsync(CONTROLLED_DEVICE_LEASE_KEY);
+          },
+          writeLease: async value => {
+            const store = await import("expo-secure-store");
+            await store.setItemAsync(CONTROLLED_DEVICE_LEASE_KEY, value);
+          },
+        }) : null;
+        if (active) { nativeBuild = app.nativeBuildVersion; identity = proof; reconcile(); }
+      } catch {
+        // Identity/setup failures cannot leave a usable permit or raw error log.
+        if (active) { identity = null; reconcile(); }
+      }
+    })();
+    void privacyReady.then(reconcile);
+    return () => {
+      active = false; clearInterval(expiry); unsubscribe(); foregroundSubscription.remove(); observer.dispose();
+    };
+  }, [owner, sessionId]);
   useEffect(() => {
     if (!APPSFLYER_RELEASE_VERIFIED || Platform.OS !== "android" || !nativeAnalyticsAvailable()) return;
     let active = true, online = false;
