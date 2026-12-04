@@ -5,6 +5,8 @@ import type { Request, Response } from "express";
 import { deleteCommunityPhoto, listOwnedCommunityMedia } from "../routes/community";
 import { advanceAccountDeletion, mergeErasureIdentifiers, type DeletionState } from "./accountDeletionFlow";
 import { deleteRevenueCatCustomer } from "./membershipAccess";
+import { CONTROLLED_TRIAL_ROW, eraseControlledTrialOwner,
+  type ControlledTrialBox } from "./controlledTrialLifecycle";
 
 /** Known owner columns only. Child ledgers must precede RESTRICT parents.
  * Do not match globally reused legacy source IDs or mountain catalogue rows. */
@@ -35,6 +37,17 @@ export async function eraseOwnedRecords(owner: string) {
     const inventory = await tx.execute(sql`SELECT table_name,column_name
       FROM information_schema.columns WHERE table_schema='public'`);
     const columns = new Set(inventory.rows.map((row: any) => `${row.table_name}.${row.column_name}`));
+    if (columns.has("openai_measurement.owner_user_id") && columns.has("openai_measurement.state")) {
+      // This shared row is NOT keyed by the deleted account. Lock it in the
+      // same record-erasure transaction before removing any owner-keyed rows.
+      const control = await tx.execute(sql`SELECT state FROM openai_measurement
+        WHERE owner_user_id=${CONTROLLED_TRIAL_ROW} FOR UPDATE`);
+      const state = control.rows[0]?.state as { controlledAndroidTrial?: ControlledTrialBox } | undefined;
+      if (state?.controlledAndroidTrial && eraseControlledTrialOwner(state.controlledAndroidTrial, owner)) {
+        await tx.execute(sql`UPDATE openai_measurement SET state=${JSON.stringify(state)}::jsonb,
+          updated_at=now() WHERE owner_user_id=${CONTROLLED_TRIAL_ROW}`);
+      }
+    }
     // Erase legacy GPS/training payloads BEFORE canonical FK SET NULL would
     // destroy the ownership link. Direct owner IDs cover older unlinked rows.
     const gpsPredicates = [];

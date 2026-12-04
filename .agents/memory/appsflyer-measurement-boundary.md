@@ -7,6 +7,19 @@ Controlled owner-test preparation is separately authorized, but public sharing
 and all actual outbound traffic remain disabled until destination/procedure review.
 Do not block independent enrollment-safety preparation on provider routing.
 
+Shared tester enrollment is not owner-keyed. Account erasure must explicitly
+remove its matching bound-account payload, and the first account bind must check
+the durable erasure ledger before commit. Expiry denies delivery immediately;
+physical cleanup needs an explicitly enabled/scheduled successful sweep.
+
+**Why:** Generic per-owner deletion and ordinary attribution compaction cannot
+identify the separate shared tester record. Removing its payload without a
+random-run replay tombstone would allow an old trial to be approved again.
+
+**How to apply:** Serialize cleanup/erasure with reservations; preserve active
+trials and compact replay markers, never restore stale trial state to retry a
+send. Keep a rollback's service disabled rather than discarding dedupe history.
+
 Sandbox event names or a test-device label do not by themselves exclude
 partner standard-conversion totals. Do not map a sandbox receipt to a live
 first-paid/subscription conversion without a supported excluded test destination.

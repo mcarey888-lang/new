@@ -7,9 +7,9 @@ import { z } from "zod";
 import { OperateControlledTrialBody, ApproveControlledTrialBody, ConfirmControlledTrialInstallBody } from "@workspace/api-zod";
 import { requireAdminKey } from "../middlewares/requireAdminKey";
 import { receiptSchema } from "./openai-measurement";
-import { postgresMeasurementStore } from "../services/openaiMeasurementStore";
-import { createControlledTrial, CONTROLLED_PROVIDER_ROUTE_REVIEWED, TRIAL_ROW,
-  type Trial, type TrialStore } from "../services/controlledMeasurementTrial";
+import { controlledTrialStore } from "../services/controlledTrialStore";
+import { createControlledTrial, CONTROLLED_PROVIDER_ROUTE_REVIEWED,
+  type TrialStore } from "../services/controlledMeasurementTrial";
 import { createControlledTrialTransport } from "../services/controlledTrialTransport";
 
 type Service = ReturnType<typeof createControlledTrial>;
@@ -90,13 +90,7 @@ const store: TrialStore = run => {
   pool ??= new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1,
     connectionTimeoutMillis: 1000, idleTimeoutMillis: 10_000,
     options: "-c statement_timeout=8000 -c search_path=public" });
-  return postgresMeasurementStore(pool).locked(TRIAL_ROW, async (state, save) => {
-    const box = state as typeof state & { controlledAndroidTrial?: { trial?: Trial } };
-    box.controlledAndroidTrial ??= {};
-    const result = await run(box.controlledAndroidTrial);
-    await save();
-    return result;
-  });
+  return controlledTrialStore(pool)(run);
 };
 const config = () => ({
   reviewed: CONTROLLED_PROVIDER_ROUTE_REVIEWED,

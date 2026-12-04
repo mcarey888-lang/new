@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import type { MeasurementState } from "./openaiMeasurement";
 import { retireAppsFlyer, type AppsFlyerState } from "./appsFlyerState";
+import { cleanupControlledTrial, CONTROLLED_TRIAL_ROW, type ControlledTrialBox } from "./controlledTrialLifecycle";
 
 export const ATTRIBUTION_RETENTION_MS = 90 * 86400_000;
 export const CLEANUP_INTERVAL_MS = 6 * 3600_000;
@@ -38,9 +39,20 @@ export async function cleanupMeasurement(pool: Pool, now = Date.now()): Promise<
   let discard = false;
   try {
     await client.query("BEGIN");
+    let count = 0;
+    const controlled = await client.query(
+      "SELECT state FROM openai_measurement WHERE owner_user_id=$1 FOR UPDATE SKIP LOCKED",
+      [CONTROLLED_TRIAL_ROW]);
+    const controlState = controlled.rows[0]?.state as
+      { controlledAndroidTrial?: ControlledTrialBox } | undefined;
+    if (controlState?.controlledAndroidTrial && cleanupControlledTrial(controlState.controlledAndroidTrial, now)) {
+      await client.query("UPDATE openai_measurement SET state=$2,updated_at=now() WHERE owner_user_id=$1",
+        [CONTROLLED_TRIAL_ROW, JSON.stringify(controlState)]);
+      count++;
+    }
     const rows = await client.query(
       `SELECT owner_user_id,state FROM openai_measurement
-       WHERE COALESCE(state->>'retired','false') <> 'true'
+       WHERE owner_user_id <> $3 AND COALESCE(state->>'retired','false') <> 'true'
        AND (updated_at < $1 OR
          CASE WHEN jsonb_typeof(state->'installedAt')='number'
          THEN (state->>'installedAt')::numeric <= $2 ELSE false END OR
@@ -49,8 +61,7 @@ export async function cleanupMeasurement(pool: Pool, now = Date.now()): Promise<
          CASE WHEN jsonb_typeof(state->'reddit'->'installedAt')='number'
          THEN (state->'reddit'->>'installedAt')::numeric <= $2 ELSE false END)
        ORDER BY updated_at LIMIT 100 FOR UPDATE SKIP LOCKED`,
-      [new Date(now - ATTRIBUTION_RETENTION_MS), now - ATTRIBUTION_RETENTION_MS]);
-    let count = 0;
+      [new Date(now - ATTRIBUTION_RETENTION_MS), now - ATTRIBUTION_RETENTION_MS, CONTROLLED_TRIAL_ROW]);
     for (const row of rows.rows) {
       const lock = await client.query(
         "SELECT pg_try_advisory_xact_lock(hashtextextended($1,0)) AS acquired",

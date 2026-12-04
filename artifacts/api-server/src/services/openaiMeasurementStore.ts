@@ -1,11 +1,12 @@
-import type { Pool } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { emptyMeasurement, type MeasurementState } from "./openaiMeasurement";
 
 /** No schema creation or reseeding at runtime. Missing migration fails closed. */
 export function postgresMeasurementStore(pool: Pool) {
   return {
     async locked<T>(owner: string, run: (state: MeasurementState, save: () => Promise<void>,
-      claim: (key: string) => Promise<boolean>) => Promise<T>) {
+      claim: (key: string) => Promise<boolean>) => Promise<T>,
+      guard?: (state: MeasurementState, client: PoolClient) => Promise<void>) {
       const client = await pool.connect();
       let discard = false;
       try {
@@ -21,6 +22,7 @@ export function postgresMeasurementStore(pool: Pool) {
           VALUES ($1,$2) ON CONFLICT DO NOTHING`, [owner, JSON.stringify(emptyMeasurement())]);
         const result = await client.query("SELECT state FROM openai_measurement WHERE owner_user_id=$1 FOR UPDATE", [owner]);
         const state = result.rows[0].state as MeasurementState;
+        await guard?.(state, client);
         const save = async () => {
           await client.query("UPDATE openai_measurement SET state=$2,updated_at=now() WHERE owner_user_id=$1",
             [owner, JSON.stringify(state)]);
@@ -32,6 +34,7 @@ export function postgresMeasurementStore(pool: Pool) {
           return result.rows.length === 1;
         };
         const value = await run(state, save, claim);
+        await guard?.(state, client);
         await client.query("COMMIT");
         return value;
       } catch (error) {

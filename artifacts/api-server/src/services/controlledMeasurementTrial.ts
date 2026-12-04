@@ -1,9 +1,11 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { cleanupControlledTrial, MAX_RETIRED_TRIALS, trialRunCommitment,
+  CONTROLLED_TRIAL_ROW, type ControlledTrialBox } from "./controlledTrialLifecycle";
 
 export const CONTROLLED_PROVIDER_ROUTE_REVIEWED = false;
 // A settling minimum is not install receipt or attribution proof.
 export const INSTALL_SETTLING_MS = 60_000;
-export const TRIAL_ROW = "user_srControlledAndroidTrialV2";
+export const TRIAL_ROW = CONTROLLED_TRIAL_ROW;
 export type Partner = "openai" | "reddit";
 export type Trial = {
   id: string; device: string; build: string; issuedAt: number; expiresAt: number;
@@ -15,7 +17,7 @@ export type Trial = {
   events: Array<{ id: string; name: "registration" | "sandbox_purchase"; at: number;
     partners: Partner[]; attempted: Partner[]; acknowledged: Partner[] }>;
 };
-export type TrialStore = <T>(run: (box: { trial?: Trial }) => Promise<T>) => Promise<T>;
+export type TrialStore = <T>(run: (box: ControlledTrialBox) => Promise<T>) => Promise<T>;
 export type TrialResult = {
   status: string; run?: string; expiresAt?: number; partners?: Partner[];
   serverNow?: number; devKey?: string; blockedPartners?: string[];
@@ -46,6 +48,12 @@ export function createControlledTrial(d: {
   accountCreatedAt(owner: string): Promise<number>;
   send(t: Trial, e: Trial["events"][number], partner: Partner, signal: AbortSignal): Promise<void>;
 }) {
+  const store: TrialStore = run => d.store(async box => {
+    cleanupControlledTrial(box, d.now());
+    const result = await run(box);
+    cleanupControlledTrial(box, d.now());
+    return result;
+  });
   const deviceLive = (t: Trial | undefined, c: Context) => !!t && !t.revoked &&
     bounded(d.now()) && d.now() >= t.issuedAt && d.now() < t.expiresAt &&
     t.build === c.build && /^[a-f0-9]{64}$/.test(c.deviceProof) &&
@@ -81,7 +89,7 @@ export function createControlledTrial(d: {
     // Existing admin authorization is mandatory at the route. Do not expose the
     // SDK ID, account/session, proof, dev key or enrollment commitment here.
     async inspectInstall(): Promise<TrialResult> {
-      return d.store(async box => {
+      return store(async box => {
         const t = box.trial;
         if (!t || t.revoked || d.now() < t.issuedAt || d.now() >= t.expiresAt)
           return { status: "no_active_trial" };
@@ -94,7 +102,7 @@ export function createControlledTrial(d: {
       });
     },
     async confirmInstall(input: InstallConfirmation): Promise<TrialResult> {
-      return d.store(async box => {
+      return store(async box => {
         const t = box.trial;
         if (!t || t.revoked || !t.uid || !bounded(t.startedAt ?? 0) || !bounded(t.sdkBoundAt ?? 0) ||
             d.now() < t.issuedAt || d.now() >= t.expiresAt || !route(t) ||
@@ -122,7 +130,11 @@ export function createControlledTrial(d: {
           input.minutes < 1 || input.minutes > 60 || !input.partners.length ||
           new Set(input.partners).size !== input.partners.length ||
           input.partners.some(p => p !== "reddit" && p !== "openai")) throw new Error("Invalid trial");
-      return d.store(async box => {
+      return store(async box => {
+        if (box.retiredRuns?.includes(trialRunCommitment(input.id)))
+          return { status: "trial_run_already_consumed" };
+        if ((box.retiredRuns?.length ?? 0) >= MAX_RETIRED_TRIALS)
+          return { status: "trial_ledger_full" };
         // Never replace an active trial while a device could still be sending.
         if (box.trial && !box.trial.revoked && box.trial.expiresAt > d.now())
           return { status: "active_trial_exists" };
@@ -134,7 +146,7 @@ export function createControlledTrial(d: {
     async operate(c: Context, action: "status" | "choose" | "start" | "bind" | "flush" | "revoke",
       choice?: { openai: boolean; reddit: boolean }, signal = new AbortController().signal): Promise<TrialResult> {
       const reservations: Array<{ t: Trial; e: Trial["events"][number]; p: Partner }> = [];
-      const result: TrialResult = await d.store(async box => {
+      const result: TrialResult = await store(async box => {
         const t = box.trial;
         // Device-authenticated denial remains possible after logout/token loss.
         // It can only narrow permission, never start, bind or flush work.
@@ -201,7 +213,7 @@ export function createControlledTrial(d: {
       });
       let failed = false;
       for (const r of reservations) {
-        const current = await d.store(async box => {
+        const current = await store(async box => {
           const t = box.trial;
           return live(t, c) && !!t && t.id === r.t.id && !!route(t) &&
             installHold(t) === null &&
@@ -210,7 +222,7 @@ export function createControlledTrial(d: {
         if (!current || signal.aborted) { failed = true; continue; }
         try {
           await d.send(r.t, r.e, r.p, signal);
-          await d.store(async box => {
+          await store(async box => {
             const e = box.trial?.id === r.t.id ? box.trial.events.find(e => e.id === r.e.id) : undefined;
             if (e && !e.acknowledged.includes(r.p)) e.acknowledged.push(r.p);
           });
@@ -220,7 +232,7 @@ export function createControlledTrial(d: {
         status: failed ? "handoff_failed_or_unknown_no_retry" : "mmp_http_ack_not_partner_receipt" } : result;
     },
     async bindSDK(c: Context, uid: string, os: string) {
-      return d.store(async box => {
+      return store(async box => {
         const t = box.trial;
         if (!t || !live(t, c) || !t.started || !/^\d{13}-\d{7,19}$/.test(uid) ||
             !/^\d{1,2}(?:\.\d{1,2}){0,2}$/.test(os) || t.uid && t.uid !== uid)
@@ -238,7 +250,7 @@ export function createControlledTrial(d: {
       purchased_at_ms: number; is_trial_conversion?: boolean; is_family_share?: boolean;
       product_id: string; price_in_purchased_currency: number; offer_code?: string | null },
       app: string, products: ReadonlySet<string>) {
-      return d.store(async box => {
+      return store(async box => {
         const t = box.trial;
         if (!t || !t.owner || !t.registered || t.revoked || d.now() >= t.expiresAt ||
             r.app_id !== app || hash(r.app_user_id) !== t.owner || r.environment !== "SANDBOX" ||
