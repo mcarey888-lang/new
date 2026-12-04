@@ -14,3 +14,15 @@ Native Apple authentication and browser Apple OAuth are distinct flows; neither 
 **Why:** The Apple rejection did not supply a sanitized provider error identifying its exact cause. Earlier notes incorrectly claimed the native flow bypassed provider configuration requirements.
 
 **How to apply:** Preserve provider settings and keep any configuration hypothesis unverified until actual native runtime evidence supports it. Require real first-time and returning Apple-account checks, including private relay, before declaring the review issue resolved.
+
+The pinned native hook swallows cancellation and returns the same null-session
+shape used when its legacy resources are not ready. Do not classify every null
+session as cancellation or success; generic auth readiness alone is insufficient.
+
+**Why:** Component-level synthetic execution demonstrated silent incomplete
+attempts while SDK execution established that the null shape is ambiguous.
+
+**How to apply:** Check the native hook's underlying readiness contract, preserve
+verification requirements, and offer bounded recovery without claiming a native
+root cause from a resource status. Session tasks need real secure continuation;
+an error message is not completion of that task.

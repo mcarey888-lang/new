@@ -1,11 +1,12 @@
 import { useSignInWithApple } from "@clerk/expo/apple";
 import { useAuth } from "@clerk/expo";
+import { useSignIn, useSignUp } from "@clerk/expo/legacy";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { T } from "@/constants/theme";
 import { prepareAuthenticationUsage } from "@/lib/analytics";
-import { activateAppleSession, appleFailureMessage, appleMissingProfile, type AppleFlowResult, type AppleProfileField } from "@/utils/iosAppleFlow";
+import { activateAppleSession, appleFailureMessage, appleIncompleteMessage, appleMissingProfile, type AppleFlowResult, type AppleProfileField } from "@/utils/iosAppleFlow";
 import { withTimeout } from "@/utils/withTimeout";
 
 type Props = {
@@ -17,6 +18,11 @@ export default function IOSAppleSignIn({ mode, disabled, onBusy, onError, onSucc
   // generates a nonce, detects transferable verification, and preserves relay email.
   const { startAppleAuthenticationFlow } = useSignInWithApple();
   const { isLoaded } = useAuth();
+  // The native hook uses these legacy resources internally, not useAuth's
+  // readiness flag. It returns null without opening Apple if either is loading.
+  const { isLoaded: signInLoaded } = useSignIn();
+  const { isLoaded: signUpLoaded } = useSignUp();
+  const ready = isLoaded && signInLoaded && signUpLoaded;
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<AppleFlowResult | null>(null);
   const [values, setValues] = useState<Partial<Record<AppleProfileField, string>>>({});
@@ -25,11 +31,13 @@ export default function IOSAppleSignIn({ mode, disabled, onBusy, onError, onSucc
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const missing = pending ? appleMissingProfile(pending) : null;
   async function run(completeProfile = false) {
-    if (inFlight.current || disabled || !isLoaded) return;
+    if (inFlight.current || disabled || !ready) return;
     inFlight.current = true; setBusy(true); onBusy(true); onError(null);
+    let stage: "native" | "profile" | "activation" | "navigation" = "native";
     try {
       let result: AppleFlowResult;
       if (completeProfile && pending?.signUp?.update && missing) {
+        stage = "profile";
         const profile: Partial<Record<AppleProfileField, string>> = {};
         for (const field of missing) {
           const value = values[field]?.trim();
@@ -48,24 +56,27 @@ export default function IOSAppleSignIn({ mode, disabled, onBusy, onError, onSucc
       if (!alive.current) return;
       const requirements = appleMissingProfile(result);
       if (requirements) { setPending(result); return; }
-      // The SDK intentionally returns a null session on native cancellation.
-      if (!result.createdSessionId && result.signUp?.status !== "missing_requirements"
-          && result.signIn?.status !== "needs_second_factor" && result.signIn?.status !== "needs_client_trust") return;
+      if (!result.createdSessionId) {
+        onError(appleIncompleteMessage(result));
+        return;
+      }
       const completeUsage = prepareAuthenticationUsage(result.createdSessionId);
+      stage = "activation";
       const outcome = await activateAppleSession(result);
       // Activation can unmount the auth screen. Its consent/session-bound usage
       // handoff must not depend on whether UI callbacks are still safe to run.
       if (outcome) void completeUsage(outcome, "apple");
       if (!alive.current) return;
       if (!outcome) {
-        onError("Apple sign-in needs another step. Try again or use email sign-in; no email or profile details will be guessed.");
+        onError("Apple returned an incomplete session. Try again or use email sign-in. Reference AP-SESSION.");
         return;
       }
       setPending(null); setValues({});
+      stage = "navigation";
       onSuccess();
     } catch (error) {
       if (alive.current) {
-        const message = appleFailureMessage(error);
+        const message = appleFailureMessage(error, stage);
         if (message) onError(message);
       }
     } finally {
@@ -94,7 +105,7 @@ export default function IOSAppleSignIn({ mode, disabled, onBusy, onError, onSucc
             <Text style={s.text}>Cancel · use another sign-in option</Text>
           </TouchableOpacity>
         </View>
-      ) : busy || disabled || !isLoaded ? <View style={s.loading}><ActivityIndicator color={T.text} /></View> : (
+      ) : busy || disabled || !ready ? <View style={s.loading}><ActivityIndicator color={T.text} /></View> : (
         <AppleAuthentication.AppleAuthenticationButton
           buttonType={mode === "sign_in" ? AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN : AppleAuthentication.AppleAuthenticationButtonType.SIGN_UP}
           buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}

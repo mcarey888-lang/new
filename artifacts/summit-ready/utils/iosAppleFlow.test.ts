@@ -7,12 +7,12 @@ import ts from "typescript";
 import React, { act } from "react";
 import { create } from "react-test-renderer";
 import { describe, it, expect, vi } from "vitest";
-import { activateAppleSession, appleFailureMessage, appleMissingProfile, type AppleFlowResult } from "./iosAppleFlow";
+import { activateAppleSession, appleFailureMessage, appleIncompleteMessage, appleMissingProfile, type AppleFlowResult } from "./iosAppleFlow";
 
 const require = createRequire(import.meta.url);
 const app = join(import.meta.dirname, "..");
 // Actual pinned SDK implementation, substituting only native APIs/resources.
-function nativeSDK(firstTime = false, missing = false) {
+function nativeSDK(firstTime = false, missing = false, loaded = true) {
   const signIn = { status: null as string | null, createdSessionId: null as string | null,
     firstFactorVerification: { status: firstTime ? "transferable" : "verified" },
     create: vi.fn(async (_params: unknown) => { signIn.status = firstTime ? "needs_identifier" : "complete";
@@ -32,12 +32,30 @@ function nativeSDK(firstTime = false, missing = false) {
   const module = { exports: {} as any };
   runInNewContext(source, { module, exports: module.exports, apple, crypto: { randomUUID: () => "synthetic-nonce" },
     require: (id: string) => id === "@clerk/react/legacy" ? {
-      useSignIn: () => ({ signIn, setActive, isLoaded: true }), useSignUp: () => ({ signUp, isLoaded: true }),
+      useSignIn: () => ({ signIn, setActive, isLoaded: loaded }), useSignUp: () => ({ signUp, isLoaded: loaded }),
     } : { errorThrower: { throw: (message: string) => { throw new Error(message); } } },
   });
   return { ...module.exports.useSignInWithApple(), signIn, signUp, setActive, apple };
 }
 describe("installed SDK iOS Apple path with synthetic native/Clerk boundaries", () => {
+  it("can return null before resources are ready without opening the native sheet", async () => {
+    const f = nativeSDK(false, false, false);
+    expect((await f.startAppleAuthenticationFlow()).createdSessionId).toBeNull();
+    expect(f.apple.signInAsync).not.toHaveBeenCalled();
+    expect(f.signIn.create).not.toHaveBeenCalled();
+  });
+  it.each(["needs_identifier", "needs_first_factor", "needs_second_factor", "needs_client_trust", "needs_new_password"])(
+    "the actual pinned hook propagates %s without manufacturing a session or transfer", async status => {
+      const f = nativeSDK();
+      f.signIn.create.mockImplementationOnce(async () => {
+        f.signIn.status = status; f.signIn.createdSessionId = null;
+      });
+      const result = await f.startAppleAuthenticationFlow();
+      expect(result.createdSessionId).toBeNull();
+      expect(result.signIn.status).toBe(status);
+      expect(f.signUp.create).not.toHaveBeenCalled();
+      expect(appleIncompleteMessage(result)).not.toBe("");
+    });
   it.each([false, true])("forwards nonce and token, correctly transfers firstTime=%s without requiring Apple name/email again", async firstTime => {
     const f = nativeSDK(firstTime);
     const result = await f.startAppleAuthenticationFlow();
@@ -110,7 +128,7 @@ describe("session activation, missing requirements and safe error boundaries", (
     expect(setActive).not.toHaveBeenCalled();
     await expect(activateAppleSession({ createdSessionId: "synthetic", signIn: attempt,
       setActive: async ({ navigate }) => { await navigate({ session: { currentTask: {} } }); },
-    })).rejects.toThrow("another verification");
+    })).rejects.toThrow("needs attention");
   });
   it("only offers supported profile fields; never fabricates email, legal consent or verification", () => {
     for (const missingFields of [["email_address"], ["legal_accepted"], ["phone_number"]]) {
@@ -121,10 +139,20 @@ describe("session activation, missing requirements and safe error boundaries", (
     expect(appleFailureMessage({ code: "ERR_REQUEST_CANCELED" })).toBe("");
     expect(appleFailureMessage({ message: "secret nested provider details" })).not.toContain("secret");
   });
+  it("maps only safe codes and never renders raw/nested provider error details", () => {
+    const privateError = { code: "unknown-personal-value", message: "synthetic-private-token",
+      errors: [{ longMessage: "synthetic-private-email", code: "unknown" }] };
+    for (const stage of ["native", "profile", "activation", "navigation"] as const) {
+      const message = appleFailureMessage(privateError, stage);
+      expect(message).not.toMatch(/synthetic-private|unknown-personal/);
+      expect(message).toContain("AP-");
+    }
+    expect(appleFailureMessage({ code: "network_error" })).toContain("AP-NETWORK");
+  });
 });
 
 // Execute the actual iOS component; no native renderer or network.
-function componentFixture() {
+function componentFixture(loaded = true) {
   const f = nativeSDK();
   const source = readFileSync(join(app, "components/IOSAppleSignIn.ios.tsx"), "utf8");
   const js = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX,
@@ -135,11 +163,14 @@ function componentFixture() {
     setActive: vi.fn(async () => {}),
   }));
   const events = { logLogin: vi.fn(), logSignUp: vi.fn() };
-  const model = { activateAppleSession, appleFailureMessage, appleMissingProfile };
+  const model = { activateAppleSession, appleFailureMessage, appleIncompleteMessage, appleMissingProfile };
   runInNewContext(js, { module, exports: module.exports, require: (id: string) => {
     if (id === "react" || id === "react/jsx-runtime") return require(id);
     if (id === "@clerk/expo/apple") return { useSignInWithApple: () => ({ startAppleAuthenticationFlow: start }) };
     if (id === "@clerk/expo") return { useAuth: () => ({ isLoaded: true }) };
+    if (id === "@clerk/expo/legacy") return {
+      useSignIn: () => ({ isLoaded: loaded }), useSignUp: () => ({ isLoaded: loaded }),
+    };
     if (id === "expo-apple-authentication") return { ...f.apple, AppleAuthenticationButton: "AppleButton",
       AppleAuthenticationButtonType: { SIGN_IN: 0, SIGN_UP: 1 }, AppleAuthenticationButtonStyle: { BLACK: 0 } };
     if (id === "react-native") return { View: "View", Text: "Text", TextInput: "TextInput", TouchableOpacity: "Button",
@@ -156,6 +187,100 @@ function componentFixture() {
   return { start, events, Component: module.exports.default };
 }
 describe("actual iOS component success/recovery, no live analytics", () => {
+  it.each([
+    [{ createdSessionId: null, signIn: { status: "needs_second_factor" } }, "AP-VERIFICATION"],
+    [{ createdSessionId: null, signIn: { status: "needs_client_trust" } }, "AP-VERIFICATION"],
+    [{ createdSessionId: null, signIn: { status: "needs_new_password" } }, "AP-PASSWORD"],
+    [{ createdSessionId: null, signUp: { status: "missing_requirements", missingFields: ["email_address"] } }, "AP-PROFILE"],
+    [{ createdSessionId: null, signUp: { status: "missing_requirements", missingFields: ["firstName"], unverifiedFields: ["email_address"] } }, "AP-VERIFICATION"],
+  ] as const)("gives bounded recovery without navigating or bypassing requirements: %j", async (result, reference) => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const f = componentFixture(), onError = vi.fn(), onSuccess = vi.fn(), onBusy = vi.fn();
+    f.start.mockResolvedValueOnce(result as unknown as AppleFlowResult);
+    let tree!: ReturnType<typeof create>;
+    await act(async () => { tree = create(React.createElement(f.Component, {
+      mode: "sign_in", disabled: false, onBusy, onError, onSuccess,
+    })); });
+    await act(async () => tree.root.findByType("AppleButton").props.onPress());
+    expect(onError).toHaveBeenLastCalledWith(expect.stringContaining(reference));
+    expect(onBusy).toHaveBeenLastCalledWith(false);
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(f.events.logSignUp).not.toHaveBeenCalled();
+    expect(f.events.logLogin).not.toHaveBeenCalled();
+    expect(tree.root.findAllByType("TextInput")).toHaveLength(0);
+    await act(async () => tree.root.findByType("AppleButton").props.onPress());
+    expect(onSuccess).toHaveBeenCalledOnce();
+    await act(async () => tree.unmount());
+  });
+  it("does not navigate or report success for pending session tasks, and retry stays usable", async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const f = componentFixture(), onError = vi.fn(), onSuccess = vi.fn();
+    f.start.mockResolvedValueOnce({ createdSessionId: "synthetic-session",
+      signIn: { status: "complete", createdSessionId: "synthetic-session" },
+      setActive: async ({ navigate }: any) => { await navigate({ session: { currentTask: { key: "reset_password" } } }); },
+    });
+    let tree!: ReturnType<typeof create>;
+    await act(async () => { tree = create(React.createElement(f.Component, {
+      mode: "sign_in", disabled: false, onBusy: vi.fn(), onError, onSuccess,
+    })); });
+    await act(async () => tree.root.findByType("AppleButton").props.onPress());
+    expect(onError).toHaveBeenLastCalledWith(expect.stringContaining("AP-SESSION-TASK"));
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(f.events.logLogin).not.toHaveBeenCalled();
+    await act(async () => tree.root.findByType("AppleButton").props.onPress());
+    expect(onSuccess).toHaveBeenCalledOnce();
+    await act(async () => tree.unmount());
+  });
+  it("ignores a second simultaneous tap while activation is pending and navigates once", async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const f = componentFixture(), onSuccess = vi.fn();
+    let resolve!: () => void;
+    const activation = new Promise<void>(done => { resolve = done; });
+    f.start.mockResolvedValueOnce({ createdSessionId: "synthetic-session",
+      signIn: { status: "complete", createdSessionId: "synthetic-session" }, setActive: async () => activation });
+    let tree!: ReturnType<typeof create>;
+    await act(async () => { tree = create(React.createElement(f.Component, {
+      mode: "sign_in", disabled: false, onBusy: vi.fn(), onError: vi.fn(), onSuccess,
+    })); });
+    const press = tree.root.findByType("AppleButton").props.onPress;
+    await act(async () => { press(); press(); });
+    expect(f.start).toHaveBeenCalledOnce();
+    expect(onSuccess).not.toHaveBeenCalled();
+    await act(async () => { resolve(); await activation; });
+    expect(onSuccess).toHaveBeenCalledOnce();
+    expect(f.events.logLogin).toHaveBeenCalledOnce();
+    await act(async () => tree.unmount());
+  });
+  it.each([
+    { createdSessionId: null, signIn: { status: "needs_new_password" } },
+    { createdSessionId: null, signIn: { status: "needs_first_factor" } },
+    { createdSessionId: null, signIn: { status: "needs_identifier" } },
+    { createdSessionId: null },
+  ])("does not silently discard an incomplete SDK result: %j", async result => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const f = componentFixture(), onError = vi.fn(), onSuccess = vi.fn();
+    f.start.mockResolvedValueOnce(result);
+    let tree!: ReturnType<typeof create>;
+    await act(async () => { tree = create(React.createElement(f.Component, {
+      mode: "sign_in", disabled: false, onBusy: vi.fn(), onError, onSuccess,
+    })); });
+    await act(async () => tree.root.findByType("AppleButton").props.onPress());
+    expect(onError.mock.calls.at(-1)?.[0]).toMatch(/Apple|password|sign-in/i);
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(f.events.logLogin).not.toHaveBeenCalled();
+    await act(async () => tree.unmount());
+  });
+  it("does not start Apple until both pinned legacy resources are ready", async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const f = componentFixture(false);
+    let tree!: ReturnType<typeof create>;
+    await act(async () => { tree = create(React.createElement(f.Component, {
+      mode: "sign_in", disabled: false, onBusy: vi.fn(), onError: vi.fn(), onSuccess: vi.fn(),
+    })); });
+    expect(tree.root.findAllByType("AppleButton")).toHaveLength(0);
+    expect(f.start).not.toHaveBeenCalled();
+    await act(async () => tree.unmount());
+  });
   it("retains successful activation usage if the auth transition unmounts the screen", async () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     const f = componentFixture(), onSuccess = vi.fn();
@@ -207,6 +332,41 @@ describe("actual iOS component success/recovery, no live analytics", () => {
     expect(onSuccess).toHaveBeenCalledOnce(); expect(f.events.logSignUp).toHaveBeenCalledWith("apple");
     await act(async () => tree.unmount());
   });
+  it("keeps failed profile updates recoverable and permits cancelling without inventing a session", async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const f = componentFixture(), onSuccess = vi.fn(), onError = vi.fn();
+    const update = vi.fn(async () => { throw { message: "synthetic-private-detail" }; });
+    f.start.mockResolvedValueOnce({ createdSessionId: null, signUp: { status: "missing_requirements",
+      missingFields: ["firstName"], update }, setActive: vi.fn(async () => {}) });
+    let tree!: ReturnType<typeof create>;
+    await act(async () => { tree = create(React.createElement(f.Component, {
+      mode: "sign_up", disabled: false, onBusy: vi.fn(), onError, onSuccess,
+    })); });
+    await act(async () => tree.root.findByType("AppleButton").props.onPress());
+    await act(async () => tree.root.findByProps({ testID: "apple-profile-firstName" }).props.onChangeText("Synthetic"));
+    await act(async () => tree.root.findByProps({ testID: "apple-profile-continue" }).props.onPress());
+    expect(onError).toHaveBeenLastCalledWith(expect.stringContaining("AP-PROFILE-SAVE"));
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(f.events.logSignUp).not.toHaveBeenCalled();
+    await act(async () => tree.root.findByProps({ testID: "apple-profile-cancel" }).props.onPress());
+    expect(tree.root.findAllByType("TextInput")).toHaveLength(0);
+    expect(tree.root.findByType("AppleButton")).toBeTruthy();
+    expect(onError).toHaveBeenLastCalledWith(null);
+    await act(async () => tree.unmount());
+  });
+  it("reports navigation failure distinctly, without undoing a genuinely activated session", async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    const f = componentFixture(), onError = vi.fn();
+    let tree!: ReturnType<typeof create>;
+    await act(async () => { tree = create(React.createElement(f.Component, {
+      mode: "sign_in", disabled: false, onBusy: vi.fn(), onError,
+      onSuccess: () => { throw new Error("synthetic navigation failure"); },
+    })); });
+    await act(async () => tree.root.findByType("AppleButton").props.onPress());
+    expect(onError).toHaveBeenLastCalledWith(expect.stringContaining("AP-NAVIGATION"));
+    expect(f.events.logLogin).toHaveBeenCalledOnce();
+    await act(async () => tree.unmount());
+  });
   it("activation failure leaves retry/email usable and emits no success events", async () => {
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     const f = componentFixture(), onSuccess = vi.fn(), onError = vi.fn();
@@ -219,7 +379,7 @@ describe("actual iOS component success/recovery, no live analytics", () => {
     await act(async () => tree.root.findByType("AppleButton").props.onPress());
     expect(onSuccess).not.toHaveBeenCalled();
     expect(f.events.logLogin).not.toHaveBeenCalled(); expect(f.events.logSignUp).not.toHaveBeenCalled();
-    expect(onError).toHaveBeenLastCalledWith("Apple sign-in could not finish. Try again, or use email sign-in.");
+    expect(onError).toHaveBeenLastCalledWith(expect.stringContaining("AP-ACTIVATE"));
     expect(tree.root.findByType("AppleButton")).toBeTruthy();
     await act(async () => tree.unmount());
   });
