@@ -1824,3 +1824,17 @@ mtime_ms = 1796336272658
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/9e8a57ff-fa83-4ac1-a2f0-e124fdf464f9/0aae5301-3a76-449b-99dc-0c022106bd73"
 storage_version_token = "1796341854811154"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "VeB6I7zfd45ikvUsWj4Z3"
+uri = "file://generated-artifacts/controlled-functional-trial/SummitReady-a4f06a42-PRIVATE-CONTROLLED-ANDROID-TRIAL-REVIEW.zip"
+type = "unspecified"
+title = "SummitReady — private functional Android trial review"
+description = "Exact committed before/after source, unified diffs, 72 payload hashes, test receipts, operator pairing procedure and phone checklist. Source-review delta only; no AAB or transmitting deployment."
+logical_id = "7c017b90-2e6f-4ac8-8255-6b3593d999d8"
+content_hash = "sha256:21aca93427ef07f44234fd9eaf4a3602a3e596583367b1e9c13f5cf16f6bcbe5"
+size = 289593
+mtime_ms = 1796347419500
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/7c017b90-2e6f-4ac8-8255-6b3593d999d8/bb8ffd48-836a-4594-8a89-b47716244520"
+storage_version_token = "1796347470602553"
+content_type = "application/octet-stream"
