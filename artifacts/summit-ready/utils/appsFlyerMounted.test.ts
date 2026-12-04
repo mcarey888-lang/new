@@ -9,13 +9,16 @@ vi.mock("@react-native-community/netinfo", () => ({ default: { addEventListener:
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: f.storage, setItem: f.storage } }));
 vi.mock("@/lib/nativeAnalyticsAvailable", () => ({ nativeAnalyticsAvailable: () => f.installed }));
 vi.mock("@/lib/privacy", () => ({ privacyReady: Promise.resolve(), privacySnapshot: vi.fn(),
-  privacyChoiceSettled: () => true, subscribePrivacy: f.subscribe }));
+  privacyChoiceSettled: () => true, privacyDecisionRevision: () => 0, subscribePrivacy: f.subscribe }));
 vi.mock("@/utils/appsFlyerPolicy", async () => ({ ...await import("./appsFlyerPolicy"),
   get APPSFLYER_RELEASE_VERIFIED() { return f.release; } }));
 vi.mock("@/lib/appsFlyerPreparation", () => import("../lib/appsFlyerPreparation"));
 vi.mock("@/lib/appsFlyerDelivery", () => import("../lib/appsFlyerDelivery"));
 vi.mock("@/lib/appsFlyerAndroid", () => ({ loadAppsFlyerAndroid: f.sdk }));
 vi.mock("react-native-appsflyer", () => { f.sdk(); throw new Error("Must not import native SDK"); });
+vi.mock("../lib/controlledTrialRuntime", () => ({
+  setControlledTrialAuth: vi.fn(), existingControlledTrial: () => null,
+}));
 import { AppsFlyerPreparationGate } from "../components/AppsFlyerPreparationGate";
 describe("actual app preparation observer, no SDK/native/provider calls", () => {
   it("keeps sign-in/purchase content rendered with zero measurement side effects", async () => {

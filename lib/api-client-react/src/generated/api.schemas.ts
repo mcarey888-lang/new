@@ -5,6 +5,78 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type ControlledTrialInputAction =
+  (typeof ControlledTrialInputAction)[keyof typeof ControlledTrialInputAction];
+
+export const ControlledTrialInputAction = {
+  status: "status",
+  choose: "choose",
+  start: "start",
+  bind: "bind",
+  flush: "flush",
+  revoke: "revoke",
+  bind_sdk: "bind_sdk",
+} as const;
+
+export interface ControlledTrialInput {
+  action: ControlledTrialInputAction;
+  /** @pattern ^[a-f0-9]{64}$ */
+  deviceProof: string;
+  /** @pattern ^[0-9]{1,9}$ */
+  build: string;
+  openai?: boolean;
+  reddit?: boolean;
+  /** @maxLength 40 */
+  uid?: string;
+  /** @maxLength 10 */
+  os?: string;
+}
+
+export type ControlledTrialApprovalPartnersItem =
+  (typeof ControlledTrialApprovalPartnersItem)[keyof typeof ControlledTrialApprovalPartnersItem];
+
+export const ControlledTrialApprovalPartnersItem = {
+  openai: "openai",
+  reddit: "reddit",
+} as const;
+
+export interface ControlledTrialApproval {
+  /** @pattern ^[a-f0-9]{32}$ */
+  id: string;
+  /** @pattern ^[a-f0-9]{64}$ */
+  device: string;
+  /** @pattern ^[0-9]{1,9}$ */
+  build: string;
+  /**
+   * @minimum 1
+   * @maximum 60
+   */
+  minutes: number;
+  /**
+   * @minItems 1
+   * @maxItems 2
+   */
+  partners: ControlledTrialApprovalPartnersItem[];
+}
+
+export type ControlledTrialResultPartnersItem =
+  (typeof ControlledTrialResultPartnersItem)[keyof typeof ControlledTrialResultPartnersItem];
+
+export const ControlledTrialResultPartnersItem = {
+  openai: "openai",
+  reddit: "reddit",
+} as const;
+
+export interface ControlledTrialResult {
+  status: string;
+  run?: string;
+  expiresAt?: number;
+  serverNow?: number;
+  partners?: ControlledTrialResultPartnersItem[];
+  devKey?: string;
+  blockedPartners?: string[];
+}
+
 export type RedditWebhookEnvelopeEvent = { [key: string]: unknown };
 
 export interface RedditWebhookEnvelope {

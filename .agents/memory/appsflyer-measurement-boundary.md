@@ -7,6 +7,19 @@ Controlled owner-test preparation is separately authorized, but public sharing
 and all actual outbound traffic remain disabled until destination/procedure review.
 Do not block independent enrollment-safety preparation on provider routing.
 
+Sandbox event names or a test-device label do not by themselves exclude
+partner standard-conversion totals. Do not map a sandbox receipt to a live
+first-paid/subscription conversion without a supported excluded test destination.
+
+**Why:** The owner requires real first-payment results to remain distinguishable
+from the controlled phone trial. Direct CAPI test flags are not documented as
+being forwarded by the chosen AppsFlyer partner integrations.
+
+**How to apply:** Review actual partner mappings and install/report exclusions;
+keep test receipts outside the genuine-subscriber ledger. Treat a missing
+isolated destination or eligible ad click with paused campaigns as an explicit
+external prerequisite, never as permission to fabricate attribution.
+
 **Why:** The owner explicitly requested reviewable tester-only safeguards while
 test routing remained unresolved, with every other user and all budgets unchanged.
 

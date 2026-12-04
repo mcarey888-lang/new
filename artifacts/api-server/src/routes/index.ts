@@ -44,6 +44,7 @@ import redditConversionsRouter from "./reddit-conversions";
 import redditMeasurementRouter from "./reddit-measurement";
 import openaiMeasurementRouter from "./openai-measurement";
 import appsFlyerMeasurementRouter from "./appsflyer-measurement";
+import controlledMeasurementRouter from "./controlled-measurement";
 import activitiesRouter from "./activities";
 import exploreHikeCanonicalRouter from "./explore-hike-canonical";
 import elevationBankRouter from "./elevation-bank";
@@ -67,6 +68,7 @@ router.get("/admin/access", requireAdminKey, (_req, res) => {
 router.use(openaiMeasurementRouter);
 router.use(appsFlyerMeasurementRouter);
 router.use(privacyDeletionFence);
+router.use(controlledMeasurementRouter);
 router.use(membershipRouter);
 // Keep personal recording, history, safety and public catalogue browsing free.
 router.use(["/coach-assessment", "/coach-ask", "/adjust-plan", "/alpine-assessment"], requireMembership("training"));

@@ -28,6 +28,7 @@ vi.mock("@/lib/nativeAnalyticsAvailable", () => ({ nativeAnalyticsAvailable: () 
 vi.mock("@/lib/privacy", () => ({
   privacyReady: Promise.resolve(), privacySnapshot: () => f.snapshot,
   privacyChoiceSettled: () => true,
+  privacyDecisionRevision: () => 0,
   subscribePrivacy: (listener: () => void) => { f.privacyListener = listener; return () => {}; },
 }));
 vi.mock("@/utils/appsFlyerPolicy", () => ({
@@ -38,6 +39,9 @@ vi.mock("@/lib/appsFlyerPreparation", () => ({
 }));
 vi.mock("@/lib/appsFlyerDelivery", () => ({ requestAppsFlyerAuthorization: vi.fn() }));
 vi.mock("@/lib/appsFlyerAndroid", () => ({ loadAppsFlyerAndroid: vi.fn() }));
+vi.mock("../lib/controlledTrialRuntime", () => ({
+  setControlledTrialAuth: vi.fn(), existingControlledTrial: () => null,
+}));
 import { AppsFlyerPreparationGate } from "../components/AppsFlyerPreparationGate";
 let tree: ReturnType<typeof create> | undefined;
 afterEach(async () => {

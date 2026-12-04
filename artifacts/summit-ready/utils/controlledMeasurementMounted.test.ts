@@ -12,7 +12,7 @@ vi.mock("@clerk/expo", () => ({ useAuth: () => ({
 }) }));
 vi.mock("react-native", () => ({
   Platform: { get OS() { return f.platform; } },
-  View: "view", Text: "text", Pressable: "button", StyleSheet: { create: (v: any) => v },
+  View: "view", Text: "text", Pressable: "button", Switch: "switch", StyleSheet: { create: (v: any) => v },
   AppState: { currentState: "active", addEventListener: (_event: string, cb: (s: string) => void) => {
     f.foreground = cb; return { remove() { f.foreground = undefined; } };
   } },
@@ -25,6 +25,7 @@ vi.mock("@/lib/nativeAnalyticsAvailable", () => ({ nativeAnalyticsAvailable: () 
 vi.mock("@/lib/privacy", () => ({
   privacyReady: Promise.resolve(), privacySnapshot: () => f.privacy,
   privacyChoiceSettled: () => true,
+  privacyDecisionRevision: () => 0,
   subscribePrivacy: (cb: () => void) => { f.listeners.add(cb); return () => f.listeners.delete(cb); },
 }));
 vi.mock("@/lib/appsFlyerAndroid", () => ({ loadAppsFlyerAndroid: f.native }));
@@ -40,6 +41,9 @@ vi.mock("@/lib/measurementDiagnostics", () => ({
 }));
 vi.mock("../lib/androidScreenDiagnostics", () => ({
   internalScreenDiagnosticsEnabled: () => false, androidScreenDiagnostics: () => ({}),
+}));
+vi.mock("../lib/registrationMeasurement", () => ({
+  chooseRegistrationMeasurement: vi.fn(), clearRegistrationMeasurement: vi.fn(),
 }));
 import { AppsFlyerPreparationGate } from "../components/AppsFlyerPreparationGate";
 import { MeasurementTestStatus } from "../components/MeasurementTestStatus";

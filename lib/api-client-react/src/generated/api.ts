@@ -36,6 +36,9 @@ import type {
   CommunityPostCreate,
   CommunityPostVisibilityInput,
   ConfirmRedditMeasurement200,
+  ControlledTrialApproval,
+  ControlledTrialInput,
+  ControlledTrialResult,
   CreateCommunityComment201,
   CreateCommunityCommentBody,
   CreateCommunityPost201,
@@ -113,6 +116,266 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Owner-approved device proof and expiring Android trial; no public advertising activation
+ */
+export const getOperateControlledTrialUrl = () => {
+  return `/api/controlled-measurement/trial`;
+};
+
+export const operateControlledTrial = async (
+  controlledTrialInput: ControlledTrialInput,
+  options?: RequestInit,
+): Promise<ControlledTrialResult> => {
+  return customFetch<ControlledTrialResult>(getOperateControlledTrialUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(controlledTrialInput),
+  });
+};
+
+export const getOperateControlledTrialMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof operateControlledTrial>>,
+    TError,
+    { data: BodyType<ControlledTrialInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof operateControlledTrial>>,
+  TError,
+  { data: BodyType<ControlledTrialInput> },
+  TContext
+> => {
+  const mutationKey = ["operateControlledTrial"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof operateControlledTrial>>,
+    { data: BodyType<ControlledTrialInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return operateControlledTrial(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type OperateControlledTrialMutationResult = NonNullable<
+  Awaited<ReturnType<typeof operateControlledTrial>>
+>;
+export type OperateControlledTrialMutationBody = BodyType<ControlledTrialInput>;
+export type OperateControlledTrialMutationError = ErrorType<void>;
+
+/**
+ * @summary Owner-approved device proof and expiring Android trial; no public advertising activation
+ */
+export const useOperateControlledTrial = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof operateControlledTrial>>,
+    TError,
+    { data: BodyType<ControlledTrialInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof operateControlledTrial>>,
+  TError,
+  { data: BodyType<ControlledTrialInput> },
+  TContext
+> => {
+  return useMutation(getOperateControlledTrialMutationOptions(options));
+};
+
+/**
+ * @summary Existing trusted administrator approves one expiring device commitment, never a public enable switch
+ */
+export const getApproveControlledTrialUrl = () => {
+  return `/api/admin/controlled-measurement/trial`;
+};
+
+export const approveControlledTrial = async (
+  controlledTrialApproval: ControlledTrialApproval,
+  options?: RequestInit,
+): Promise<ControlledTrialResult> => {
+  return customFetch<ControlledTrialResult>(getApproveControlledTrialUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(controlledTrialApproval),
+  });
+};
+
+export const getApproveControlledTrialMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof approveControlledTrial>>,
+    TError,
+    { data: BodyType<ControlledTrialApproval> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof approveControlledTrial>>,
+  TError,
+  { data: BodyType<ControlledTrialApproval> },
+  TContext
+> => {
+  const mutationKey = ["approveControlledTrial"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof approveControlledTrial>>,
+    { data: BodyType<ControlledTrialApproval> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return approveControlledTrial(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ApproveControlledTrialMutationResult = NonNullable<
+  Awaited<ReturnType<typeof approveControlledTrial>>
+>;
+export type ApproveControlledTrialMutationBody =
+  BodyType<ControlledTrialApproval>;
+export type ApproveControlledTrialMutationError = ErrorType<void>;
+
+/**
+ * @summary Existing trusted administrator approves one expiring device commitment, never a public enable switch
+ */
+export const useApproveControlledTrial = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof approveControlledTrial>>,
+    TError,
+    { data: BodyType<ControlledTrialApproval> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof approveControlledTrial>>,
+  TError,
+  { data: BodyType<ControlledTrialApproval> },
+  TContext
+> => {
+  return useMutation(getApproveControlledTrialMutationOptions(options));
+};
+
+/**
+ * @summary Authenticated sandbox-only receipt intake; no immediate provider send or genuine revenue
+ */
+export const getReceiveControlledTrialReceiptUrl = () => {
+  return `/api/controlled-measurement/receipt`;
+};
+
+export const receiveControlledTrialReceipt = async (
+  redditWebhookEnvelope: RedditWebhookEnvelope,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getReceiveControlledTrialReceiptUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(redditWebhookEnvelope),
+  });
+};
+
+export const getReceiveControlledTrialReceiptMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof receiveControlledTrialReceipt>>,
+    TError,
+    { data: BodyType<RedditWebhookEnvelope> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof receiveControlledTrialReceipt>>,
+  TError,
+  { data: BodyType<RedditWebhookEnvelope> },
+  TContext
+> => {
+  const mutationKey = ["receiveControlledTrialReceipt"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof receiveControlledTrialReceipt>>,
+    { data: BodyType<RedditWebhookEnvelope> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return receiveControlledTrialReceipt(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ReceiveControlledTrialReceiptMutationResult = NonNullable<
+  Awaited<ReturnType<typeof receiveControlledTrialReceipt>>
+>;
+export type ReceiveControlledTrialReceiptMutationBody =
+  BodyType<RedditWebhookEnvelope>;
+export type ReceiveControlledTrialReceiptMutationError = ErrorType<void>;
+
+/**
+ * @summary Authenticated sandbox-only receipt intake; no immediate provider send or genuine revenue
+ */
+export const useReceiveControlledTrialReceipt = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof receiveControlledTrialReceipt>>,
+    TError,
+    { data: BodyType<RedditWebhookEnvelope> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof receiveControlledTrialReceipt>>,
+  TError,
+  { data: BodyType<RedditWebhookEnvelope> },
+  TContext
+> => {
+  return useMutation(getReceiveControlledTrialReceiptMutationOptions(options));
+};
 
 /**
  * @summary Retired unsafe client-claimed advertising endpoint; never forwards

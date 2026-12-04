@@ -93,8 +93,17 @@ export async function createAppsFlyerAndroidAdapter(current: () => boolean, d: A
  * No RNAppsFlyer module is present until the SEPARATE install patch is applied.
  */
 export function loadAppsFlyerAndroid(current: () => boolean) {
+  return loadAndroidAdapter(current, APPSFLYER_RELEASE_VERIFIED);
+}
+/** Separate owner-trial adapter. Caller must first consume a reviewed server
+ * authorization and the one-shot native journal. Never used by the public gate.
+ */
+export function loadControlledAppsFlyerAndroid(current: () => boolean, internal: boolean) {
+  return loadAndroidAdapter(current, internal);
+}
+function loadAndroidAdapter(current: () => boolean, releaseVerified: boolean) {
   return createAppsFlyerAndroidAdapter(current, {
-    releaseVerified: APPSFLYER_RELEASE_VERIFIED,
+    releaseVerified,
     environment: async () => {
       const [rn, { nativeAnalyticsAvailable }] = await Promise.all([
         import("react-native"), import("./nativeAnalyticsAvailable"),

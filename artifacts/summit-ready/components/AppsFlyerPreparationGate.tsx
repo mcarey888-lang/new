@@ -6,7 +6,8 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { APPSFLYER_RELEASE_VERIFIED, appsFlyerReadiness } from "@/utils/appsFlyerPolicy";
 import { createAppsFlyerPreparation, type AppsFlyerJournal } from "@/lib/appsFlyerPreparation";
 import { nativeAnalyticsAvailable } from "@/lib/nativeAnalyticsAvailable";
-import { privacyReady, privacySnapshot, privacyChoiceSettled, subscribePrivacy } from "@/lib/privacy";
+import { privacyReady, privacySnapshot, privacyChoiceSettled, subscribePrivacy,
+  privacyDecisionRevision } from "@/lib/privacy";
 import { loadAppsFlyerAndroid } from "@/lib/appsFlyerAndroid";
 import { partnerChoicesForOwner, partnerChoiceCurrent } from "../utils/partnerMeasurementChoices";
 import { createPartnerWithdrawalSync } from "../lib/partnerMeasurementWithdrawal";
@@ -14,6 +15,7 @@ import { createPartnerServerBinding } from "../lib/partnerServerBinding";
 import { attachControlledMeasurement, controlledTestBuildEnabled,
   resolveControlledTestIdentity, CONTROLLED_DEVICE_PROOF_KEY,
   CONTROLLED_DEVICE_LEASE_KEY } from "../lib/controlledMeasurementRuntime";
+import { setControlledTrialAuth, existingControlledTrial } from "../lib/controlledTrialRuntime";
 
 const JOURNAL = "summitready_appsflyer_quarantine_v1";
 /** The source lock returns before journal/native/network observers. The
@@ -25,6 +27,30 @@ export function AppsFlyerPreparationGate({ children }: { children: React.ReactNo
   const owner = isLoaded ? userId ?? null : null;
   const latest = useRef(owner); latest.current = owner;
   const latestSession = useRef(sessionId); latestSession.current = sessionId;
+  useEffect(() => {
+    // A different JWT cannot flush an old account: the server independently
+    // matches the approved device, hashed owner and exact session.
+    setControlledTrialAuth(owner, sessionId ?? null, getToken, privacyDecisionRevision);
+  }, [owner, sessionId, getToken]);
+  useEffect(() => {
+    if (!controlledTestBuildEnabled(Platform.OS, nativeAnalyticsAvailable())) return;
+    const reconcile = () => {
+      const trial = existingControlledTrial();
+      if (!trial) return;
+      // Trial-only purpose: never promotes these choices to public advertising
+      // preferences. Any actual privacy decision revision invalidates the trial.
+      const choices = privacyChoiceSettled() ? trial.snapshot().choices : { openai: false, reddit: false };
+      trial.accountChoices(choices);
+      trial.pulse();
+    };
+    const remove = subscribePrivacy(reconcile);
+    const app = AppState.addEventListener("change", value => {
+      existingControlledTrial()?.foreground(value === "active");
+      if (value === "active") reconcile();
+    });
+    const tick = setInterval(reconcile, 1000);
+    return () => { remove(); app.remove(); clearInterval(tick); };
+  }, []);
   // Independent, non-transmitting test preparation. Never widens the original
   // production gate below. Empty source enrollment cannot start any SDK or I/O.
   useEffect(() => {

@@ -33,6 +33,7 @@ const endpoints: [string, string][] = [
   ["GET", "/api/mountain-verification-results"],
   ["POST", "/api/mountain-verification-test"],
   ["POST", "/api/mountain-verification-test/batch"],
+  ["POST", "/api/admin/controlled-measurement/trial"],
 ];
 
 function call(method: string, path: string, headers: Record<string, string> = {}) {

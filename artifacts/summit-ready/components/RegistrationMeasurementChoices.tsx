@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { T } from "@/constants/theme";
+import { ControlledTrialControls } from "./ControlledTrialControls";
+import { existingControlledTrial } from "../lib/controlledTrialRuntime";
 import { privacyLoaded, privacySnapshot, saveUsagePrivacyChoice, subscribePrivacy } from "@/lib/privacy";
 import {
   chooseRegistrationMeasurement, clearRegistrationMeasurement,
@@ -29,11 +31,13 @@ export function RegistrationMeasurementChoices({ busy = false }: { busy?: boolea
   const edit = (set: (value: boolean) => void, value: boolean) => {
     // Changing an armed choice withdraws it immediately, even before Save.
     clearRegistrationMeasurement();
+    void existingControlledTrial()?.revoke("registration_choice_edited");
     set(value); setFeedback(""); setError("");
   };
   async function save(decline = false) {
     if (disabled || inFlight.current) return;
     inFlight.current = true;
+    if (decline) void existingControlledTrial()?.revoke("declined");
     clearRegistrationMeasurement();
     setSaving(true); setError(""); setFeedback("");
     try {
@@ -48,6 +52,7 @@ export function RegistrationMeasurementChoices({ busy = false }: { busy?: boolea
     } finally { inFlight.current = false; setSaving(false); }
   }
   return <View style={s.panel} testID="registration-measurement">
+    <ControlledTrialControls />
     <Text style={s.title}>Your account. Your choice.</Text>
     <Text style={s.body}>Explore is free. No card, trial or tracking required. Optional measurement never changes your access.</Text>
     <Pressable accessibilityRole="button" accessibilityState={{ expanded }}

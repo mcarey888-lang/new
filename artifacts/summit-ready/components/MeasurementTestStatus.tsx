@@ -3,6 +3,7 @@ import { View, Text, Pressable, StyleSheet, Platform } from "react-native";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { T } from "@/constants/theme";
+import { ControlledTrialControls } from "./ControlledTrialControls";
 import { nativeAnalyticsAvailable } from "@/lib/nativeAnalyticsAvailable";
 import { measurementSourceDisabled, runMeasurementDiagnostics, type MeasurementCheck } from "@/lib/measurementDiagnostics";
 import { androidScreenDiagnostics, internalScreenDiagnosticsEnabled } from "../lib/androidScreenDiagnostics";
@@ -32,6 +33,7 @@ export function MeasurementTestStatus() {
     }
   }
   return <View style={styles.panel} testID="measurement-test-status">
+    <ControlledTrialControls />
     <Text style={styles.title}>Measurement test status</Text>
     <Text style={styles.body}>{installed ? "Installed app" : "Preview configuration"}: {version ?? "Unavailable"} · build {build ?? "Unavailable"}</Text>
     <Text style={styles.title} testID="measurement-source-state">
@@ -50,12 +52,12 @@ export function MeasurementTestStatus() {
       <Text style={styles.body}>Tap Run local checks to refresh. Zero attempts means this screen path was not reached, not a successful send. SDK resolution is NOT Firebase receipt. Counters contain no screen names or personal data and reset when the process closes. These checks send no test events.</Text>
     </View>}
     {controlledTestBuildEnabled(Platform.OS, installed) && <View testID="controlled-measurement-diagnostics">
-      <Text style={styles.title}>Owner-only test preparation · NO TRANSMISSION</Text>
+      <Text style={styles.title}>Legacy eligibility simulation · NO TRANSMISSION</Text>
       <Text style={styles.body}>Enrollment: {controlled ? controlled.enrollmentCount : "not ready"} · simulated checks: {controlled?.simulatedChecks ?? 0} · eligible: {controlled?.simulatedEligible ?? 0} · blocked: {controlled?.simulatedBlocked ?? 0}</Text>
       <Text style={styles.body}>Last block: {controlled?.lastBlock ?? "not checked"} · this route’s actual SDK attempts: 0 · provider receipt: NOT TESTED.</Text>
-      <Text style={styles.body}>Run local checks simulates eligibility only. No enrollment control, SDK start, event queue, purchase or provider request. An eligible simulation would still be source-locked OFF.</Text>
+      <Text style={styles.body}>These legacy counters simulate eligibility only. The separate owner-approved controls above report the functional trial status. Neither counter confirms provider receipt.</Text>
     </View>}
-    <Text style={styles.body}>Local JavaScript checks only. No SDK is started, no event is sent and no personal data is read. Native collection, network behavior and later-session delivery are not certified by a PASS here.</Text>
+    <Text style={styles.body}>Run local checks performs JavaScript checks only: that button starts no SDK or event. A PASS does not certify native collection, network behavior or provider receipt.</Text>
   </View>;
 }
 const styles = StyleSheet.create({

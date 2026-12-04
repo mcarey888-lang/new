@@ -8,6 +8,85 @@
 import * as zod from "zod";
 
 /**
+ * @summary Owner-approved device proof and expiring Android trial; no public advertising activation
+ */
+export const operateControlledTrialBodyDeviceProofRegExp = new RegExp(
+  "^[a-f0-9]{64}$",
+);
+export const operateControlledTrialBodyBuildRegExp = new RegExp("^[0-9]{1,9}$");
+export const operateControlledTrialBodyUidMax = 40;
+
+export const operateControlledTrialBodyOsMax = 10;
+
+export const OperateControlledTrialBody = zod.object({
+  action: zod.enum([
+    "status",
+    "choose",
+    "start",
+    "bind",
+    "flush",
+    "revoke",
+    "bind_sdk",
+  ]),
+  deviceProof: zod.string().regex(operateControlledTrialBodyDeviceProofRegExp),
+  build: zod.string().regex(operateControlledTrialBodyBuildRegExp),
+  openai: zod.boolean().optional(),
+  reddit: zod.boolean().optional(),
+  uid: zod.string().max(operateControlledTrialBodyUidMax).optional(),
+  os: zod.string().max(operateControlledTrialBodyOsMax).optional(),
+});
+
+export const OperateControlledTrialResponse = zod.object({
+  status: zod.string(),
+  run: zod.string().optional(),
+  expiresAt: zod.number().optional(),
+  serverNow: zod.number().optional(),
+  partners: zod.array(zod.enum(["openai", "reddit"])).optional(),
+  devKey: zod.string().optional(),
+  blockedPartners: zod.array(zod.string()).optional(),
+});
+
+/**
+ * @summary Existing trusted administrator approves one expiring device commitment, never a public enable switch
+ */
+export const approveControlledTrialBodyIdRegExp = new RegExp("^[a-f0-9]{32}$");
+export const approveControlledTrialBodyDeviceRegExp = new RegExp(
+  "^[a-f0-9]{64}$",
+);
+export const approveControlledTrialBodyBuildRegExp = new RegExp("^[0-9]{1,9}$");
+export const approveControlledTrialBodyMinutesMax = 60;
+
+export const approveControlledTrialBodyPartnersMax = 2;
+
+export const ApproveControlledTrialBody = zod.object({
+  id: zod.string().regex(approveControlledTrialBodyIdRegExp),
+  device: zod.string().regex(approveControlledTrialBodyDeviceRegExp),
+  build: zod.string().regex(approveControlledTrialBodyBuildRegExp),
+  minutes: zod.number().min(1).max(approveControlledTrialBodyMinutesMax),
+  partners: zod
+    .array(zod.enum(["openai", "reddit"]))
+    .min(1)
+    .max(approveControlledTrialBodyPartnersMax),
+});
+
+export const ApproveControlledTrialResponse = zod.object({
+  status: zod.string(),
+  run: zod.string().optional(),
+  expiresAt: zod.number().optional(),
+  serverNow: zod.number().optional(),
+  partners: zod.array(zod.enum(["openai", "reddit"])).optional(),
+  devKey: zod.string().optional(),
+  blockedPartners: zod.array(zod.string()).optional(),
+});
+
+/**
+ * @summary Authenticated sandbox-only receipt intake; no immediate provider send or genuine revenue
+ */
+export const ReceiveControlledTrialReceiptBody = zod.object({
+  event: zod.record(zod.string(), zod.unknown()),
+});
+
+/**
  * @summary Disabled separate Reddit consent; identity and attribution are server verified
  */
 
