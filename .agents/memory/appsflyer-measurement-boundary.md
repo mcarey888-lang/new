@@ -17,8 +17,21 @@ being forwarded by the chosen AppsFlyer partner integrations.
 
 **How to apply:** Review actual partner mappings and install/report exclusions;
 keep test receipts outside the genuine-subscriber ledger. Treat a missing
-isolated destination or eligible ad click with paused campaigns as an explicit
-external prerequisite, never as permission to fabricate attribution.
+isolated destination or eligible ad click as an explicit external prerequisite,
+never as permission to fabricate attribution. Campaign status is unverified;
+do not repeat a historical paused-status assumption or change campaigns.
+
+AppsFlyer SDK startup/UID binding and HTTP 200 are not processed-install proof.
+Keep early trial events pending behind a server settling hold plus an explicit
+trusted operator attestation to the matching install and actual media source.
+
+**Why:** AppsFlyer documents 20–30 seconds or more for install processing;
+premature S2S events may become unattributed organic. Fixed elapsed time alone
+does not establish attribution.
+
+**How to apply:** Preserve original event times, recheck consent/expiry at send,
+and distinguish operator-observed MMP evidence from partner receipt. An operator
+must not confirm a missing or organic install as an ad-attributed one.
 
 **Why:** The owner explicitly requested reviewable tester-only safeguards while
 test routing remained unresolved, with every other user and all budgets unchanged.

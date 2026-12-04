@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { createControlledTrial, deviceCommitment, CONTROLLED_PROVIDER_ROUTE_REVIEWED,
+import { createControlledTrial, deviceCommitment, installCommitment, INSTALL_SETTLING_MS, CONTROLLED_PROVIDER_ROUTE_REVIEWED,
   type Trial, type TrialStore } from "./controlledMeasurementTrial";
 
 const proof = "a".repeat(64), build = "105";
@@ -35,16 +35,25 @@ function fixture(reviewed = true) {
     await service.operate(context, "choose", { openai, reddit });
     return service.operate(context, "start");
   }
-  async function bind() {
+  const confirmation = () => ({ run: "b".repeat(32), build,
+    sdkIdCommitment: installCommitment("1234567890123-1234567"),
+    mediaSource: (box.trial?.choices?.openai ? "openai_int" : "reddit_int") as "openai_int" | "reddit_int",
+    installSeenInAppsFlyer: true, attributionSeenInAppsFlyer: true });
+  async function bind(confirm = true) {
     now += 100;
     context.owner = "user_new"; context.session = "sess_new";
     await service.bindSDK(context, "1234567890123-1234567", "15");
-    return service.operate(context, "bind");
+    const result = await service.operate(context, "bind");
+    if (confirm) {
+      now += INSTALL_SETTLING_MS;
+      await service.confirmInstall(confirmation());
+    }
+    return result;
   }
   const receipt = () => ({ app_id: "appTest", app_user_id: "user_new", transaction_id: "sandbox-only",
     type: "INITIAL_PURCHASE", environment: "SANDBOX", store: "PLAY_STORE", period_type: "NORMAL",
     purchased_at_ms: now, product_id: "test_product", price_in_purchased_currency: 1 });
-  return { service, context, approve, start, bind, send, receipt, box: () => box,
+  return { service, context, approve, start, bind, confirmation, send, receipt, box: () => box,
     now: () => now, advance: (ms: number) => { now += ms; },
     created: (at: number) => { created = at; }, failCommit: () => { commitFails = true; } };
 }
@@ -169,6 +178,96 @@ describe("owner trial server authorization and accounting", () => {
     await f.service.operate(f.context, "choose", { openai: true, reddit: false });
     await f.service.operate(f.context, "start");
     expect((await f.bind()).status).toBe("returning_login_not_registration");
+  });
+});
+describe("install processing hold and explicit trusted operator attestation", () => {
+  it("retains early registration without attempting delivery or consuming its once-only marker", async () => {
+    const f = fixture(); await f.start(); await f.bind(false);
+    const originalAt = f.box().trial!.events[0].at;
+    expect((await f.service.operate(f.context, "flush")).status).toBe("install_processing_hold");
+    expect((await f.service.confirmInstall(f.confirmation())).status).toBe("install_processing_hold");
+    f.advance(INSTALL_SETTLING_MS);
+    expect((await f.service.operate(f.context, "flush")).status).toBe("awaiting_operator_install_confirmation");
+    f.advance(120_000); // Time passing is not evidence.
+    await f.service.operate(f.context, "flush");
+    expect(f.send).not.toHaveBeenCalled();
+    expect(f.box().trial!.events[0].attempted).toEqual([]);
+    expect(f.box().trial!.events[0].at).toBe(originalAt);
+    expect((await f.service.confirmInstall(f.confirmation())).status)
+      .toBe("operator_install_confirmed_not_partner_receipt");
+    expect(f.send).not.toHaveBeenCalled(); // Operator POST is not a sender.
+    await f.service.operate(f.context, "flush");
+    await f.service.operate(f.context, "flush");
+    expect(f.send).toHaveBeenCalledTimes(1);
+    expect(f.send.mock.calls[0][1].at).toBe(originalAt);
+  });
+  it.each([
+    { run: "c".repeat(32) }, { build: "104" }, { sdkIdCommitment: "c".repeat(64) },
+    { mediaSource: "reddit_int" as const }, { installSeenInAppsFlyer: false },
+    { attributionSeenInAppsFlyer: false },
+  ])("rejects mismatched/unobserved confirmation %j", async patch => {
+    const f = fixture(); await f.start(); await f.bind(false); f.advance(INSTALL_SETTLING_MS);
+    expect((await f.service.confirmInstall({ ...f.confirmation(), ...patch })).status)
+      .toBe("install_confirmation_rejected");
+    await f.service.operate(f.context, "flush"); expect(f.send).not.toHaveBeenCalled();
+  });
+  it("does not restore eligibility after withdrawal or expiry even with earlier install confirmation", async () => {
+    for (const expired of [false, true]) {
+      const f = fixture(); await f.start(); await f.bind();
+      if (expired) f.advance(1800_000);
+      else await f.service.operate(f.context, "revoke");
+      expect((await f.service.confirmInstall(f.confirmation())).status).toBe("install_confirmation_rejected");
+      await f.service.operate(f.context, "flush"); expect(f.send).not.toHaveBeenCalled();
+    }
+  });
+  it("makes repeat confirmation idempotent without extending consent or restarting the settling clock", async () => {
+    const f = fixture(); await f.start(); await f.bind();
+    const before = structuredClone(f.box().trial!);
+    f.advance(1000);
+    await f.service.bindSDK(f.context, "1234567890123-1234567", "15");
+    await f.service.confirmInstall(f.confirmation());
+    expect(f.box().trial!.sdkBoundAt).toBe(before.sdkBoundAt);
+    expect(f.box().trial!.installConfirmation).toEqual(before.installConfirmation);
+    expect(f.box().trial!.expiresAt).toBe(before.expiresAt);
+  });
+  it("fails closed for old persisted startup without the new timing anchors", async () => {
+    const f = fixture(); await f.start(); await f.bind();
+    delete f.box().trial!.sdkBoundAt;
+    expect((await f.service.operate(f.context, "flush")).status).toBe("install_clock_unavailable_reenroll_required");
+    expect((await f.service.confirmInstall(f.confirmation())).status).toBe("install_confirmation_rejected");
+    expect(f.send).not.toHaveBeenCalled();
+  });
+  it("does not release on an uncommitted operator confirmation", async () => {
+    const f = fixture(); await f.start(); await f.bind(false); f.advance(INSTALL_SETTLING_MS);
+    f.failCommit();
+    await expect(f.service.confirmInstall(f.confirmation())).rejects.toThrow("commit");
+    expect(f.box().trial!.installConfirmation).toBeUndefined();
+    expect(f.send).not.toHaveBeenCalled();
+  });
+  it("blocks a confirmation that would now be in the future after a server-clock rollback", async () => {
+    const f = fixture(); await f.start(); await f.bind();
+    f.advance(-1);
+    await f.service.operate(f.context, "flush");
+    expect(f.send).not.toHaveBeenCalled();
+  });
+  it("does not release sandbox receipts while install confirmation remains pending", async () => {
+    const f = fixture(); await f.start(); await f.bind(false);
+    await f.service.sandboxReceipt(f.receipt(), "appTest", new Set(["test_product"]));
+    f.advance(INSTALL_SETTLING_MS);
+    await f.service.operate(f.context, "flush");
+    expect(f.box().trial!.events).toHaveLength(2); expect(f.send).not.toHaveBeenCalled();
+    await f.service.confirmInstall(f.confirmation());
+    await f.service.operate(f.context, "flush");
+    expect(f.send).toHaveBeenCalledTimes(2);
+    expect(f.send.mock.calls[1][1].name).toBe("sandbox_purchase");
+  });
+  it("returns only a commitment and bounded status to the trusted operator, not identity or keys", async () => {
+    const f = fixture(); await f.start(); await f.bind(false);
+    const result = await f.service.inspectInstall();
+    expect(result.sdkIdCommitment).toBe(f.confirmation().sdkIdCommitment);
+    const json = JSON.stringify(result);
+    for (const forbidden of ["1234567890123-1234567", "user_new", "sess_new", "synthetic-not-a-key", proof])
+      expect(json).not.toContain(forbidden);
   });
 });
 export { fixture };

@@ -12,6 +12,11 @@ export interface ControlledTrialResult {
   run?: string;
   expiresAt?: number;
   serverNow?: number;
+  build?: string;
+  sdkIdCommitment?: string;
+  sendNotBeforeAt?: number;
+  installConfirmedAt?: number;
+  installMediaSource?: string;
   partners?: ControlledTrialResultPartnersItem[];
   devKey?: string;
   blockedPartners?: string[];

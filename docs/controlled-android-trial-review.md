@@ -183,10 +183,10 @@ performed. Nor was a direct Reddit test or any real provider request.
    parameters**, not fabricated substitutions. Use the actual Reddit generated
    link for Reddit. Keep original click provenance at the provider, not in our
    event DTOs. A manual link/store open does not prove a paid ad acquisition.
-6. With all campaigns paused and campaign settings/budgets unchanged, a genuine
-   eligible ad click is not guaranteed available. A provider-supported eligible
-   preview/test click needs confirmation; otherwise a bounded real-ad activation
-   needs new explicit permission. **We did not unpause or alter anything.**
+6. Campaign status is **unverified**, not assumed paused. A genuine eligible ad
+   click or provider-supported eligible preview/test click needs verification.
+   Do not change campaigns or budgets to obtain one without separate authority.
+   **We did not inspect or alter campaign settings.**
    Never label a `pid=Test` install, organic install or reinstall as ChatGPT/Reddit
    acquisition. One install cannot independently prove two acquisition sources.
 7. SDK start/resolve is only local evidence. An AppsFlyer HTTP 200 is MMP
@@ -270,7 +270,10 @@ Those facts are blockers, not a delivered or tested provider route.
    currently displays `provider_route_not_reviewed`; do not pretend that is a
    positive delivery test. Wait for SDK resolved before continuing in an
    activated trial; that status still is NOT provider receipt.
-8. Create a genuinely NEW owner-controlled account using the normal auth flow.
+8. Follow `docs/controlled-install-confirmation-review.md` first: the minimum
+   settling hold AND trusted operator confirmation of the matching processed
+   install/media source are now mandatory. SDK resolve or time passing alone
+   cannot release S2S events. Then create a genuinely NEW owner-controlled account using the normal auth flow.
    Do not reuse the existing owner's login and expect registration. The test
    choices precede account creation, and the trial binds the actual new session
    without granting permanent public advertising permission.

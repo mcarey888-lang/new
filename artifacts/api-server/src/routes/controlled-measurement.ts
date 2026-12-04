@@ -4,7 +4,7 @@ import { getAuth, clerkClient } from "@clerk/express";
 import rateLimit from "express-rate-limit";
 import pg from "pg";
 import { z } from "zod";
-import { OperateControlledTrialBody, ApproveControlledTrialBody } from "@workspace/api-zod";
+import { OperateControlledTrialBody, ApproveControlledTrialBody, ConfirmControlledTrialInstallBody } from "@workspace/api-zod";
 import { requireAdminKey } from "../middlewares/requireAdminKey";
 import { receiptSchema } from "./openai-measurement";
 import { postgresMeasurementStore } from "../services/openaiMeasurementStore";
@@ -15,6 +15,9 @@ import { createControlledTrialTransport } from "../services/controlledTrialTrans
 type Service = ReturnType<typeof createControlledTrial>;
 const inputSchema = OperateControlledTrialBody.strict();
 const approvalSchema = ApproveControlledTrialBody.extend({ minutes: z.number().int().min(1).max(60) }).strict();
+const installSchema = ConfirmControlledTrialInstallBody.extend({
+  installSeenInAppsFlyer: z.literal(true), attributionSeenInAppsFlyer: z.literal(true),
+}).strict();
 const products = new Set(["summit_ready_expeditions_annual:annual-base",
   "summit_ready_expeditions_monthly:monthly-base", "summit_ready_premium_annual:annual-base",
   "summit_ready_premium_monthly:monthly-base"]);
@@ -33,6 +36,16 @@ export function createControlledTrialRouter(d: {
     const parsed = approvalSchema.safeParse(req.body);
     if (!parsed.success) { res.sendStatus(400); return; }
     try { res.json(await d.service.approve(parsed.data)); }
+    catch { res.status(503).json({ status: "trial_unavailable" }); }
+  });
+  router.get("/admin/controlled-measurement/install", available, d.admin, async (_req, res) => {
+    try { res.json(await d.service.inspectInstall()); }
+    catch { res.status(503).json({ status: "trial_unavailable" }); }
+  });
+  router.post("/admin/controlled-measurement/install", available, d.admin, async (req, res) => {
+    const parsed = installSchema.safeParse(req.body);
+    if (!parsed.success) { res.sendStatus(400); return; }
+    try { res.json(await d.service.confirmInstall(parsed.data)); }
     catch { res.status(503).json({ status: "trial_unavailable" }); }
   });
   router.post("/controlled-measurement/trial", available, rateLimit({ windowMs: 60_000, limit: 40,

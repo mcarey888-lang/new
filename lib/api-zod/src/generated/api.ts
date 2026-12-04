@@ -8,6 +8,62 @@
 import * as zod from "zod";
 
 /**
+ * @summary Trusted operator inspects the pending install commitment, never an attribution assertion
+ */
+export const InspectControlledTrialInstallResponse = zod.object({
+  status: zod.string(),
+  run: zod.string().optional(),
+  expiresAt: zod.number().optional(),
+  serverNow: zod.number().optional(),
+  build: zod.string().optional(),
+  sdkIdCommitment: zod.string().optional(),
+  sendNotBeforeAt: zod.number().optional(),
+  installConfirmedAt: zod.number().optional(),
+  installMediaSource: zod.string().optional(),
+  partners: zod.array(zod.enum(["openai", "reddit"])).optional(),
+  devKey: zod.string().optional(),
+  blockedPartners: zod.array(zod.string()).optional(),
+});
+
+/**
+ * @summary Operator attests to a matching processed install and media source actually seen in AppsFlyer
+ */
+export const confirmControlledTrialInstallBodyRunRegExp = new RegExp(
+  "^[a-f0-9]{32}$",
+);
+export const confirmControlledTrialInstallBodyBuildRegExp = new RegExp(
+  "^\\d{1,9}$",
+);
+export const confirmControlledTrialInstallBodySdkIdCommitmentRegExp =
+  new RegExp("^[a-f0-9]{64}$");
+
+export const ConfirmControlledTrialInstallBody = zod.object({
+  run: zod.string().regex(confirmControlledTrialInstallBodyRunRegExp),
+  build: zod.string().regex(confirmControlledTrialInstallBodyBuildRegExp),
+  sdkIdCommitment: zod
+    .string()
+    .regex(confirmControlledTrialInstallBodySdkIdCommitmentRegExp),
+  mediaSource: zod.enum(["openai_int", "reddit_int"]),
+  installSeenInAppsFlyer: zod.boolean(),
+  attributionSeenInAppsFlyer: zod.boolean(),
+});
+
+export const ConfirmControlledTrialInstallResponse = zod.object({
+  status: zod.string(),
+  run: zod.string().optional(),
+  expiresAt: zod.number().optional(),
+  serverNow: zod.number().optional(),
+  build: zod.string().optional(),
+  sdkIdCommitment: zod.string().optional(),
+  sendNotBeforeAt: zod.number().optional(),
+  installConfirmedAt: zod.number().optional(),
+  installMediaSource: zod.string().optional(),
+  partners: zod.array(zod.enum(["openai", "reddit"])).optional(),
+  devKey: zod.string().optional(),
+  blockedPartners: zod.array(zod.string()).optional(),
+});
+
+/**
  * @summary Owner-approved device proof and expiring Android trial; no public advertising activation
  */
 export const operateControlledTrialBodyDeviceProofRegExp = new RegExp(
@@ -41,6 +97,11 @@ export const OperateControlledTrialResponse = zod.object({
   run: zod.string().optional(),
   expiresAt: zod.number().optional(),
   serverNow: zod.number().optional(),
+  build: zod.string().optional(),
+  sdkIdCommitment: zod.string().optional(),
+  sendNotBeforeAt: zod.number().optional(),
+  installConfirmedAt: zod.number().optional(),
+  installMediaSource: zod.string().optional(),
   partners: zod.array(zod.enum(["openai", "reddit"])).optional(),
   devKey: zod.string().optional(),
   blockedPartners: zod.array(zod.string()).optional(),
@@ -74,6 +135,11 @@ export const ApproveControlledTrialResponse = zod.object({
   run: zod.string().optional(),
   expiresAt: zod.number().optional(),
   serverNow: zod.number().optional(),
+  build: zod.string().optional(),
+  sdkIdCommitment: zod.string().optional(),
+  sendNotBeforeAt: zod.number().optional(),
+  installConfirmedAt: zod.number().optional(),
+  installMediaSource: zod.string().optional(),
   partners: zod.array(zod.enum(["openai", "reddit"])).optional(),
   devKey: zod.string().optional(),
   blockedPartners: zod.array(zod.string()).optional(),

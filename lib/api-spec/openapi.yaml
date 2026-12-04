@@ -15,6 +15,37 @@ tags:
   - name: community
     description: Authenticated SummitReady member sharing
 paths:
+  /admin/controlled-measurement/install:
+    get:
+      operationId: inspectControlledTrialInstall
+      tags: [measurement]
+      summary: Trusted operator inspects the pending install commitment, never an attribution assertion
+      responses:
+        "200":
+          description: Private trial status without SDK ID, device proof or user identity
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ControlledTrialResult" }
+        "401": { description: Administrator authorization required }
+        "404": { description: Trial service disabled }
+    post:
+      operationId: confirmControlledTrialInstall
+      tags: [measurement]
+      summary: Operator attests to a matching processed install and media source actually seen in AppsFlyer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ControlledInstallConfirmation" }
+      responses:
+        "200":
+          description: Operator attestation only; does not send events or prove partner receipt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ControlledTrialResult" }
+        "400": { description: Invalid confirmation }
+        "401": { description: Administrator authorization required }
+        "404": { description: Trial service disabled }
   /controlled-measurement/trial:
     post:
       operationId: operateControlledTrial
@@ -1468,6 +1499,16 @@ paths:
 
 components:
   schemas:
+    ControlledInstallConfirmation:
+      type: object
+      required: [run, build, sdkIdCommitment, mediaSource, installSeenInAppsFlyer, attributionSeenInAppsFlyer]
+      properties:
+        run: { type: string, pattern: "^[a-f0-9]{32}$" }
+        build: { type: string, pattern: "^\\d{1,9}$" }
+        sdkIdCommitment: { type: string, pattern: "^[a-f0-9]{64}$" }
+        mediaSource: { type: string, enum: [openai_int, reddit_int] }
+        installSeenInAppsFlyer: { type: boolean, const: true }
+        attributionSeenInAppsFlyer: { type: boolean, const: true }
     ControlledTrialInput:
       type: object
       additionalProperties: false
@@ -1504,6 +1545,11 @@ components:
         run: { type: string }
         expiresAt: { type: integer }
         serverNow: { type: integer }
+        build: { type: string }
+        sdkIdCommitment: { type: string }
+        sendNotBeforeAt: { type: integer }
+        installConfirmedAt: { type: integer }
+        installMediaSource: { type: string }
         partners:
           type: array
           items: { type: string, enum: [openai, reddit] }

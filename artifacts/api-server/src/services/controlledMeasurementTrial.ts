@@ -1,13 +1,17 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
 export const CONTROLLED_PROVIDER_ROUTE_REVIEWED = false;
+// A settling minimum is not install receipt or attribution proof.
+export const INSTALL_SETTLING_MS = 60_000;
 export const TRIAL_ROW = "user_srControlledAndroidTrialV2";
 export type Partner = "openai" | "reddit";
 export type Trial = {
   id: string; device: string; build: string; issuedAt: number; expiresAt: number;
   partners: Partner[]; revoked: boolean; choices?: { openai: boolean; reddit: boolean; at: number };
   owner?: string; session?: string; uid?: string; os?: string;
-  started?: boolean; registered?: number;
+  started?: boolean; startedAt?: number; sdkBoundAt?: number; registered?: number;
+  installConfirmation?: { sdkIdCommitment: string; mediaSource: "openai_int" | "reddit_int";
+    confirmedAt: number; basis: "operator_observed_appsflyer" };
   events: Array<{ id: string; name: "registration" | "sandbox_purchase"; at: number;
     partners: Partner[]; attempted: Partner[]; acknowledged: Partner[] }>;
 };
@@ -15,13 +19,19 @@ export type TrialStore = <T>(run: (box: { trial?: Trial }) => Promise<T>) => Pro
 export type TrialResult = {
   status: string; run?: string; expiresAt?: number; partners?: Partner[];
   serverNow?: number; devKey?: string; blockedPartners?: string[];
+  build?: string; sdkIdCommitment?: string; sendNotBeforeAt?: number;
+  installConfirmedAt?: number; installMediaSource?: string;
 };
+export type InstallConfirmation = { run: string; build: string; sdkIdCommitment: string;
+  mediaSource: "openai_int" | "reddit_int";
+  installSeenInAppsFlyer: boolean; attributionSeenInAppsFlyer: boolean };
 type Context = { deviceProof: string; build: string; owner: string | null; session: string | null };
 type Configuration = { reviewed: boolean; integrations: string[]; inventoryExpiresAt: number;
   allowanceExpiresAt: number; devKey?: string };
 export const deviceCommitment = (proof: string) =>
   createHash("sha256").update(`summitready:controlled-device-v2:${proof}`).digest("hex");
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+export const installCommitment = (uid: string) => hash(`summitready:controlled-install-v1:${uid}`);
 const target = { openai: "openai_int", reddit: "reddit_int" };
 const same = (a: string, b: string) => a.length === b.length &&
   timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -53,7 +63,59 @@ export function createControlledTrial(d: {
     return { devKey: c.devKey,
       blockedPartners: c.integrations.filter(id => !partners(t).some(p => target[p] === id)) };
   }
+  function installHold(t: Trial): string | null {
+    // Old persisted trials without the new clock anchors fail closed.
+    if (!t.uid || !bounded(t.startedAt ?? 0) || !bounded(t.sdkBoundAt ?? 0) ||
+        t.sdkBoundAt! < t.startedAt! || t.sdkBoundAt! > d.now())
+      return "install_clock_unavailable_reenroll_required";
+    if (d.now() < t.sdkBoundAt! + INSTALL_SETTLING_MS) return "install_processing_hold";
+    const c = t.installConfirmation;
+    if (!c || !bounded(c.confirmedAt) || c.basis !== "operator_observed_appsflyer" ||
+        c.sdkIdCommitment !== installCommitment(t.uid) ||
+        c.confirmedAt < t.sdkBoundAt! + INSTALL_SETTLING_MS || c.confirmedAt > d.now() ||
+        !partners(t).some(p => target[p] === c.mediaSource))
+      return "awaiting_operator_install_confirmation";
+    return null;
+  }
   return {
+    // Existing admin authorization is mandatory at the route. Do not expose the
+    // SDK ID, account/session, proof, dev key or enrollment commitment here.
+    async inspectInstall(): Promise<TrialResult> {
+      return d.store(async box => {
+        const t = box.trial;
+        if (!t || t.revoked || d.now() < t.issuedAt || d.now() >= t.expiresAt)
+          return { status: "no_active_trial" };
+        return { status: installHold(t) ?? "operator_install_confirmed_not_partner_receipt",
+          run: t.id, build: t.build, expiresAt: t.expiresAt, serverNow: d.now(),
+          sdkIdCommitment: t.uid ? installCommitment(t.uid) : undefined,
+          sendNotBeforeAt: t.sdkBoundAt ? t.sdkBoundAt + INSTALL_SETTLING_MS : undefined,
+          installConfirmedAt: t.installConfirmation?.confirmedAt,
+          installMediaSource: t.installConfirmation?.mediaSource };
+      });
+    },
+    async confirmInstall(input: InstallConfirmation): Promise<TrialResult> {
+      return d.store(async box => {
+        const t = box.trial;
+        if (!t || t.revoked || !t.uid || !bounded(t.startedAt ?? 0) || !bounded(t.sdkBoundAt ?? 0) ||
+            d.now() < t.issuedAt || d.now() >= t.expiresAt || !route(t) ||
+            input.run !== t.id || input.build !== t.build ||
+            input.installSeenInAppsFlyer !== true || input.attributionSeenInAppsFlyer !== true ||
+            input.sdkIdCommitment !== installCommitment(t.uid) ||
+            !partners(t).some(p => target[p] === input.mediaSource))
+          return { status: "install_confirmation_rejected" };
+        if (t.sdkBoundAt! < t.startedAt! || t.sdkBoundAt! > d.now() ||
+            d.now() < t.sdkBoundAt! + INSTALL_SETTLING_MS)
+          return { status: "install_processing_hold" };
+        if (t.installConfirmation && (t.installConfirmation.sdkIdCommitment !== input.sdkIdCommitment ||
+            t.installConfirmation.mediaSource !== input.mediaSource))
+          return { status: "install_confirmation_rejected" };
+        t.installConfirmation ??= { sdkIdCommitment: input.sdkIdCommitment, mediaSource: input.mediaSource,
+          confirmedAt: d.now(), basis: "operator_observed_appsflyer" };
+        // No dispatch, queue reservation, consent grant or expiry extension.
+        return { status: "operator_install_confirmed_not_partner_receipt", run: t.id,
+          installConfirmedAt: t.installConfirmation.confirmedAt };
+      });
+    },
     async approve(input: { id: string; device: string; build: string; minutes: number; partners: Partner[] }) {
       if (!/^[a-f0-9]{32}$/.test(input.id) || !/^[a-f0-9]{64}$/.test(input.device) ||
           !/^\d{1,9}$/.test(input.build) || !Number.isInteger(input.minutes) ||
@@ -100,6 +162,7 @@ export function createControlledTrial(d: {
           // Reserve BEFORE giving native startup permission. Lost responses
           // intentionally cannot retry or resume a previous native queue.
           t.started = true;
+          t.startedAt = d.now();
           return { ...status("start_authorized"), ...config };
         }
         if (!t.started || !c.owner || !c.session || !/^user_[A-Za-z0-9]+$/.test(c.owner))
@@ -119,6 +182,8 @@ export function createControlledTrial(d: {
           return status(t.registered ? "new_registration" : "returning_login_not_registration");
         }
         if (!t.owner || !t.uid || !t.os || !route(t)) return status("not_ready");
+        const hold = installHold(t);
+        if (hold) return status(hold);
         for (const e of t.events) {
           // Never re-date delayed notifications to evade AppsFlyer's cutoff.
           const now = new Date(d.now());
@@ -139,6 +204,7 @@ export function createControlledTrial(d: {
         const current = await d.store(async box => {
           const t = box.trial;
           return live(t, c) && !!t && t.id === r.t.id && !!route(t) &&
+            installHold(t) === null &&
             partners(t).includes(r.p) && t.events.some(e => e.id === r.e.id && e.attempted.includes(r.p));
         });
         if (!current || signal.aborted) { failed = true; continue; }
@@ -160,6 +226,7 @@ export function createControlledTrial(d: {
             !/^\d{1,2}(?:\.\d{1,2}){0,2}$/.test(os) || t.uid && t.uid !== uid)
           return { status: "not_authorized" };
         t.uid = uid; t.os = os;
+        t.sdkBoundAt ??= d.now(); // Repeated binding cannot advance/reset the hold.
         return { status: "sdk_id_bound_not_attribution_proof" };
       });
     },

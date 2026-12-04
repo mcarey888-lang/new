@@ -64,9 +64,33 @@ describe("actual local HTTP trial boundaries, synthetic state only", () => {
       .toBe("sdk_id_bound_not_attribution_proof");
     f.advance(100);
     expect((await call("bind", {}, true)).status).toBe("new_registration");
+    expect((await call("flush", {}, true)).status).toBe("install_processing_hold");
+    const confirm = async (body: unknown, admin = true) => post("/admin/controlled-measurement/install",
+      body, admin ? { "x-synthetic-admin": "yes" } : {});
+    expect((await confirm(f.confirmation(), false)).status).toBe(401);
+    expect((await (await confirm(f.confirmation())).json() as { status: string }).status).toBe("install_processing_hold");
+    f.advance(60_000);
+    expect((await call("flush", {}, true)).status).toBe("awaiting_operator_install_confirmation");
+    expect(f.send).not.toHaveBeenCalled();
+    expect((await confirm({ ...f.confirmation(), attributionSeenInAppsFlyer: false })).status).toBe(400);
+    expect((await (await confirm(f.confirmation())).json() as { status: string }).status)
+      .toBe("operator_install_confirmed_not_partner_receipt");
+    expect(f.send).not.toHaveBeenCalled();
     expect((await call("flush", {}, true)).status).toBe("mmp_http_ack_not_partner_receipt");
     await call("flush", {}, true);
     expect(f.send).toHaveBeenCalledTimes(1);
+  });
+  it("restricts install inspection to the administrator and rejects phone-side confirmation bypasses", async () => {
+    const { f, post } = await app(); await f.start(); await f.bind(false);
+    expect((await post("/controlled-measurement/trial",
+      { ...input, action: "confirm_install", ...f.confirmation() })).status).toBe(400);
+    const url = `http://127.0.0.1:${(server!.address() as { port: number }).port}/admin/controlled-measurement/install`;
+    expect((await fetch(url)).status).toBe(401);
+    const response = await fetch(url, { headers: { "x-synthetic-admin": "yes" } });
+    const value = await response.json() as { sdkIdCommitment: string; status: string };
+    expect(value.status).toBe("install_processing_hold");
+    expect(value.sdkIdCommitment).toBe(f.confirmation().sdkIdCommitment);
+    expect(JSON.stringify(value)).not.toContain("1234567890123-1234567");
   });
   it("rejects unauthenticated receipts and never auto-sends an authenticated sandbox receipt", async () => {
     const { f, post } = await app(); await f.start(); await f.bind();

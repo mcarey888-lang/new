@@ -63,6 +63,8 @@ export * from "./communityPostVisibilityInput";
 export * from "./communityPostVisibilityInputVisibility";
 export * from "./confirmRedditMeasurement200";
 export * from "./confirmRedditMeasurement200Status";
+export * from "./controlledInstallConfirmation";
+export * from "./controlledInstallConfirmationMediaSource";
 export * from "./controlledTrialApproval";
 export * from "./controlledTrialApprovalPartnersItem";
 export * from "./controlledTrialInput";

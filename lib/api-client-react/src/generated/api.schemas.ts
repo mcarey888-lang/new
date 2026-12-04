@@ -5,6 +5,26 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type ControlledInstallConfirmationMediaSource =
+  (typeof ControlledInstallConfirmationMediaSource)[keyof typeof ControlledInstallConfirmationMediaSource];
+
+export const ControlledInstallConfirmationMediaSource = {
+  openai_int: "openai_int",
+  reddit_int: "reddit_int",
+} as const;
+
+export interface ControlledInstallConfirmation {
+  /** @pattern ^[a-f0-9]{32}$ */
+  run: string;
+  /** @pattern ^\d{1,9}$ */
+  build: string;
+  /** @pattern ^[a-f0-9]{64}$ */
+  sdkIdCommitment: string;
+  mediaSource: ControlledInstallConfirmationMediaSource;
+  installSeenInAppsFlyer: true;
+  attributionSeenInAppsFlyer: true;
+}
+
 export type ControlledTrialInputAction =
   (typeof ControlledTrialInputAction)[keyof typeof ControlledTrialInputAction];
 
@@ -72,6 +92,11 @@ export interface ControlledTrialResult {
   run?: string;
   expiresAt?: number;
   serverNow?: number;
+  build?: string;
+  sdkIdCommitment?: string;
+  sendNotBeforeAt?: number;
+  installConfirmedAt?: number;
+  installMediaSource?: string;
   partners?: ControlledTrialResultPartnersItem[];
   devKey?: string;
   blockedPartners?: string[];
