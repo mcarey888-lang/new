@@ -1838,3 +1838,31 @@ mtime_ms = 1796347419500
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/7c017b90-2e6f-4ac8-8255-6b3593d999d8/bb8ffd48-836a-4594-8a89-b47716244520"
 storage_version_token = "1796347470602553"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "gcleJohL0BblRwGF6FHRR"
+uri = "file://generated-artifacts/controlled-install-gate/SummitReady-26829399-PRIVATE-INSTALL-GATE-REVIEW.zip"
+type = "unspecified"
+title = "SummitReady — private install-gate review"
+description = "Exact source delta, before/after files, 42 verified payload hashes, focused synthetic/local-HTTP receipts and operator/phone checklist. Candidate 26829399."
+logical_id = "c8bc08f1-73a1-452d-be61-9040064e2497"
+content_hash = "sha256:c2605126e2c9f93b9fab6a26fb9712696dc8b8fdbd3d91260fb03e7bee4d0191"
+size = 194402
+mtime_ms = 1796348565299
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/c8bc08f1-73a1-452d-be61-9040064e2497/73289e2b-4cee-4f50-8fc4-4734f47eea1c"
+storage_version_token = "1796348682039984"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "0qgpJqC-zkBt5lFQ_ihXe"
+uri = "file://generated-artifacts/controlled-install-gate/SummitReady-26829399-PRIVATE-ANDROID-BUILD-INPUT.zip"
+type = "unspecified"
+title = "SummitReady — complete private Android input"
+description = "728 source files, 745 verified payload hashes, complete lockfile and preserved native overlay applied once. No binary. Build remains blocked until provider credentials and receiving settings are verified."
+logical_id = "3738b46e-6702-4f1c-a65f-6bbbbeb7e55e"
+content_hash = "sha256:d98368ee4d3ed7766bd923e89bb792c6e5c1204d46fb178ada396756757ad687"
+size = 35297051
+mtime_ms = 1796348566495
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/3738b46e-6702-4f1c-a65f-6bbbbeb7e55e/60708be7-34fe-4425-8611-02413552299b"
+storage_version_token = "1796348682965617"
+content_type = "application/octet-stream"
