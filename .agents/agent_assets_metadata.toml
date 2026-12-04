@@ -1880,3 +1880,17 @@ mtime_ms = 1796404839387
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/972c8947-81d1-4b10-9614-b391ce2d2e18/aca20431-989b-4150-8184-2e7f5d91af18"
 storage_version_token = "1796404860649015"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "zTwN6L68H4ZSzdjnB7XDx"
+uri = "file://generated-artifacts/apple-renewed-review/SummitReady-b08a99a9-PRIVATE-IOS-APPLE-REVIEW.zip"
+type = "unspecified"
+title = "Private iOS Apple sign-in review — b08a99a9"
+description = "Exact before/after files and unified diff, pinned-SDK evidence, 66 passing focused tests, reproduction failures, typecheck, source comparison and phone checklist. No new native build."
+logical_id = "ab42c59b-a675-42a5-84c8-a329ba8e3de3"
+content_hash = "sha256:d810614bab9bc61437a020e14704dcc5dc15fb9c095f651bbf046e1c81ffe158"
+size = 67453
+mtime_ms = 1796410026759
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/ab42c59b-a675-42a5-84c8-a329ba8e3de3/4c002d49-1225-4517-8fdd-1934684c1afa"
+storage_version_token = "1796410043160882"
+content_type = "application/octet-stream"
