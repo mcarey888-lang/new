@@ -1866,3 +1866,17 @@ mtime_ms = 1796348566495
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/3738b46e-6702-4f1c-a65f-6bbbbeb7e55e/60708be7-34fe-4425-8611-02413552299b"
 storage_version_token = "1796348682965617"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "c0eF_ajGqcgNcXvYgv2Tq"
+uri = "file://generated-artifacts/controlled-retention-review/SummitReady-78073016-PRIVATE-CONTROLLED-RETENTION-REVIEW.zip"
+type = "unspecified"
+title = "Private controlled-test cleanup and erasure review"
+description = "Exact source before/after and unified diff, commit/tree identity, 31 verified payload hashes, 114 focused test results and the unapplied production database review plan. No mobile changes or build."
+logical_id = "972c8947-81d1-4b10-9614-b391ce2d2e18"
+content_hash = "sha256:530498a27fbf44a0d6623346d3785c15efe0b6f028df0df5188b000b0011f49e"
+size = 86931
+mtime_ms = 1796404839387
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/972c8947-81d1-4b10-9614-b391ce2d2e18/aca20431-989b-4150-8184-2e7f5d91af18"
+storage_version_token = "1796404860649015"
+content_type = "application/octet-stream"
