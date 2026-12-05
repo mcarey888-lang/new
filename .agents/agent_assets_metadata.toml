@@ -1894,3 +1894,17 @@ mtime_ms = 1796410026759
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/ab42c59b-a675-42a5-84c8-a329ba8e3de3/4c002d49-1225-4517-8fdd-1934684c1afa"
 storage_version_token = "1796410043160882"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "tvoUf_hvF0hE0xZNvkYMf"
+uri = "file://generated-artifacts/server-rollout-review/SummitReady-3aff99ce-PRIVATE-BUILD105-SERVER-REVIEW.zip"
+type = "unspecified"
+title = "Build105 — private server and database review"
+description = "Isolated server candidate 3aff99ce; exact diffs and hashes, 114 passing checks, tracking-only Publish preview, and rollout checklist. Not deployed; no provider events."
+logical_id = "d9cb8943-333a-468a-b3c3-92e00f10e4c5"
+content_hash = "sha256:6ed03a313f8285f21c6afc3ca6bf503dcd7cf1ebcd988205c44ac56ff4ebe106"
+size = 217529
+mtime_ms = 1796465546007
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/d9cb8943-333a-468a-b3c3-92e00f10e4c5/e540a857-2f95-4c7b-9c52-19a6e2cb3715"
+storage_version_token = "1796465566123694"
+content_type = "application/octet-stream"
