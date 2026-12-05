@@ -12,6 +12,13 @@ const configKeys = ["OPENAI_ADS_PIXEL_ID", "OPENAI_ADS_CAPI_KEY",
   "OPENAI_ADS_RC_WEBHOOK_AUTH", "OPENAI_ADS_RC_APP_ID", "OPENAI_ADS_PRODUCTS"] as const;
 export function measurementConfiguration(env: NodeJS.ProcessEnv = process.env) {
   return {
+    // Read only after the existing admin guard. Never include credential material.
+    appsFlyerCredentials: {
+      APPSFLYER_DEV_KEY: !!env.APPSFLYER_DEV_KEY,
+      APPSFLYER_S2S_KEY: !!env.APPSFLYER_S2S_KEY,
+      APPSFLYER_RC_WEBHOOK_AUTH: !!env.APPSFLYER_RC_WEBHOOK_AUTH,
+      receiptAuthorizationMinimumLengthMet: (env.APPSFLYER_RC_WEBHOOK_AUTH?.length ?? 0) >= 32,
+    },
     transmissionSourceLockOff: !OPENAI_MEASUREMENT_RELEASE_VERIFIED,
     configured: Object.fromEntries(configKeys.map(key => [key, !!env[key]?.trim()])),
     webhookAuthorizationValidLength: (env.OPENAI_ADS_RC_WEBHOOK_AUTH?.length ?? 0) >= 32,
