@@ -21,8 +21,13 @@ describe("Legacy presentation integration contracts (not physical layout accepta
     expect(parts).toContain("onError={() => setFailed(true)}");
     expect(parts).toContain("colors={t.photoScrim}");
     const screen = read("components/legacy/LegacyDashboard.tsx");
-    expect(screen).toContain("color: t.onPhoto");
-    expect(screen).toContain("textShadowRadius");
+    expect(screen).toContain("<MountainCard");
+    expect(screen).toContain("imageUri={legacyMountainImageUri(p)}");
+    const sharedCard = read("components/mountain/MountainCard.tsx");
+    expect(sharedCard).toContain("backgroundColor: LEGACY_PROFILE.photoLabelSurface");
+    expect(sharedCard).toContain("color: BASECAMP.text");
+    expect(sharedCard).toContain("onError={() => setFailed(true)}");
+    expect(sharedCard).toContain('accessibilityLabel="Mountain artwork not available"');
   });
   it("retains privacy and all main view modes while making long help expandable", () => {
     const screen = read("app/mountain-legacy.tsx");

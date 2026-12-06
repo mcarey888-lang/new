@@ -53,6 +53,9 @@ vi.mock("@workspace/api-client-react", () => ({
   },
 }));
 import { useMountainLegacy } from "../hooks/useMountainLegacy";
+import { useCollectedSummits } from "../hooks/useCollectedSummits";
+import { newMountainVisit } from "./legacyMountainIntegration";
+vi.mock("@/utils/legacyMountainIntegration", () => import("./legacyMountainIntegration"));
 import { legacyOutingSchema } from "@workspace/mountain-legacy";
 let current: ReturnType<typeof useMountainLegacy>;
 let tree: ReactTestRenderer | undefined;
@@ -75,6 +78,29 @@ afterEach(async () => {
 });
 async function mount() { await act(async () => { tree = create(<Harness />); }); await settle(); }
 describe("actual Mountain Legacy hook orchestration with isolated adapters", () => {
+  it("indexes canonical pending visits after an offline remount without leaking them across owners", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    f.offline = true;
+    await mount();
+    const visit = newMountainVisit({ ...outing.peaks[0], id }, "pending-visit", outing.createdAt);
+    await act(async () => { await current.save(visit); }); await settle();
+    await act(async () => tree!.unmount());
+    let index!: ReturnType<typeof useCollectedSummits>;
+    function Index() { index = useCollectedSummits(); return null; }
+    await act(async () => { tree = create(<Index />); }); await settle();
+    expect(index.counts.get(id)).toBe(1);
+    expect(index.ownerId).toBe("alice");
+    f.owner = "bob";
+    await act(async () => tree!.update(<Index />)); await settle();
+    expect(index.counts.size).toBe(0);
+    f.owner = "alice";
+    await act(async () => tree!.update(<Index />)); await settle();
+    expect(index.counts.get(id)).toBe(1);
+    f.owner = null;
+    await act(async () => tree!.update(<Index />)); await settle();
+    expect(index.counts.size).toBe(0);
+    expect(index.ownerId).toBeNull();
+  });
   it("saves offline, survives a hook remount and retries idempotently on foreground", async () => {
     f.offline = true;
     await mount();

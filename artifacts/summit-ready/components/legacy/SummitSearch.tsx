@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Check, Search } from "lucide-react-native";
+import { Check, Info, Search } from "lucide-react-native";
+import { router } from "expo-router";
+import { legacyMountainImageUri, legacyMountainTarget } from "@/utils/legacyMountainIntegration";
+import { MountainThumbnail } from "../mountain/MountainCard";
 import { useSearchLegacySummits, getSearchLegacySummitsQueryKey } from "@workspace/api-client-react";
 import { normalisePeakId, type LegacyPeak } from "@workspace/mountain-legacy";
 import { SP, TYPE } from "@/constants/tokens";
@@ -81,20 +84,29 @@ export function SummitSearch({
             const id = normalisePeakId(p.id);
             const on = selectedIds.has(id);
             const have = collectedIds.has(id);
+            const target = legacyMountainTarget(p);
             return (
-              <Pressable key={id} onPress={() => { if (!disabled) onToggle(p); }} disabled={disabled} testID={`${testID}-peak-${id}`}
+              <View key={id} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <Pressable onPress={() => { if (!disabled) onToggle(p); }} disabled={disabled} testID={`${testID}-peak-${id}`}
                 accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled }}
                 accessibilityLabel={`${p.name}${p.elevationM !== null ? `, ${Math.round(p.elevationM)} metres` : ""}${have ? ", already in your legacy" : ""}`}
-                style={[s.row, on && s.rowOn]}>
+                style={[s.row, on && s.rowOn, { flex: 1 }]}>
+                <MountainThumbnail name={p.name} imageUri={legacyMountainImageUri(p)} />
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={s.name} numberOfLines={1}>{p.name}</Text>
+                  <Text style={s.name} numberOfLines={2}>{p.name}</Text>
                   <Text style={s.meta} numberOfLines={1}>
                     {[p.elevationM !== null ? formatMetres(p.elevationM) : null, p.region, p.country].filter(Boolean).join(" · ") || "Location not recorded"}
                   </Text>
+                  {have ? <View accessible accessibilityLabel="In your personal summit history; not GPS verification" style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><Check size={12} color={t.verified} /><Text style={[s.have, { color: t.verified }]}>Visited before</Text></View> : null}
                 </View>
-                {have ? <Text style={s.have}>Visited before</Text> : null}
                 <View style={[s.box, on && s.boxOn]}>{on ? <Check size={13} color={t.accentInk} strokeWidth={3} /> : null}</View>
               </Pressable>
+              {target ? <Pressable accessibilityRole="button" accessibilityLabel={`View ${p.name} mountain details`}
+                testID={`${testID}-details-${id}`} disabled={disabled} onPress={() => router.push(target)}
+                style={{ minWidth: 44, minHeight: 52, justifyContent: "center", alignItems: "center" }}>
+                <Info size={19} color={t.accentText} />
+              </Pressable> : null}
+              </View>
             );
           })}
           {search.data?.truncated ? <Text style={s.helper}>Showing the first results. Refine the name to narrow down.</Text> : null}

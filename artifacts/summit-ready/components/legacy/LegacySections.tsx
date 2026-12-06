@@ -15,6 +15,7 @@ import { COARSE_REGIONS, formatMetres, legacyLeaderboardKey, parseBoardPrefs, ty
 import { Chip, Disclosure, Field, LButton, Notice, Panel, Segmented, SkeletonBlock, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
 import { SummitSearch } from "./SummitSearch";
 import { legacyMapHtml, mappablePeaks } from "./legacyMapHtml";
+import { SummitStatus } from "../mountain/MountainCard";
 
 /* ── Quick Add ─────────────────────────────────────────────────────────── */
 export function QuickAdd({
@@ -82,7 +83,7 @@ export function LegacyMap({ peaks, onOpen }: { peaks: Array<LegacyPeak & { ascen
   const t = useLegacyTheme();
   const q = useMemo(() => makeQ(t), [t]);
   const pins = useMemo(() => mappablePeaks(peaks), [peaks]);
-  const html = useMemo(() => legacyMapHtml(pins, t.accent), [pins, t.accent]);
+  const html = useMemo(() => legacyMapHtml(pins, t.verified), [pins, t.verified]);
   const [failed, setFailed] = useState(false);
   const iframe = useRef<HTMLIFrameElement | null>(null);
   useEffect(() => {
@@ -119,12 +120,13 @@ export function LegacyMap({ peaks, onOpen }: { peaks: Array<LegacyPeak & { ascen
         )}
       </View>
       <Text style={q.helper}>{pins.length} of {peaks.length} summits shown. Your location is not used.</Text>
-      <Disclosure label="Map information">Summit positions come from the catalogue. Map data © OpenStreetMap contributors. Tap a pin or summit name to see your visits; “Maps” opens another app.</Disclosure>
+       <Disclosure label="Map information">Summit positions come from the catalogue. Map data © OpenStreetMap contributors. Pins and names open mountain details and your private history; “Maps” opens another app.</Disclosure>
       {pins.map(p => (
         <View key={p.id} style={[q.pinRow, { borderColor: t.border }]}>
           <Pressable onPress={() => onOpen(p.id)} style={{ flex: 1, minHeight: 48, justifyContent: "center" }}
-            accessibilityRole="button" accessibilityLabel={`View ${p.name} visits`} testID={`legacy-map-summit-${p.id}`}>
+            accessibilityRole="button" accessibilityLabel={`View ${p.name} mountain details and private history`} testID={`legacy-map-summit-${p.id}`}>
             <Text style={q.title}>{p.name}</Text>
+            <SummitStatus visits={p.ascents} />
           </Pressable>
           <LButton compact variant="quiet" label="Maps" icon={<ExternalLink size={14} color={t.textMuted} />}
             onPress={() => openMapPin(p.latitude, p.longitude, p.name)} testID={`legacy-map-external-${p.id}`} />

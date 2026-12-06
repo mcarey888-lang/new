@@ -16,10 +16,12 @@ function confirm(title: string, body: string, action: string, run: () => void, d
 }
 
 export function SummitDetail({
-  peak, outings, gps, onEdit, onRemove, onMerge, onLinkGps, outingId,
+  peak, outings, gps, onEdit, onRemove, onMerge, onLinkGps, outingId, embedded = false,
 }: {
   /** When viewing one (possibly multi-peak) outing, show only that outing's visits. */
   outingId?: string | null;
+  /** Existing mountain page supplies its identity/artwork; history is not another detail page. */
+  embedded?: boolean;
   peak: LegacyPeak & { ascents: number };
   outings: LegacyOuting[];
   gps: GpsLegacyOuting[];
@@ -40,15 +42,17 @@ export function SummitDetail({
 
   return (
     <View style={{ gap: SP.lg }} testID="legacy-summit-detail">
-      <PeakArt name={peak.name} height={200} />
+      {!embedded ? <><PeakArt name={peak.name} height={200} />
       <View>
         <Text style={d.name}>{peak.name}</Text>
         <Text style={d.meta}>{[peak.elevationM !== null ? formatMetres(peak.elevationM) : "Height not recorded", peak.region, peak.country].filter(Boolean).join(" · ")}</Text>
         <Text style={d.count}>{peak.ascents} {peak.ascents === 1 ? "ascent" : "ascents"} in your legacy</Text>
-      </View>
+      </View></> : null}
       {error ? <Notice tone="error" text={error} /> : null}
       {visits.map(v => {
         const outing = v.source === "manual" || byId.has(v.outingId) ? byId.get(v.outingId) : undefined;
+        const recorded = v.linkedGpsId ? gpsById.get(v.linkedGpsId) : undefined;
+        const distanceKm = recorded?.distanceKm ?? outing?.distanceKm;
         const dupes = outing ? potentialLegacyDuplicates(outing, outings, gps).filter(x => !(x.source === "gps" && outing.linkedGpsId === x.id)) : [];
         return (
           <Panel key={v.key}>
@@ -58,7 +62,7 @@ export function SummitDetail({
                 <Text style={d.source}>{v.source === "gps" ? "GPS hike" : v.source === "history" ? "Hike history" : "Self-reported"}</Text>
               </View>
               {v.route ? <Text style={d.body}>{v.route}</Text> : null}
-              <Text style={d.metaSmall}>{v.gain}{outing?.distanceKm != null ? ` · ${outing.distanceKm} km` : ""}</Text>
+              <Text style={d.metaSmall}>{v.peaks.length > 1 ? "Whole outing ascent: " : ""}{v.gain}{distanceKm != null ? ` · ${distanceKm} km for the outing` : ""}</Text>
               {v.peaks.length > 1 ? <Text style={d.metaSmall}>Summits on this outing: {v.peaks.map(p => p.name).join(", ")}</Text> : null}
               {v.source === "gps" && v.selfReportedPeaks ? <Text style={d.metaSmall}>The hike was GPS recorded. The summits are your own record, not verified by GPS.</Text> : null}
               {v.notes ? <Text style={d.notes}>{v.notes}</Text> : null}
@@ -71,7 +75,9 @@ export function SummitDetail({
                 <View style={d.actions}>
                   <LButton compact variant="secondary" label="Edit" icon={<Pencil size={13} color={t.textStrong} />} onPress={() => onEdit(outing)} />
                   <LButton compact variant="quiet" label="Delete" icon={<Trash2 size={13} color={t.textMuted} />}
-                    onPress={() => confirm("Delete this ascent?", "It is removed from your legacy. Other ascents are untouched.", "Delete", run(() => onRemove(outing.id)), true)} />
+                    onPress={() => confirm("Delete this saved outing?",
+                      `Removes this outing's ${outing.peaks.length === 1 ? "summit visit" : `${outing.peaks.length} summit visits`}, memories and saved gain from your legacy. Other outings${outing.linkedGpsId ? " and the original GPS recording" : ""} are untouched.`,
+                      "Delete", run(() => onRemove(outing.id)), true)} />
                 </View>
               ) : null}
               {dupes.map(dup => dup.source === "manual" ? (

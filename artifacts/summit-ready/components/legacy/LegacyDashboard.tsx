@@ -10,6 +10,8 @@ import {
 } from "./legacyModel";
 import { Disclosure, EmptyState, LButton, Notice, Panel, PeakArt, Pill, Segmented, useLegacyTheme } from "./LegacyParts";
 import { LegacyMap } from "./LegacySections";
+import { MountainCard } from "../mountain/MountainCard";
+import { legacyMountainImageUri } from "@/utils/legacyMountainIntegration";
 
 export type LegacyView = "gallery" | "map" | "timeline" | "list";
 type Legacy = ReturnType<typeof useMountainLegacy>;
@@ -83,13 +85,9 @@ export function LegacyDashboard({ legacy, shownPeaks, timeline, view, setView, f
       title="Your mountain history starts here" body="Add the summits you remember. Dates and ascent are optional." />
       : !shownPeaks.length ? <Notice text="No summits match these filters." />
       : view === "gallery" ? <View style={s.grid} testID="legacy-gallery">
-        {shownPeaks.map(p => <Pressable key={p.id} style={s.cell} onPress={() => onDetail(normalisePeakId(p.id))}
-          accessibilityRole="button" accessibilityLabel={`${p.name}, ${p.ascents} summit visits`} testID={`legacy-peak-${normalisePeakId(p.id)}`}>
-          <PeakArt name={p.name} height={150} /><View style={s.cellText}>
-            <Text style={s.photoName} numberOfLines={2}>{p.name}</Text>
-            <Text style={s.photoMeta}>{formatMetres(p.elevationM)}{p.ascents > 1 ? ` · ×${p.ascents}` : ""}</Text>
-          </View>
-        </Pressable>)}
+        {shownPeaks.map(p => <MountainCard key={p.id} name={p.name} elevationM={p.elevationM}
+          imageUri={legacyMountainImageUri(p)} visits={p.ascents} style={[s.cell, { height: 230 }]}
+          onPress={() => onDetail(normalisePeakId(p.id))} testID={`legacy-peak-${normalisePeakId(p.id)}`} />)}
       </View>
       : view === "map" ? <LegacyMap peaks={shownPeaks} onOpen={onDetail} />
       : view === "list" ? <View testID="legacy-personal-list">

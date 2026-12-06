@@ -33,7 +33,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@clerk/expo";
 import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
-import { AlertCircle, Flag, Info, MapPin, Mountain as MountainIcon, Route as RouteIcon } from "lucide-react-native";
+import { AlertCircle, Info, MapPin, Mountain as MountainIcon, Route as RouteIcon } from "lucide-react-native";
 import { BASECAMP, EXPLORE, SP, TYPE } from "@/constants/tokens";
 import {
   SRButton, SREmptyState, SREyebrow, SRHeroFrame, SRPanel, SRScreenHeader, SRSectionHeader, SRSegmented,
@@ -58,6 +58,8 @@ import { saveCanonicalRouteHandoff } from "@/utils/canonicalRouteHandoff";
 import { openRouteStartDirections } from "@/utils/openMaps";
 import { ActionGrid, ActionTile, TrackChoices } from "@/components/mountain/HubActions";
 import { ParkingSection } from "@/components/mountain/ParkingSection";
+import { MountainLegacyPanel } from "@/components/mountain/MountainLegacyPanel";
+import { peakFromMountainLookup } from "@/utils/legacyMountainIntegration";
 import type { AccessState, SuggestionState } from "@/components/mountain/ParkingSection";
 import {
   AboutSection, KeyFacts, SafetySection, known,
@@ -97,8 +99,8 @@ export default function MountainDetailScreen() {
   const getTokenRef = useRef(getToken);
   getTokenRef.current = getToken;
 
-  const { name, region, country, catalogueId, discoveryId } = useLocalSearchParams<{
-    name?: string; region?: string; country?: string; catalogueId?: string; discoveryId?: string;
+  const { name, region, country, catalogueId, discoveryId, legacyOutingId } = useLocalSearchParams<{
+    name?: string; region?: string; country?: string; catalogueId?: string; discoveryId?: string; legacyOutingId?: string;
   }>();
 
   const [lookup, setLookup] = useState<MountainLookupResponse | null>(null);
@@ -209,6 +211,7 @@ export default function MountainDetailScreen() {
   const canonicalMountainId = lookup?.source === "canonical"
     ? lookup.canonicalIdentity?.id
     : null;
+  const legacyPeak = useMemo(() => peakFromMountainLookup(lookup), [lookup]);
 
   // Reuse the existing summit guide description. It is narrative context,
   // not evidence of a verified route, start point or parking location.
@@ -699,15 +702,10 @@ export default function MountainDetailScreen() {
           />
         ) : null}
 
-        {canonicalMountainId ? (
+        {legacyPeak ? (
           <View style={[styles.gutter, { marginTop: SP.md }]}>
-            <SRButton
-              label="Mark as summited"
-              variant="secondary"
-              icon={<Flag size={15} color={BASECAMP.textStrong} />}
-              accessibilityHint="Adds this mountain to your Mountain Legacy"
-              onPress={() => router.push({ pathname: "/mountain-legacy" as any, params: { summitId: canonicalMountainId, name: mountain.name } })}
-            />
+            <MountainLegacyPanel key={`${userId ?? "signed-out"}:${legacyPeak.id}`}
+              peak={legacyPeak} initialOutingId={legacyOutingId} />
           </View>
         ) : null}
 

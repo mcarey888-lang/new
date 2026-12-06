@@ -25,8 +25,8 @@ vi.mock("expo-image", () => ({ Image: ({ source, style, contentFit }: any) =>
     objectFit: contentFit ?? "cover", ...(Array.isArray(style) ? Object.assign({}, ...style) : style) }} /> }));
 vi.mock("expo-linear-gradient", async () => {
   const { StyleSheet, View } = await import("react-native-web");
-  return { LinearGradient: ({ colors, locations, style, children }: any) =>
-    <View style={[StyleSheet.flatten(style), { backgroundImage: `linear-gradient(to bottom,${colors.map((c: string, i: number) =>
+  return { LinearGradient: ({ colors, locations, style, children, ...props }: any) =>
+    <View {...props} style={[StyleSheet.flatten(style), { backgroundImage: `linear-gradient(to bottom,${colors.map((c: string, i: number) =>
       `${c}${locations ? ` ${locations[i] * 100}%` : ""}`).join(",")})` } as any]}>{children}</View> };
 });
 vi.mock("react-native-svg", () => {
@@ -46,7 +46,7 @@ vi.mock("react-native-reanimated", async () => {
 vi.mock("expo-router", () => ({ router: { push: vi.fn(), back: vi.fn() }, useLocalSearchParams: () => ({}) }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 20, bottom: 20 }) }));
 vi.mock("@clerk/expo", () => ({
-  useAuth: () => ({ userId: "ISOLATED-SYNTHETIC-NOT-A-CLERK-ACCOUNT", isSignedIn: true }),
+  useAuth: () => ({ userId: "ISOLATED-SYNTHETIC-NOT-A-CLERK-ACCOUNT", isSignedIn: true, isLoaded: true }),
   useUser: () => ({ user: null }),
 }));
 vi.mock("@workspace/api-client-react", () => ({
@@ -58,6 +58,14 @@ vi.mock("@/hooks/useMountainLegacy", () => ({ useMountainLegacy: () => f.legacy 
 vi.mock("@/hooks/useLegacyExitGuard", () => ({ useLegacyExitGuard: () => ({ requestLeave: (leave: () => void) => leave() }) }));
 vi.mock("@/context/AppContext", () => ({ useApp: () => ({ shellMode: "expedition", activeExpedition: null }) }));
 vi.mock("@/utils/navigationTargets", async () => import("../utils/navigationTargets"));
+vi.mock("@/utils/legacyMountainIntegration", async () => ({
+  ...await import("../utils/legacyMountainIntegration"),
+  legacyMountainImageUri: () => f.backdrop || undefined,
+}));
+vi.mock("@/components/MountainArtworkImage", async () => ({
+  MountainArtworkImage: (await import("expo-image")).Image,
+}));
+vi.mock("expo-crypto", () => ({ randomUUID: () => "33333333-3333-4333-8333-333333333333" }));
 vi.mock("@/utils/mountainImage", () => ({
   hasApprovedMountainImage: () => true, mountainImageUri: () => f.backdrop,
 }));
@@ -75,6 +83,7 @@ import { AppRegistry, View } from "react-native";
 import { legacyProfile } from "../utils/legacyProfile";
 import { LegacyProfileCard } from "../components/legacy/LegacyProfileCard";
 import MountainLegacyScreen from "../app/mountain-legacy";
+import { MountainLegacyPanel, QuickMountainVisitContent } from "../components/mountain/MountainLegacyPanel";
 
 const output = new URL("../../../generated-artifacts/mountain-legacy/", import.meta.url);
 const asset = (path: string, mime: string) => `data:${mime};base64,${readFileSync(new URL(path, import.meta.url)).toString("base64")}`;
@@ -113,10 +122,25 @@ function render(name: string, component: React.ReactElement) {
   Gallery background is a synthetic contrast target, not summit photography.</aside>${body}</body></html>`;
   expect(html).not.toMatch(/<(script|iframe)\b/);
   expect(html).not.toMatch(/(?:src|href)="https?:/);
-  writeFileSync(new URL(`ux-${name}.html`, output), html);
+  writeFileSync(new URL(`unified-${name}.html`, output), html);
   return html;
 }
 describe("isolated static presentation exports (not live application tests)", () => {
+  it("renders the real shared private-history panel and quick-save presentation with synthetic state", () => {
+    const p = { ...peaks[0], id: "11111111-1111-4111-8111-111111111111" };
+    const owned = [{ ...outings[0], peaks: [p] }];
+    f.width = 390;
+    f.legacy = { ready: true, stats: legacyProfile(owned, []).stats, outings: owned, gps: [],
+      badges: [], syncStatus: "synced", error: null, photoUri: () => null };
+    expect(render("mountain-private-history", <View style={{ padding: 16 }}><MountainLegacyPanel peak={p} /></View>))
+      .toContain("Summited");
+    f.legacy = { ...f.legacy, stats: legacyProfile([], []).stats, outings: [] };
+    expect(render("mountain-first-visit", <View style={{ padding: 16 }}><MountainLegacyPanel peak={p} /></View>))
+      .toContain("I&#x27;ve climbed this mountain");
+    expect(render("mountain-save-content", <View style={{ padding: 16 }}>
+      <QuickMountainVisitContent peak={p} saving={false} error={null} onConfirm={() => {}} onDetails={() => {}} />
+    </View>)).toContain("date and ascent unknown");
+  });
   it("renders actual Profile card populated, empty and unavailable", () => {
     for (const [name, p] of [["profile-populated", profile], ["profile-empty", legacyProfile([], [])],
       ["profile-unavailable", null]] as const) {

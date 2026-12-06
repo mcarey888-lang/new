@@ -33,6 +33,7 @@ import { LegacyCollections, LegacyDashboard, type LegacyView } from "@/component
 import { useLegacyExitGuard } from "@/hooks/useLegacyExitGuard";
 import { useApp } from "@/context/AppContext";
 import { primaryTabTarget } from "@/utils/navigationTargets";
+import { legacyMountainTarget } from "@/utils/legacyMountainIntegration";
 
 type Mode =
   | { kind: "home" }
@@ -70,10 +71,23 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
   const [mode, setMode] = useState<Mode>(action === "quick" ? { kind: "quick" } : { kind: "home" });
   const [view, setView] = useState<LegacyView>("gallery");
   const [dirty, setDirty] = useState(false);
+  const [mountainLinkError, setMountainLinkError] = useState<string | null>(null);
   const changeMode = (next: Mode) => { setDirty(false); setMode(next); };
   const { requestLeave } = useLegacyExitGuard(dirty, mode.kind !== "home", () => changeMode({ kind: "home" }));
   useEffect(() => { if (action === "quick") { setDirty(false); setMode({ kind: "quick" }); } }, [action]);
   const [filters, setFilters] = useState<PeakFilters>(EMPTY_FILTERS);
+  const openSharedMountain = (id: string, outingId?: string) => {
+    const peak = legacy.stats.peaks.find(p => normalisePeakId(p.id) === normalisePeakId(id));
+    const target = peak && legacyMountainTarget(peak);
+    if (target) {
+      setMountainLinkError(null);
+      router.push({ ...target, params: { ...target.params, ...(outingId ? { legacyOutingId: outingId } : {}) } });
+    } else if (outingId) {
+      changeMode({ kind: "detail", peakId: normalisePeakId(id), outingId });
+    } else {
+      setMountainLinkError("This older entry has no verified mountain link. Your outing history is still available in History.");
+    }
+  };
   const t = useLegacyTheme();
   const s = useMemo(() => makeStyles(t), [t]);
 
@@ -122,7 +136,7 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
     const badges = badgesEarnedBy(legacy.outings, [outing], legacy.gps);
     await legacy.save(outing);
     if (!stillOwner()) return;
-    changeMode(isNew ? { kind: "celebrate", peaks: outing.peaks, badges, photo: outing.photos[0] ?? null } : { kind: "detail", peakId: normalisePeakId(outing.peaks[0].id) });
+    changeMode(isNew ? { kind: "celebrate", peaks: outing.peaks, badges, photo: outing.photos[0] ?? null } : { kind: "detail", peakId: normalisePeakId(outing.peaks[0].id), outingId: outing.id });
   }
   async function saveMany(outings: LegacyOuting[]) {
     const badges = badgesEarnedBy(legacy.outings, outings, legacy.gps);
@@ -155,7 +169,7 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
     body = <Celebration peaks={mode.peaks} badges={mode.badges} totalSummits={legacy.stats.uniqueSummits} photo={mode.photo} onDone={() => changeMode({ kind: "home" })} />;
   } else if (mode.kind === "detail") {
     const peak = legacy.stats.peaks.find(p => normalisePeakId(p.id) === mode.peakId);
-    body = peak ? <SummitDetail peak={peak} outingId={mode.outingId} outings={legacy.outings} gps={legacy.gps}
+    body = peak ? <SummitDetail embedded peak={peak} outingId={mode.outingId} outings={legacy.outings} gps={legacy.gps}
       onEdit={o => changeMode({ kind: "log", outing: o })} onRemove={legacy.remove} onMerge={legacy.merge} onLinkGps={legacy.linkGps} />
       : <EmptyState title="This summit is no longer in your legacy" action="Back" onAction={() => setMode({ kind: "home" })} />;
   } else if (mode.kind === "collections") {
@@ -170,6 +184,7 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
     </View>;
   } else {
     body = <View style={{ gap: SP.md }}>
+      {mountainLinkError ? <Text accessibilityRole="alert" style={{ color: t.warning }}>{mountainLinkError}</Text> : null}
       {legacy.conflicts.length ? <ConflictResolver conflicts={legacy.conflicts} onResolve={legacy.resolveConflict} /> : null}
       <LegacyDashboard legacy={legacy} shownPeaks={shownPeaks} timeline={timeline} view={view} setView={setView}
         filtersActive={!!(filters.country || filters.region || filters.minElevation !== null || filters.year)}
@@ -177,8 +192,8 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
         onAdd={() => changeMode({ kind: "quick" })} onCollections={() => changeMode({ kind: "collections" })}
         onAwards={() => router.push({ pathname: primaryTabTarget("you", shellMode, activeExpedition?.id) as never, params: { scrollTo: "achievements" } })}
         onLeaderboards={() => changeMode({ kind: "leaderboards" })}
-        onDetail={id => changeMode({ kind: "detail", peakId: normalisePeakId(id) })}
-        onOuting={a => changeMode({ kind: "detail", peakId: normalisePeakId(a.peaks[0].id), outingId: a.outingId })} />
+        onDetail={id => openSharedMountain(id)}
+        onOuting={a => openSharedMountain(a.peaks[0].id, a.outingId)} />
     </View>;
   }
 

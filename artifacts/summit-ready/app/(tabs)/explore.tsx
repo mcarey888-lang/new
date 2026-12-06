@@ -39,6 +39,24 @@ import {
 } from "@/utils/exploreFilters";
 import type { NearbyHill } from "@/context/AppContext";
 import { personalHillCoverKey, readPersonalHillCover } from "@/utils/personalHillCover";
+import { MountainCard, SummitStatus } from "@/components/mountain/MountainCard";
+import { useCollectedSummits } from "@/hooks/useCollectedSummits";
+import { canonicalSummitId } from "@/utils/legacyMountainIntegration";
+
+type SummitCounts = ReadonlyMap<string, number>;
+
+/** Curated trails match only by their explicit catalogue mountain id. */
+function trailVisits(trail: Trail, counts: SummitCounts): number {
+  const id = canonicalSummitId(trail.catalogueMountainId);
+  return id ? counts.get(id) ?? 0 : 0;
+}
+
+/** Only verified catalogue mountains carry a collected status. */
+function discoveryVisits(item: DiscoveryItem, counts: SummitCounts): number {
+  if (item.source !== "catalogue" || item.verificationStatus !== "verified") return 0;
+  const id = canonicalSummitId(item.id);
+  return id ? counts.get(id) ?? 0 : 0;
+}
 
 const API_BASE = process.env.EXPO_PUBLIC_DOMAIN
   ? `https://${process.env.EXPO_PUBLIC_DOMAIN}/api`
@@ -133,59 +151,48 @@ function Fallback() {
   );
 }
 
-function FeaturedCard({ trail }: { trail: Trail }) {
-  const [failed, setFailed] = useState(false);
-
+function FeaturedCard({ trail, visits }: { trail: Trail; visits: number }) {
   return (
-    <Pressable
+    <MountainCard
+      name={trail.name}
+      subtitle={trail.location}
+      imageUri={imageUri(trail, 520, 480)}
+      visits={visits}
+      routeContext
       onPress={() => openMountain(trail)}
-      accessibilityRole="button"
       accessibilityLabel={`${trail.name}, ${trail.location}. ${trail.elevationGain} metres of ascent. ${trail.difficulty}.`}
       style={styles.featured}
-    >
-      {failed
-        ? <Fallback />
-        : <Image source={{ uri: imageUri(trail, 520, 480) }} style={StyleSheet.absoluteFill}
-                 onError={() => setFailed(true)} accessible={false} />}
-      <LinearGradient
-        colors={["rgba(5,9,11,0)", "rgba(5,9,11,0)", "rgba(5,9,11,0.88)", "#05090B"]}
-        locations={[0, 0.4, 0.85, 1]}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
-      <View style={styles.featuredBody}>
+      eyebrow={
         <View style={styles.featuredType}>
           <View style={styles.featuredTypeIcon}>
             <RouteIcon size={10} color={BASECAMP.textStrong} />
           </View>
           <Text style={styles.featuredTypeText}>{trail.terrain}</Text>
         </View>
-        <Text style={styles.featuredName} numberOfLines={2}>{trail.name}</Text>
-        <Text style={styles.featuredMeta} numberOfLines={1}>{trail.location}</Text>
-
-        <View style={styles.featuredTags}>
-          <View style={styles.tagPill}>
-            <TrendingUp size={10} color={DIFF_TONE[trail.difficulty] ?? BASECAMP.textDim} />
-            <Text style={styles.tagPillText}>{trail.difficulty}</Text>
-          </View>
-          <View style={styles.tagPill}>
-            <Activity size={10} color={BASECAMP.textDim} />
-            <Text style={styles.tagPillText}>{trail.elevationGain}m ascent</Text>
-          </View>
+      }
+    >
+      <View style={styles.featuredTags}>
+        <View style={styles.tagPill}>
+          <TrendingUp size={10} color={DIFF_TONE[trail.difficulty] ?? BASECAMP.textDim} />
+          <Text style={styles.tagPillText}>{trail.difficulty}</Text>
+        </View>
+        <View style={styles.tagPill}>
+          <Activity size={10} color={BASECAMP.textDim} />
+          <Text style={styles.tagPillText}>{trail.elevationGain}m ascent</Text>
         </View>
       </View>
-    </Pressable>
+    </MountainCard>
   );
 }
 
-function PopularCard({ trail }: { trail: Trail }) {
+function PopularCard({ trail, visits }: { trail: Trail; visits: number }) {
   const [failed, setFailed] = useState(false);
 
   return (
     <Pressable
       onPress={() => openMountain(trail)}
       accessibilityRole="button"
-      accessibilityLabel={`${trail.name}. ${trail.elevationGain} metres of ascent. ${trail.difficulty}.`}
+      accessibilityLabel={`${trail.name}. ${trail.elevationGain} metres of ascent. ${trail.difficulty}.${visits > 0 ? ` Summit visited ${visits === 1 ? "once" : `${visits} times`}. This does not mean this route was completed.` : ""}`}
       style={styles.popular}
     >
       <View style={styles.popularImage}>
@@ -193,7 +200,11 @@ function PopularCard({ trail }: { trail: Trail }) {
           ? <Fallback />
           : <Image source={{ uri: imageUri(trail, 240, 200) }} style={StyleSheet.absoluteFill}
                    onError={() => setFailed(true)} accessible={false} />}
-
+        {visits > 0 ? (
+          <View style={styles.popularStatus} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <SummitStatus visits={visits} routeContext />
+          </View>
+        ) : null}
       </View>
       <Text style={styles.popularName} numberOfLines={2}>{trail.name}</Text>
       <Text style={styles.popularMeta} numberOfLines={1}>{trail.location}</Text>
@@ -207,13 +218,13 @@ function PopularCard({ trail }: { trail: Trail }) {
   );
 }
 
-function ResultRow({ trail }: { trail: Trail }) {
+function ResultRow({ trail, visits }: { trail: Trail; visits: number }) {
   const [failed, setFailed] = useState(false);
   return (
     <SRPanel
       radius={7.5}
       onPress={() => openMountain(trail)}
-      accessibilityLabel={`${trail.name}, ${trail.location}. ${trail.elevationGain} metres of ascent. ${trail.difficulty}.`}
+      accessibilityLabel={`${trail.name}, ${trail.location}. ${trail.elevationGain} metres of ascent. ${trail.difficulty}.${visits > 0 ? ` Summit visited ${visits === 1 ? "once" : `${visits} times`}. This does not mean this route was completed.` : ""}`}
       style={styles.result}
     >
       <View style={styles.resultRow}>
@@ -244,6 +255,11 @@ function ResultRow({ trail }: { trail: Trail }) {
               <Text style={styles.resultTagText}>{trail.difficulty}</Text>
             </View>
           </View>
+          {visits > 0 ? (
+            <View style={styles.resultStatus} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <SummitStatus visits={visits} routeContext />
+            </View>
+          ) : null}
         </View>
         <ChevronRight size={15} color={BASECAMP.textFaint} />
       </View>
@@ -251,14 +267,14 @@ function ResultRow({ trail }: { trail: Trail }) {
   );
 }
 
-function DiscoveryResultRow({ item }: { item: DiscoveryItem }) {
+function DiscoveryResultRow({ item, visits }: { item: DiscoveryItem; visits: number }) {
   const place = [item.area, item.region, item.country].filter(Boolean).join(", ");
   const statusLabel = item.verificationStatus === "verified" ? "Mountain" : "Mountain suggestion";
   return (
     <SRPanel
       radius={7.5}
       onPress={() => openDiscoveryMountain(item)}
-      accessibilityLabel={`${item.name}${place ? `, ${place}` : ""}. ${statusLabel}.`}
+      accessibilityLabel={`${item.name}${place ? `, ${place}` : ""}. ${statusLabel}.${visits > 0 ? ` Summit collected. Visited ${visits === 1 ? "once" : `${visits} times`}.` : ""}`}
       style={styles.result}
     >
       <View style={styles.resultRow}>
@@ -281,6 +297,11 @@ function DiscoveryResultRow({ item }: { item: DiscoveryItem }) {
               </View>
             ) : null}
           </View>
+          {visits > 0 ? (
+            <View style={styles.resultStatus} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <SummitStatus visits={visits} />
+            </View>
+          ) : null}
         </View>
         <ChevronRight size={15} color={BASECAMP.textFaint} />
       </View>
@@ -362,6 +383,8 @@ function NearbyHillResultRow({ hill, postcode, coverUri }: { hill: NearbyHill; p
 export default function ExploreScreen() {
   useScreenView("explore");
   const { userId } = useAuth();
+  // One owner-scoped lookup for the whole screen; rows receive plain counts.
+  const { counts: summitCounts } = useCollectedSummits();
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion() ?? false;
 
@@ -698,7 +721,7 @@ export default function ExploreScreen() {
     <View key="routes" style={styles.resultGroup}>
       {sectionLabel("Routes", routeResults.length)}
       {routeResults.length > 0
-        ? routeResults.map(trail => <ResultRow key={trail.id} trail={trail} />)
+        ? routeResults.map(trail => <ResultRow key={trail.id} trail={trail} visits={trailVisits(trail, summitCounts)} />)
         : (
           <View style={styles.emptySearch}>
             <Text style={styles.emptyTitle}>No routes match</Text>
@@ -737,7 +760,7 @@ export default function ExploreScreen() {
             </View>
           ) : null}
           {!discoveryError ? discoveryItems.map(item => (
-            <DiscoveryResultRow key={`${item.source}:${item.id}`} item={item} />
+            <DiscoveryResultRow key={`${item.source}:${item.id}`} item={item} visits={discoveryVisits(item, summitCounts)} />
           )) : null}
           {!discoveryLoading && catalogueSearched && !discoveryError && discoveryItems.length === 0 ? (
             <View style={styles.emptySearch}>
@@ -1031,7 +1054,7 @@ export default function ExploreScreen() {
                 />
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.railLarge}>
-                {featured.map(trail => <FeaturedCard key={trail.id} trail={trail} />)}
+                {featured.map(trail => <FeaturedCard key={trail.id} trail={trail} visits={trailVisits(trail, summitCounts)} />)}
               </ScrollView>
             </Section>
 
@@ -1048,7 +1071,7 @@ export default function ExploreScreen() {
                 />
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.railSmall}>
-                {popular.map(trail => <PopularCard key={trail.id} trail={trail} />)}
+                {popular.map(trail => <PopularCard key={trail.id} trail={trail} visits={trailVisits(trail, summitCounts)} />)}
               </ScrollView>
             </Section>
 
@@ -1181,6 +1204,8 @@ const styles = StyleSheet.create({
     backgroundColor: BASECAMP.glass, borderWidth: 1, borderColor: BASECAMP.glassBorder,
     alignItems: "center", justifyContent: "center"
   },
+  popularStatus: { position: "absolute", top: 6, left: 6, right: 6, flexDirection: "row" },
+  resultStatus: { marginTop: 6, flexDirection: "row" },
   featuredBody: { position: "absolute", left: 12, right: 12, bottom: 11 },
   featuredType: { flexDirection: "row", alignItems: "center", gap: 5, marginBottom: 5 },
   featuredTypeIcon: {

@@ -128,7 +128,9 @@ describe("Mountain Detail", () => {
     /* Selecting a route stays inline; separate explicit actions may launch the shared tracker/planner/library. */
     const pushes = body.match(/pathname: "\/[a-z-]+"/g) ?? [];
     expect(pushes.every(p => /hike-tracking|route-planner|trails-saved|mountain-legacy/.test(p))).toBe(true);
-    expect(body).toMatch(/pathname: "\/mountain-legacy"[\s\S]*?summitId: canonicalMountainId/);
+    expect(body).toContain("peakFromMountainLookup(lookup)");
+    expect(body).toMatch(/MountainLegacyPanel key=\{`\$\{userId \?\? "signed-out"\}:\$\{legacyPeak.id\}`\}/);
+    expect(body).not.toContain('label="Mark as summited"');
     expect(body).not.toMatch(/route-detail/);
   });
 

@@ -1,6 +1,8 @@
 /** Actual presentation/orchestration with synthetic account/API/native adapters.
  * Not a Clerk session, a physical device, or provider receipt evidence. */
 import React, { act } from "react";
+vi.mock("@/utils/legacyMountainIntegration", () => import("./legacyMountainIntegration"));
+vi.mock("@/components/MountainArtworkImage", () => ({ MountainArtworkImage: "ArtworkImage" }));
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const f = vi.hoisted(() => ({
@@ -36,7 +38,7 @@ vi.mock("react-native-view-shot", () => ({ captureRef: (...args: any[]) => { f.c
 vi.mock("react-native-webview", () => ({ WebView: "WebView" }));
 vi.mock("lucide-react-native", () => Object.fromEntries(
   ["Mountain","Plus","Lock","Settings","ChevronRight","ChevronLeft","ChevronDown","Info","Check","Search",
-    "ExternalLink","ImagePlus","X","ImageOff","Award","GitMerge","Link2","Pencil","Share2","Trash2","Camera"].map(k => [k, () => null])));
+    "ExternalLink","ImagePlus","X","ImageOff","Award","GitMerge","Link2","Pencil","Share2","Trash2","Camera","TrendingUp"].map(k => [k, () => null])));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 vi.mock("@workspace/api-client-react", () => ({
   getSearchLegacySummitsQueryKey: (p: any) => ["fixture", p],
@@ -133,6 +135,43 @@ describe("simplified Legacy: actual screen handlers, isolated synthetic adapters
     const footer = tree!.root.findAll(n => n.type === "View" && n.props.testID === "legacy-quick-footer")[0];
     expect(footer.parent?.type).toBe("View");
     expect(footer.findAll(n => n.type === "Pressable" && n.props.testID === "legacy-quick-save")).toHaveLength(1);
+  });
+  it("opens the same canonical mountain from gallery, personal list, map rows/pins and a multi-peak outing", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const other = "22222222-2222-4222-8222-222222222222";
+    history([outing("owned-multi", { peaks: [peak(id), peak(other, "Second summit")] })]);
+    await mount();
+    await press(`legacy-peak-${id}`);
+    expect(f.push).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: "/mountain", params: expect.objectContaining({ catalogueId: id }) }));
+    await press("legacy-list-toggle");
+    const personal = tree!.root.findAll(n => n.type === "Pressable" && n.props.accessibilityLabel === "First summit")[0];
+    await act(async () => personal.props.onPress());
+    expect(f.push).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: "/mountain", params: expect.objectContaining({ catalogueId: id }) }));
+    await press("legacy-view-map");
+    await press(`legacy-map-summit-${id}`);
+    expect(f.push).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: "/mountain", params: expect.objectContaining({ catalogueId: id }) }));
+    const webview = tree!.root.findByType("WebView" as any);
+    await act(async () => webview.props.onMessage({ nativeEvent: { data: other } }));
+    expect(f.push).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: "/mountain", params: expect.objectContaining({ catalogueId: other }) }));
+    const calls = f.push.mock.calls.length;
+    await act(async () => webview.props.onMessage({ nativeEvent: { data: `sde:route:${id}@v1` } }));
+    expect(f.push).toHaveBeenCalledTimes(calls);
+    await press("legacy-view-timeline");
+    await press("legacy-history-manual:owned-multi");
+    expect(f.push).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: "/mountain", params: expect.objectContaining({
+      catalogueId: id, legacyOutingId: "owned-multi",
+    }) }));
+  });
+  it("keeps Quick Add selection when viewing a mountain from a collection-filtered search row", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    f.search = [peak(id)];
+    await mount(); await press("legacy-collections-entry"); await press("legacy-collection-munros");
+    await press(`legacy-quick-search-peak-${id}`);
+    const before = text();
+    await press(`legacy-quick-search-details-${id}`);
+    expect(f.push).toHaveBeenLastCalledWith(expect.objectContaining({ pathname: "/mountain", params: expect.objectContaining({ catalogueId: id }) }));
+    expect(text()).toBe(before);
+    expect(f.legacy.saveMany).not.toHaveBeenCalled();
   });
   it("uses the current shell's existing Awards destination and keeps settings separate", async () => {
     await mount(); await press("legacy-awards-entry");
