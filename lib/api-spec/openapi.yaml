@@ -1542,8 +1542,8 @@ components:
       properties:
         key: { type: string }
         label: { type: string }
-        value: { type: [integer, "null"], minimum: 0 }
-        unit: { type: string, enum: [distinct_accounts, distinct_customers, subscriptions, events] }
+        value: { type: [number, "null"] }
+        unit: { type: string, enum: [distinct_accounts, distinct_customers, distinct_users, records, subscriptions, events, transactions, USD] }
         scope: { type: string }
     FirstPartySource:
       type: object
@@ -1553,6 +1553,10 @@ components:
         status: { type: string, enum: [available, unavailable] }
         checkedAt: { type: string, format: date-time }
         reason: { type: string }
+        timeZone: { type: string }
+        coverage: { type: string }
+        exclusionStatus: { type: string }
+        requiredAction: { type: string }
         metrics:
           type: array
           items: { $ref: "#/components/schemas/FirstPartyMetric" }

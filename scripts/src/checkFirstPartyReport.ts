@@ -1,31 +1,39 @@
 /** Read-only operator check: prints only the validated aggregate response.
  * No SDK events, customer records, mutations or provider error bodies.
  */
-import { createRequire } from "node:module";
 import { getUncachableRevenueCatClient } from "./revenueCatClient";
 import { listCustomers, listSubscriptions } from "@replit/revenuecat-sdk";
 import { createFirstPartyReport } from "../../artifacts/api-server/src/services/firstPartyReport";
+import { clerkReportingAccounts, ga4ReportingRead } from "../../artifacts/api-server/src/services/firstPartyConnections";
 
-const requireAPI = createRequire(new URL("../../artifacts/api-server/package.json", import.meta.url));
 async function main() {
-  const { createClerkClient } = requireAPI("@clerk/express");
-  const secret = process.env.CLERK_SECRET_KEY || process.env.CLERK_DEV_SECRET_KEY;
-  if (!secret) throw new Error("Clerk read credential unavailable");
-  const clerk = createClerkClient({ secretKey: secret });
   const client = await getUncachableRevenueCatClient();
   const project = process.env.REVENUECAT_PROJECT_ID;
   if (!project) throw new Error("RevenueCat project unavailable");
   const endDate = process.argv[3] ?? new Date().toISOString().slice(0, 10);
   const startDate = process.argv[2] ?? endDate;
+  const readTrace: Array<Record<string, unknown>> = [];
   const report = await createFirstPartyReport({ startDate, endDate }, {
     now: Date.now, project, exclusions: process.env.FIRST_PARTY_REPORT_EXCLUSIONS,
-    accountEnvironment: secret.startsWith("sk_live_") ? "production" : "non-production",
-    accounts: offset => clerk.users.getUserList({ limit: 100, offset, orderBy: "+created_at" }),
+    accountEnvironment: "production",
+    accounts: clerkReportingAccounts(), ga4: ga4ReportingRead(),
     revenueCat: async path => {
+      if (path.startsWith(`projects/${encodeURIComponent(project)}/charts/`) ||
+          path.startsWith(`projects/${encodeURIComponent(project)}/metrics/revenue?`)) {
+        const r = await client.get({ url: `/${path}` });
+        readTrace.push({ kind: "production-aggregate", status: r.response.status });
+        if (r.error || !r.data) throw new Error("Aggregate read unavailable");
+        return r.data;
+      }
       if (path.startsWith(`projects/${encodeURIComponent(project)}/customers?`)) {
         const query = new URL(path, "https://api.revenuecat.com/v2/").searchParams;
         const r = await listCustomers({ client, path: { project_id: project },
           query: { limit: 100, ...(query.get("starting_after") ? { starting_after: query.get("starting_after")! } : {}) } });
+        const next = r.data?.next_page ? new URL(r.data.next_page, "https://api.revenuecat.com") : null;
+        readTrace.push({ kind: "customer-page", status: r.response.status, rows: r.data?.items?.length,
+          hasNext: !!next, nextHostAllowed: next ? next.origin === "https://api.revenuecat.com" : null,
+          nextProjectMatches: next ? next.pathname === `/v2/projects/${encodeURIComponent(project)}/customers` : null,
+          nextQueryKeys: next ? [...next.searchParams.keys()] : [] });
         if (r.error || !r.data) throw new Error("Customer read unavailable");
         return r.data;
       }
@@ -33,13 +41,13 @@ async function main() {
       if (!match) throw new Error("Read path unavailable");
       const r = await listSubscriptions({ client,
         path: { project_id: project, customer_id: decodeURIComponent(match[1]) }, query: { limit: 100 } });
+      readTrace.push({ kind: "subscription-page", status: r.response.status, rows: r.data?.items?.length,
+        hasNext: !!r.data?.next_page });
       if (r.error || !r.data) throw new Error("Subscription read unavailable");
       return r.data;
     },
   });
-  // This mode identifies the queried instance, not installed-app linkage proof.
-  console.log(JSON.stringify({ credentialMode: secret.startsWith("sk_live_") ? "production" : "non-production",
-    report }, null, 2));
+  console.log(JSON.stringify({ report, readTrace }, null, 2));
 }
 main().catch(() => { console.log(JSON.stringify({ available: false,
   reason: "Read-only aggregate check unavailable; no provider error or customer record disclosed" })); process.exitCode = 1; });

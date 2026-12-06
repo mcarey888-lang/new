@@ -26,3 +26,15 @@ the controlled advertising trial preparation, keeping all sharing off.
 **How to apply:** Reuse existing auth, consent and payment evidence. A development
 Clerk account population must not be joined to production payment records, and
 cumulative subscription revenue cannot establish a first-charge date.
+
+Independent provider availability must stay independent: missing production
+Clerk or identity exclusions must not hide authenticated RevenueCat production
+aggregates. Show those observations explicitly **UNFILTERED**, with unknown
+first-payer counts and exclusion coverage rather than guessing customers.
+
+**Why:** Independent review rejected blocking all payment evidence behind Clerk.
+Separate source populations and event totals are not an ordered acquisition funnel.
+
+**How to apply:** Prefer transaction-backed, date-scoped provider aggregates over
+enumerating anonymous/free inventory. Keep snapshot subscription stocks separate
+from payment flows, and never sum daily active-subscription counts as new payers.

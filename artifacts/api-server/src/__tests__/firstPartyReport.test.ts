@@ -70,7 +70,12 @@ describe("private first-party aggregates using synthetic providers only", () => 
     }) });
     expect(value(source(r, "clerk"), "newAccounts")).toBe(0);
     expect(JSON.stringify(r)).not.toContain("private operator evidence");
-    await expect(createFirstPartyReport(window, { ...deps(), exclusions: '{"guessed":true}' })).rejects.toThrow();
+    const invalid = await createFirstPartyReport(window, { ...deps(), exclusions: '{"guessed":true}' });
+    expect(value(source(invalid, "clerk"), "observedNewAccounts")).toBe(1);
+    expect(value(source(invalid, "clerk"), "newAccounts")).toBeNull();
+    expect(value(source(invalid, "revenuecat"), "observedPaidSubscriptionRecords")).toBe(1);
+    expect(value(source(invalid, "revenuecat"), "paidSubscriptions")).toBeNull();
+    expect(source(invalid, "clerk").exclusionStatus).toContain("INVALID");
   });
   it("uses exact inclusive UTC dates, not the current period for every comparison", async () => {
     const d = deps([], [account("before", Date.parse("2026-11-30T23:59:59Z")),
@@ -92,24 +97,29 @@ describe("private first-party aggregates using synthetic providers only", () => 
       }) as any);
       if (problem === "provider-error") d.revenueCat.mockRejectedValue(new Error("private raw provider error"));
       const r = await createFirstPartyReport(window, d);
-      expect(source(r, "revenuecat").status).toBe("unavailable");
+      expect(source(r, "revenuecat").status).toBe(problem === "provider-error" || problem === "partial-customers" ? "unavailable" : "available");
       expect(value(source(r, "revenuecat"), "paidSubscriptions")).toBeNull();
       expect(JSON.stringify(r)).not.toContain("private raw provider error");
     });
-  it("does not return payment figures when exclusion identity access failed", async () => {
+  it("keeps independent unfiltered production evidence when Clerk identity access failed", async () => {
     const d = deps();
     d.accounts.mockRejectedValue(new Error("private account error"));
     const r = await createFirstPartyReport(window, d);
-    expect(d.revenueCat).not.toHaveBeenCalled();
+    expect(d.revenueCat).toHaveBeenCalled();
     expect(source(r, "clerk").status).toBe("unavailable");
     expect(value(source(r, "clerk"), "newAccounts")).toBeNull();
+    expect(source(r, "revenuecat").status).toBe("available");
+    expect(value(source(r, "revenuecat"), "observedPaidSubscriptionRecords")).toBe(1);
+    expect(value(source(r, "revenuecat"), "paidSubscriptions")).toBeNull();
+    expect(source(r, "revenuecat").exclusionStatus).toContain("UNFILTERED");
   });
   it("labels a non-production Clerk read and never joins it to production payments", async () => {
     const d = { ...deps(), accountEnvironment: "non-production" as const };
     const r = await createFirstPartyReport(window, d);
-    expect(source(r, "clerk").reason).toContain("non-production");
-    expect(source(r, "revenuecat").status).toBe("unavailable");
-    expect(d.revenueCat).not.toHaveBeenCalled();
+    expect(source(r, "clerk").status).toBe("unavailable");
+    expect(source(r, "revenuecat").status).toBe("available");
+    expect(value(source(r, "revenuecat"), "observedPaidSubscriptionRecords")).toBe(1);
+    expect(value(source(r, "revenuecat"), "paidSubscriptions")).toBeNull();
   });
   it("deduplicates the same subscription returned under two customer records", async () => {
     const d = deps();
@@ -138,7 +148,30 @@ describe("private first-party aggregates using synthetic providers only", () => 
     const r = await createFirstPartyReport(window, d);
     expect(value(source(r, "revenuecat"), "customerRecords")).toBe(2);
     expect(value(source(r, "revenuecat"), "paidSubscriptions")).toBe(1);
-    expect(d.revenueCat).toHaveBeenCalledTimes(4);
+    expect(d.revenueCat.mock.calls.filter(([path]) => path.includes("/customers"))).toHaveLength(4);
+  });
+  it("keeps verified inventory zero and unfiltered revenue zero when Clerk and Firebase are unavailable", async () => {
+    const d = deps([], []);
+    d.accounts.mockRejectedValue(new Error("synthetic unavailable"));
+    d.revenueCat.mockResolvedValue({ items: [], next_page: null });
+    const r = await createFirstPartyReport(window, d);
+    expect(value(source(r, "revenuecat"), "customerRecords")).toBe(0);
+    expect(value(source(r, "revenuecat"), "observedPaidSubscriptionRecords")).toBe(0);
+    expect(value(source(r, "revenuecat"), "paidSubscriptions")).toBeNull();
+    expect(value(source(r, "revenuecat"), "firstPaidInWindow")).toBeNull();
+    expect(value(source(r, "firebase"), "allEvents")).toBeNull();
+  });
+  it("keeps completed inventory when subscription detail fails instead of hiding all provider data", async () => {
+    const d = deps();
+    d.revenueCat.mockImplementation(async path => {
+      if (path.includes("/subscriptions?")) throw new Error("private failure");
+      return { items: [{ id: "user_synthetic" }], next_page: null };
+    });
+    const r = await createFirstPartyReport(window, d);
+    expect(source(r, "revenuecat").status).toBe("available");
+    expect(source(r, "revenuecat").coverage).toContain("PARTIAL");
+    expect(value(source(r, "revenuecat"), "customerRecords")).toBe(1);
+    expect(value(source(r, "revenuecat"), "observedPaidSubscriptionRecords")).toBeNull();
   });
   it.each([
     { startDate: "2026-02-30", endDate: "2026-03-01" },

@@ -28,7 +28,6 @@ export const getFirstPartyReportResponseStartDateRegExp = new RegExp(
 export const getFirstPartyReportResponseEndDateRegExp = new RegExp(
   "^\\d{4}-\\d{2}-\\d{2}$",
 );
-export const getFirstPartyReportResponseSourcesItemMetricsItemValueMin = 0;
 
 export const GetFirstPartyReportResponse = zod.object({
   startDate: zod.string().regex(getFirstPartyReportResponseStartDateRegExp),
@@ -41,19 +40,24 @@ export const GetFirstPartyReportResponse = zod.object({
       status: zod.enum(["available", "unavailable"]),
       checkedAt: zod.coerce.date(),
       reason: zod.string(),
+      timeZone: zod.string().optional(),
+      coverage: zod.string().optional(),
+      exclusionStatus: zod.string().optional(),
+      requiredAction: zod.string().optional(),
       metrics: zod.array(
         zod.object({
           key: zod.string(),
           label: zod.string(),
-          value: zod
-            .number()
-            .min(getFirstPartyReportResponseSourcesItemMetricsItemValueMin)
-            .nullable(),
+          value: zod.number().nullable(),
           unit: zod.enum([
             "distinct_accounts",
             "distinct_customers",
+            "distinct_users",
+            "records",
             "subscriptions",
             "events",
+            "transactions",
+            "USD",
           ]),
           scope: zod.string(),
         }),

@@ -12,6 +12,10 @@ export type FirstPartyMetricUnit =
 export const FirstPartyMetricUnit = {
   distinct_accounts: "distinct_accounts",
   distinct_customers: "distinct_customers",
+  distinct_users: "distinct_users",
+  records: "records",
   subscriptions: "subscriptions",
   events: "events",
+  transactions: "transactions",
+  USD: "USD",
 } as const;

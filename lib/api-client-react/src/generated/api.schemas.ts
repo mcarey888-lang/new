@@ -11,17 +11,18 @@ export type FirstPartyMetricUnit =
 export const FirstPartyMetricUnit = {
   distinct_accounts: "distinct_accounts",
   distinct_customers: "distinct_customers",
+  distinct_users: "distinct_users",
+  records: "records",
   subscriptions: "subscriptions",
   events: "events",
+  transactions: "transactions",
+  USD: "USD",
 } as const;
 
 export interface FirstPartyMetric {
   key: string;
   label: string;
-  /**
-   * @minimum 0
-   * @nullable
-   */
+  /** @nullable */
   value: number | null;
   unit: FirstPartyMetricUnit;
   scope: string;
@@ -49,6 +50,10 @@ export interface FirstPartySource {
   status: FirstPartySourceStatus;
   checkedAt: string;
   reason: string;
+  timeZone?: string;
+  coverage?: string;
+  exclusionStatus?: string;
+  requiredAction?: string;
   metrics: FirstPartyMetric[];
 }
 

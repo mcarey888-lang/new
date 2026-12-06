@@ -10,7 +10,10 @@ const MAX_DAYS = 31;
 
 const PROVIDER: Record<FirstPartySource["provider"], string> = { clerk: "Clerk accounts", revenuecat: "RevenueCat subscriptions", firebase: "Firebase analytics" };
 const UNIT: Record<string, string> = {
-  distinct_accounts: "distinct accounts", distinct_customers: "distinct customers", subscriptions: "subscriptions", events: "events",
+  distinct_accounts: "distinct accounts", distinct_customers: "distinct customers", distinct_users: "distinct users (GA4, not accounts or installs)",
+  records: "records (not paying people)", subscriptions: "subscription records",
+  transactions: "transactions (not unique or first payers)", USD: "USD (provider revenue, not proceeds)",
+  events: "events",
 };
 
 const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -98,17 +101,17 @@ export function FirstPartyReportPanel({ activeKey, onUnauthorized }: {
         <div className="max-w-3xl">
           <h3 id="first-party-title" className="font-semibold">Accounts and payments (first-party)</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            Private read-only aggregates from SummitReady's own account and subscription providers. Not ad attribution.
+            Private read-only aggregates from SummitReady's own account, subscription and GA4 analytics providers. Not ad attribution.
             Each source counts a different thing in its own scope, so figures are never joined into a funnel, compared as drop-off
             or used to rank anything. Fetched only when you press Refresh.
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs text-muted-foreground">Start (UTC, inclusive)
+          <label className="text-xs text-muted-foreground">Start (inclusive, per source time zone)
             <input type="date" value={start} onChange={(e) => editDate(setStart, e.target.value)} data-testid="input-fp-start"
               className="mt-1 block rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground" />
           </label>
-          <label className="text-xs text-muted-foreground">End (UTC, inclusive)
+          <label className="text-xs text-muted-foreground">End (inclusive, per source time zone)
             <input type="date" value={end} onChange={(e) => editDate(setEnd, e.target.value)} data-testid="input-fp-end"
               className="mt-1 block rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground" />
           </label>
@@ -140,7 +143,7 @@ export function FirstPartyReportPanel({ activeKey, onUnauthorized }: {
         ) : (
           <>
             <p className="text-xs text-muted-foreground" data-testid="text-fp-window">
-              Window {report.startDate} to {report.endDate} inclusive · {report.timeZone} · refreshed {dt.format(new Date(report.refreshedAt))} UTC
+              Window {report.startDate} to {report.endDate} inclusive. Each source applies these dates in its own time zone (shown per card; report default {report.timeZone}). Refreshed {dt.format(new Date(report.refreshedAt))} UTC
             </p>
             <div className="mt-3 grid gap-3 md:grid-cols-3">
               {report.sources.map(src => <SourceCard key={src.provider} source={src} />)}
@@ -149,9 +152,11 @@ export function FirstPartyReportPanel({ activeKey, onUnauthorized }: {
             <div className="mt-4 rounded-md border border-border bg-secondary/30 p-3 text-xs text-muted-foreground">
               <p className="font-medium text-foreground">How to read these</p>
               <ul className="mt-1 list-disc space-y-1 pl-4">
-                <li>Accounts, customers, subscriptions and events are different units from different systems. Do not divide one by another.</li>
-                <li>A RevenueCat lifetime count of historical positive production subscriptions is not new payers in this window, not unique people and not net revenue.</li>
-                <li>Firebase analytics has no read integration here; installs and app events are not available from this panel.</li>
+                <li>Accounts, customers, users, records, subscriptions and events are different units from different systems. Do not divide one by another, and no ordered funnel or drop-off is implied.</li>
+                <li>Firebase (GA4) totalUsers are GA4 users in the GA4 property time zone. They are not Clerk accounts and not installs. Users are never summed across event rows.</li>
+                <li>Clerk dates are UTC days; GA4 dates are the property's own time zone days. The same date range can cover different hours.</li>
+                <li>RevenueCat record counts are records, not paying people and not net revenue. If identity exclusion coverage is missing they are shown UNFILTERED.</li>
+                <li>Dated first payments are not available without actual transaction history.</li>
                 {report.limitations.map((l, i) => <li key={i} data-testid={`text-fp-limitation-${i}`}>{l}</li>)}
               </ul>
             </div>
@@ -173,13 +178,27 @@ function SourceCard({ source }: { source: FirstPartySource }) {
       </div>
       <p className="mt-1 text-xs text-muted-foreground">Checked {dt.format(new Date(source.checkedAt))} UTC</p>
       {source.reason ? <p className="mt-1 text-xs text-muted-foreground">{source.reason}</p> : null}
+      <dl className="mt-2 space-y-1 text-[11px]">
+        <div data-testid={`text-fp-${source.provider}-timezone`}><dt className="inline text-muted-foreground">Date time zone: </dt>
+          <dd className="inline">{source.timeZone ?? "Not reported"}</dd></div>
+        {source.coverage ? <div data-testid={`text-fp-${source.provider}-coverage`}><dt className="inline text-muted-foreground">Coverage: </dt>
+          <dd className="inline">{source.coverage}</dd></div> : null}
+        {source.exclusionStatus ? <div data-testid={`text-fp-${source.provider}-exclusion`}><dt className="inline text-muted-foreground">Identity exclusion: </dt>
+          <dd className={`inline ${/unfiltered|missing|unavailable/i.test(source.exclusionStatus) ? "font-semibold text-amber-400" : ""}`}>{source.exclusionStatus}</dd></div> : null}
+      </dl>
+      {source.requiredAction ? (
+        <div className="mt-2 rounded border border-amber-400/40 bg-amber-400/10 p-2 text-[11px]" data-testid={`text-fp-${source.provider}-action`}>
+          <p className="font-medium text-amber-400">Owner action required</p>
+          <p className="mt-0.5 whitespace-pre-line">{source.requiredAction}</p>
+        </div>
+      ) : null}
       {source.metrics.length ? (
         <dl className="mt-3 space-y-3">
           {source.metrics.map(m => (
             <div key={m.key} data-testid={`metric-fp-${source.provider}-${m.key}`}>
               <dt className="text-xs text-muted-foreground">{m.label}</dt>
               <dd className="font-mono text-lg tabular-nums">
-                {!ok || m.value === null
+                {m.value === null
                   ? <span className="font-sans text-sm italic text-muted-foreground">Unavailable</span>
                   : <>{num.format(m.value)} <span className="font-sans text-xs text-muted-foreground">{UNIT[m.unit] ?? m.unit}</span></>}
               </dd>
@@ -188,6 +207,7 @@ function SourceCard({ source }: { source: FirstPartySource }) {
           ))}
         </dl>
       ) : <p className="mt-3 text-sm italic text-muted-foreground">No metrics: Unavailable</p>}
+      {!ok && source.metrics.some(m => m.value !== null) ? <p className="mt-2 text-[11px] text-amber-400">Partial: only the values shown were read; Unavailable means unknown, not zero.</p> : null}
     </div>
   );
 }

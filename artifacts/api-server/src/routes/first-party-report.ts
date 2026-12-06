@@ -1,19 +1,19 @@
 import { Router } from "express";
-import { clerkClient } from "@clerk/express";
 import { GetFirstPartyReportQueryParams, GetFirstPartyReportResponse } from "@workspace/api-zod";
 import { requireAdminKey } from "../middlewares/requireAdminKey";
 import { readRevenueCat } from "../services/membershipAccess";
 import { createFirstPartyReport, reportWindowSchema } from "../services/firstPartyReport";
+import { clerkReportingAccounts, ga4ReportingRead } from "../services/firstPartyConnections";
 
 export function createFirstPartyRouter(read = (input: { startDate: string; endDate: string }) =>
   createFirstPartyReport(input, {
     now: Date.now,
-    accounts: offset => clerkClient.users.getUserList({ limit: 100, offset, orderBy: "+created_at" }),
+    accounts: clerkReportingAccounts(),
     revenueCat: path => readRevenueCat(path, false),
     project: process.env.REVENUECAT_PROJECT_ID,
     exclusions: process.env.FIRST_PARTY_REPORT_EXCLUSIONS,
-    accountEnvironment: process.env.CLERK_SECRET_KEY?.startsWith("sk_live_") ? "production"
-      : process.env.CLERK_SECRET_KEY ? "non-production" : "unknown",
+    accountEnvironment: "production",
+    ga4: ga4ReportingRead(),
   })) {
   const router = Router();
   router.use(requireAdminKey);

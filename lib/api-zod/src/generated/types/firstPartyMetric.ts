@@ -10,10 +10,7 @@ import type { FirstPartyMetricUnit } from "./firstPartyMetricUnit";
 export interface FirstPartyMetric {
   key: string;
   label: string;
-  /**
-   * @minimum 0
-   * @nullable
-   */
+  /** @nullable */
   value: number | null;
   unit: FirstPartyMetricUnit;
   scope: string;

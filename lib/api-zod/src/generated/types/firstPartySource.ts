@@ -14,5 +14,9 @@ export interface FirstPartySource {
   status: FirstPartySourceStatus;
   checkedAt: Date;
   reason: string;
+  timeZone?: string;
+  coverage?: string;
+  exclusionStatus?: string;
+  requiredAction?: string;
   metrics: FirstPartyMetric[];
 }
