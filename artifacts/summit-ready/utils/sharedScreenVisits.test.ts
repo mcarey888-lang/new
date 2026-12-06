@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { primaryTabTarget } from "./navigationTargets";
 
 const f = vi.hoisted(() => ({
-  state: "active", path: "/(expedition)/base-camp", nav: null as any,
+  state: "active", path: "/(expedition)/base-camp", nav: null as any, allowed: true,
   listeners: new Set<(state: string) => void>(),
   sdk: { setConsent: vi.fn(), setAnalyticsCollectionEnabled: vi.fn(), resetAnalyticsData: vi.fn(),
     logScreenView: vi.fn(), logEvent: vi.fn() },
@@ -42,7 +42,10 @@ vi.mock("expo-constants", () => ({ default: { executionEnvironment: "standalone"
 vi.mock("expo-crypto", () => ({ randomUUID: () => "synthetic" }));
 vi.mock("@react-native-firebase/analytics", () => ({ default: () => f.sdk }));
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: {
-  getItem: async () => JSON.stringify({ version: 1, analytics: true, advertising: false }),
+  getItem: async () => JSON.stringify({ version: 1, analytics: f.allowed, advertising: false }),
+  setItem: async (_: string, value: string) => { f.allowed = JSON.parse(value).analytics; },
+  removeItem: async () => {},
+  multiRemove: async () => {},
 } }));
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const screenName = (path: string) => {
@@ -53,7 +56,7 @@ const screenName = (path: string) => {
 let tree: ReactTestRenderer | undefined;
 beforeEach(() => {
   vi.resetModules(); vi.clearAllMocks();
-  f.state = "active"; f.path = "/(expedition)/base-camp"; f.listeners.clear();
+  f.state = "active"; f.path = "/(expedition)/base-camp"; f.listeners.clear(); f.allowed = true;
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("fetch", vi.fn(() => { throw new Error("Network forbidden"); }));
 });
@@ -63,6 +66,46 @@ afterEach(async () => {
 });
 
 describe("shared route screen ownership", () => {
+  it.each(["paywall_viewed", "onboarding_step_viewed"])(
+    "counts focused foreground %s visits, not background mounts, redraws or duplicate focus notifications", async name => {
+      const analytics = await import("../lib/analytics");
+      const events = { focus: new Set<() => void>(), blur: new Set<() => void>() };
+      let focused = false;
+      f.nav = { isFocused: () => focused, addListener: (key: keyof typeof events, cb: () => void) => {
+        events[key].add(cb); return () => events[key].delete(cb);
+      } };
+      const fields = name === "paywall_viewed" ? { tier: "pro" } : { step: "bank" };
+      function Page() { analytics.useUsageVisit(name, fields); return null; }
+      await act(async () => { tree = create(React.createElement(Page)); });
+      expect(f.sdk.logEvent).not.toHaveBeenCalled();
+      await act(async () => { focused = true; events.focus.forEach(cb => cb()); });
+      await act(async () => { events.focus.forEach(cb => cb()); tree!.update(React.createElement(Page)); });
+      expect(f.sdk.logEvent).toHaveBeenCalledTimes(1);
+      await act(async () => { focused = false; events.blur.forEach(cb => cb()); });
+      await act(async () => { focused = true; events.focus.forEach(cb => cb()); });
+      for (const state of ["background", "active", "active"]) await act(async () => {
+        f.state = state; f.listeners.forEach(cb => cb(state));
+      });
+      expect(f.sdk.logEvent).toHaveBeenCalledTimes(3);
+      expect(f.sdk.logEvent).toHaveBeenLastCalledWith(name, fields);
+    });
+
+  it("does not replay a denied pricing visit when consent is later granted", async () => {
+    f.allowed = false;
+    const analytics = await import("../lib/analytics"), privacy = await import("../lib/privacy");
+    const events = { focus: new Set<() => void>(), blur: new Set<() => void>() };
+    f.nav = { isFocused: () => true, addListener: (key: keyof typeof events, cb: () => void) => {
+      events[key].add(cb); return () => events[key].delete(cb);
+    } };
+    function Page() { analytics.useUsageVisit("paywall_viewed", { tier: "pro" }); return null; }
+    await act(async () => { tree = create(React.createElement(Page)); });
+    expect(f.sdk.logEvent).not.toHaveBeenCalled();
+    await act(async () => { await privacy.saveUsagePrivacyChoice(true); tree!.update(React.createElement(Page)); });
+    expect(f.sdk.logEvent).not.toHaveBeenCalled();
+    await act(async () => { events.blur.forEach(cb => cb()); events.focus.forEach(cb => cb()); });
+    expect(f.sdk.logEvent).toHaveBeenCalledExactlyOnceWith("paywall_viewed", { tier: "pro" });
+  });
+
   it("runs installed focus logic over actual Explore/Expeditions targets without redraw/nested-wrapper duplication", async () => {
     const analytics = await import("../lib/analytics");
     const entries = [

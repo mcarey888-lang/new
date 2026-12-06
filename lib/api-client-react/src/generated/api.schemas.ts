@@ -5,6 +5,71 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type FirstPartyMetricUnit =
+  (typeof FirstPartyMetricUnit)[keyof typeof FirstPartyMetricUnit];
+
+export const FirstPartyMetricUnit = {
+  distinct_accounts: "distinct_accounts",
+  distinct_customers: "distinct_customers",
+  subscriptions: "subscriptions",
+  events: "events",
+} as const;
+
+export interface FirstPartyMetric {
+  key: string;
+  label: string;
+  /**
+   * @minimum 0
+   * @nullable
+   */
+  value: number | null;
+  unit: FirstPartyMetricUnit;
+  scope: string;
+}
+
+export type FirstPartySourceProvider =
+  (typeof FirstPartySourceProvider)[keyof typeof FirstPartySourceProvider];
+
+export const FirstPartySourceProvider = {
+  clerk: "clerk",
+  revenuecat: "revenuecat",
+  firebase: "firebase",
+} as const;
+
+export type FirstPartySourceStatus =
+  (typeof FirstPartySourceStatus)[keyof typeof FirstPartySourceStatus];
+
+export const FirstPartySourceStatus = {
+  available: "available",
+  unavailable: "unavailable",
+} as const;
+
+export interface FirstPartySource {
+  provider: FirstPartySourceProvider;
+  status: FirstPartySourceStatus;
+  checkedAt: string;
+  reason: string;
+  metrics: FirstPartyMetric[];
+}
+
+export type FirstPartyReportTimeZone =
+  (typeof FirstPartyReportTimeZone)[keyof typeof FirstPartyReportTimeZone];
+
+export const FirstPartyReportTimeZone = {
+  UTC: "UTC",
+} as const;
+
+export interface FirstPartyReport {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  startDate: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  endDate: string;
+  timeZone: FirstPartyReportTimeZone;
+  refreshedAt: string;
+  sources: FirstPartySource[];
+  limitations: string[];
+}
+
 export interface ControlledTrialCloseoutRequest {
   /** @pattern ^[a-f0-9]{32}$ */
   run: string;
@@ -1335,6 +1400,17 @@ export interface CanonicalHistoryResponse {
   reason: string | null;
   items: CanonicalHistoryItem[];
 }
+
+export type GetFirstPartyReportParams = {
+  /**
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  startDate: string;
+  /**
+   * @pattern ^\d{4}-\d{2}-\d{2}$
+   */
+  endDate: string;
+};
 
 export type ConfirmRedditMeasurement200Status =
   (typeof ConfirmRedditMeasurement200Status)[keyof typeof ConfirmRedditMeasurement200Status];

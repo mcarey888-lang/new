@@ -54,6 +54,7 @@ import type {
   ExpeditionImportBatch,
   ExpeditionImportPreview,
   ExpeditionUpdateRequest,
+  FirstPartyReport,
   GenerateAdminExpedition409,
   GenerateArtworkInput,
   GetActivityAudiencePreference200,
@@ -69,6 +70,7 @@ import type {
   GetCommunityPosts200,
   GetCommunityPostsParams,
   GetExpeditionArtworkLibrary200,
+  GetFirstPartyReportParams,
   GetMembershipAccess200,
   GetMembershipAccessParams,
   GetMountainDiscoveryParams,
@@ -118,6 +120,109 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Private read-only Clerk and RevenueCat aggregates, never advertising attribution
+ */
+export const getGetFirstPartyReportUrl = (
+  params: GetFirstPartyReportParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/admin/openai-measurement/first-party?${stringifiedParams}`
+    : `/api/admin/openai-measurement/first-party`;
+};
+
+export const getFirstPartyReport = async (
+  params: GetFirstPartyReportParams,
+  options?: RequestInit,
+): Promise<FirstPartyReport> => {
+  return customFetch<FirstPartyReport>(getGetFirstPartyReportUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetFirstPartyReportQueryKey = (
+  params?: GetFirstPartyReportParams,
+) => {
+  return [
+    `/api/admin/openai-measurement/first-party`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetFirstPartyReportQueryOptions = <
+  TData = Awaited<ReturnType<typeof getFirstPartyReport>>,
+  TError = ErrorType<void>,
+>(
+  params: GetFirstPartyReportParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFirstPartyReport>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetFirstPartyReportQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getFirstPartyReport>>
+  > = ({ signal }) =>
+    getFirstPartyReport(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getFirstPartyReport>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetFirstPartyReportQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getFirstPartyReport>>
+>;
+export type GetFirstPartyReportQueryError = ErrorType<void>;
+
+/**
+ * @summary Private read-only Clerk and RevenueCat aggregates, never advertising attribution
+ */
+
+export function useGetFirstPartyReport<
+  TData = Awaited<ReturnType<typeof getFirstPartyReport>>,
+  TError = ErrorType<void>,
+>(
+  params: GetFirstPartyReportParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFirstPartyReport>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetFirstPartyReportQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * @summary Trusted operator retires only the exact named test and verifies its replay tombstone

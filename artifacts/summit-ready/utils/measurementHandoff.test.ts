@@ -46,6 +46,34 @@ beforeEach(() => {
 afterEach(() => { expect(fetch).not.toHaveBeenCalled(); vi.unstubAllGlobals(); });
 
 describe("measurement handoff regressions", () => {
+  it.each(["withdraw", "switch", "later-grant"] as const)(
+    "never completes a pending onboarding action across %s", async change => {
+      const { privacy, analytics } = await boot(change !== "later-grant");
+      const complete = analytics.prepareUsageAction("onboarding_completed", { step: "ready" });
+      if (change === "withdraw") await privacy.saveUsagePrivacyChoice(false);
+      if (change === "switch") privacy.setUsageAnalyticsOwner("other-account", "other-session");
+      if (change === "later-grant") await privacy.saveUsagePrivacyChoice(true);
+      expect(await complete()).toBe(false);
+      expect(f.sdk.logEvent).not.toHaveBeenCalled();
+    });
+  it("hands off a successful six-screen completion once with no private fields", async () => {
+    const { analytics } = await boot();
+    const complete = analytics.prepareUsageAction("onboarding_completed",
+      { step: "ready", ...{ name: "private content" } });
+    expect(await complete()).toBe(true); expect(await complete()).toBe(false);
+    expect(f.sdk.logEvent).toHaveBeenCalledExactlyOnceWith("onboarding_completed", { step: "ready" });
+  });
+  it.each(["registration_attempt", "paywall_purchase_started", "paywall_purchase_cancelled",
+    "paywall_purchase_failed", "paywall_access_confirmed", "membership_option_selected"])(
+    "keeps %s consent-gated and drops caller content", async event => {
+      const { privacy, analytics } = await boot(false);
+      await analytics.logAnalyticsEvent(event, { tier: "pro", plan: "annual", method: "email", email: "private" });
+      expect(f.sdk.logEvent).not.toHaveBeenCalled();
+      await privacy.saveUsagePrivacyChoice(true);
+      expect(f.sdk.logEvent).not.toHaveBeenCalled();
+      await analytics.logAnalyticsEvent(event, { tier: "pro", plan: "annual", method: "email", email: "private" });
+      expect(f.sdk.logEvent).toHaveBeenCalledExactlyOnceWith(event, { tier: "pro", plan: "annual", method: "email" });
+    });
   it("retains a consented successful auth event across its own owner transition", async () => {
     const { privacy, analytics } = await boot();
     const setup = deferred();

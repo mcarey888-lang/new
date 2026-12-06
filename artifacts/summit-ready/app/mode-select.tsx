@@ -34,14 +34,14 @@ export default function ModeSelectScreen() {
 
   async function handleExplore() {
     void logAnalyticsEvent("intention_selected", { intention: "explore" });
-    void logMembershipOnce(userId, "onboarding_completed", { intention: "explore" });
+    void logMembershipOnce(userId, "mode_selection_completed", { tier: "explore" });
     await setAppMode("explore");
     router.replace("/(tabs)/explore");
   }
 
   async function handleExpeditions() {
     void logAnalyticsEvent("intention_selected", { intention: "expeditions" });
-    void logMembershipOnce(userId, "onboarding_completed", { intention: "expeditions" });
+    void logMembershipOnce(userId, "mode_selection_completed", { tier: "expeditions" });
     await setAppMode("explore");
     await setShellMode("expedition");
     // Browsing and the starter expedition (when configured) stay free; paid
@@ -51,7 +51,7 @@ export default function ModeSelectScreen() {
 
   async function handleTrain() {
     void logAnalyticsEvent("intention_selected", { intention: "training" });
-    void logMembershipOnce(userId, "onboarding_completed", { intention: "training" });
+    void logMembershipOnce(userId, "mode_selection_completed", { tier: "pro" });
     if (access?.training) {
       await setAppMode("summit");
       router.replace("/questionnaire");

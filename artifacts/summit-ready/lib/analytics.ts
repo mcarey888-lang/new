@@ -113,11 +113,12 @@ export async function handoffAnalyticsEvent(name: string, params?: EventParams):
   return dispatchUsageEvent(name, params, await usagePermissionAtEvent());
 }
 
-async function dispatchUsageEvent(name: string, params: EventParams | undefined, ticket: number | null): Promise<boolean> {
+async function dispatchUsageEvent(name: string, params: EventParams | undefined, ticket: number | null,
+  current = () => true): Promise<boolean> {
   if (ticket === null || !nativeAnalyticsAvailable()) return false;
   try {
     const analytics = await getAnalyticsInstance();
-    if (!usagePermissionCurrent(ticket)) return false;
+    if (!usagePermissionCurrent(ticket) || !current()) return false;
     // Never send location names, readiness scores or coaching text as analytics.
     // Only the bounded milestone schema may introduce step/surface values.
     const milestone = safeUsageFields(name as UsageMilestone, params as UsageFields);
@@ -175,6 +176,51 @@ export async function logScreenView(screenName: string, screenClass?: string, cu
 export function logUsageMilestone(name: UsageMilestone, fields?: UsageFields): Promise<void> {
   const safe = safeUsageFields(name, fields);
   return safe ? logAnalyticsEvent(name, safe) : Promise.resolve();
+}
+
+/** Capture a UI action BEFORE asynchronous navigation/storage. Completing it
+ * cannot adopt a later grant or a different account. No persistence or replay.
+ */
+export function prepareUsageAction(name: UsageMilestone, fields?: UsageFields) {
+  const safe = safeUsageFields(name, fields);
+  const permission = usagePermissionAtEvent();
+  let used = false;
+  return async () => {
+    if (used || !safe) return false;
+    used = true;
+    try { return await dispatchUsageEvent(name, safe, await permission); }
+    catch { usageFailure("event_failed"); return false; }
+  };
+}
+
+/** A pricing/step visit is a focused foreground interval, not a component
+ * mount. Uses the same no-redraw/no-retroactive-grant semantics as screen_view.
+ * Only bounded fields are forwarded by dispatchUsageEvent.
+ */
+export function useUsageVisit(name: string, params?: EventParams): void {
+  const fields = JSON.stringify(safeUsageFields(name as UsageMilestone, params as UsageFields) ??
+    safeCommerceUsage(params));
+  useFocusEffect(useCallback(() => {
+    let focused = true, active = false, generation = 0;
+    const enter = (state: string | null) => {
+      const next = state === "active";
+      if (next === active) return;
+      active = next;
+      const visit = ++generation;
+      if (!next) return;
+      const permission = usagePermissionAtEvent();
+      void (async () => {
+        const ticket = await permission;
+        if (ticket === null || !focused || !active || visit !== generation) return;
+        // Check the focus fence again after native setup, just before dispatch.
+        await dispatchUsageEvent(name, JSON.parse(fields), ticket,
+          () => focused && active && visit === generation);
+      })().catch(() => usageFailure("event_failed"));
+    };
+    enter(AppState.currentState);
+    const listener = AppState.addEventListener("change", enter);
+    return () => { focused = false; active = false; generation++; listener.remove(); };
+  }, [name, fields]));
 }
 
 /**

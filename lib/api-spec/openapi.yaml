@@ -15,6 +15,23 @@ tags:
   - name: community
     description: Authenticated SummitReady member sharing
 paths:
+  /admin/openai-measurement/first-party:
+    get:
+      operationId: getFirstPartyReport
+      tags: [measurement]
+      summary: Private read-only Clerk and RevenueCat aggregates, never advertising attribution
+      parameters:
+        - { name: startDate, in: query, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+        - { name: endDate, in: query, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' } }
+      responses:
+        "200":
+          description: Independently scoped provider observations; null means unavailable
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FirstPartyReport" }
+        "400": { description: Invalid or excessive UTC date window }
+        "401": { description: Existing administrator credential required }
+        "503": { description: Reporting configuration unavailable }
   /admin/controlled-measurement/closeout:
     post:
       operationId: closeoutControlledTrial
@@ -1519,6 +1536,40 @@ paths:
 
 components:
   schemas:
+    FirstPartyMetric:
+      type: object
+      required: [key, label, value, unit, scope]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        value: { type: [integer, "null"], minimum: 0 }
+        unit: { type: string, enum: [distinct_accounts, distinct_customers, subscriptions, events] }
+        scope: { type: string }
+    FirstPartySource:
+      type: object
+      required: [provider, status, checkedAt, reason, metrics]
+      properties:
+        provider: { type: string, enum: [clerk, revenuecat, firebase] }
+        status: { type: string, enum: [available, unavailable] }
+        checkedAt: { type: string, format: date-time }
+        reason: { type: string }
+        metrics:
+          type: array
+          items: { $ref: "#/components/schemas/FirstPartyMetric" }
+    FirstPartyReport:
+      type: object
+      required: [startDate, endDate, timeZone, refreshedAt, sources, limitations]
+      properties:
+        startDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        endDate: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        timeZone: { type: string, enum: [UTC] }
+        refreshedAt: { type: string, format: date-time }
+        sources:
+          type: array
+          items: { $ref: "#/components/schemas/FirstPartySource" }
+        limitations:
+          type: array
+          items: { type: string }
     ControlledTrialCloseoutRequest:
       type: object
       additionalProperties: false

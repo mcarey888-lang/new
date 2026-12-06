@@ -25,7 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { T } from "@/constants/theme";
 import { withTimeout } from "@/utils/withTimeout";
 import { usePaywallAuthReturn } from "@/utils/paywallAuthReturn";
-import { prepareAuthenticationUsage, useScreenView } from "@/lib/analytics";
+import { logAnalyticsEvent, prepareAuthenticationUsage, useScreenView } from "@/lib/analytics";
 import { completedSSOOutcome } from "@/utils/socialAuthOutcome";
 import { prepareRegistrationMeasurement } from "@/lib/registrationMeasurement";
 import { RegistrationMeasurementChoices } from "@/components/RegistrationMeasurementChoices";
@@ -97,6 +97,7 @@ export default function SignUpScreen() {
     setSignUpPhase("security");
     setError(null);
     registrationAttempt.current = prepareRegistrationMeasurement();
+    void logAnalyticsEvent("registration_attempt", { method: "email" });
     try {
       const { error: createErr } = await withTimeout(
         signUp.create({ emailAddress: email.trim(), password }),
@@ -185,6 +186,7 @@ export default function SignUpScreen() {
     setGoogleLoading(true);
     setError(null);
     const completeRegistration = prepareRegistrationMeasurement();
+    void logAnalyticsEvent("registration_attempt", { method: "google" });
     try {
       // No timeout here: the user is interacting with an on-screen browser
       // (Google's account picker / password / 2FA), which can legitimately
@@ -216,6 +218,7 @@ export default function SignUpScreen() {
   }, [startSSOFlow]);
 
   const handleApple = useCallback(async () => {
+    void logAnalyticsEvent("registration_attempt", { method: "apple" });
     setAppleLoading(true);
     setError(null);
     const completeRegistration = prepareRegistrationMeasurement();

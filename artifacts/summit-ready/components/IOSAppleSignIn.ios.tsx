@@ -5,7 +5,7 @@ import * as AppleAuthentication from "expo-apple-authentication";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { T } from "@/constants/theme";
-import { prepareAuthenticationUsage } from "@/lib/analytics";
+import { logAnalyticsEvent, prepareAuthenticationUsage } from "@/lib/analytics";
 import { activateAppleSession, appleFailureMessage, appleIncompleteMessage, appleMissingProfile, type AppleFlowResult, type AppleProfileField } from "@/utils/iosAppleFlow";
 import { withTimeout } from "@/utils/withTimeout";
 
@@ -48,6 +48,7 @@ export default function IOSAppleSignIn({ mode, disabled, onBusy, onError, onSucc
         const signUp = updated ?? pending.signUp;
         result = { ...pending, signUp, createdSessionId: signUp.createdSessionId ?? null };
       } else {
+        if (mode === "sign_up") void logAnalyticsEvent("registration_attempt", { method: "apple" });
         if (!await AppleAuthentication.isAvailableAsync()) throw new Error("Apple unavailable");
         // Do not race/time out the native sheet: a late native result must not
         // create a second simultaneous Apple attempt when the user retries.

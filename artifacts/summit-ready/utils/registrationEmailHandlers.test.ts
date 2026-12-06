@@ -32,7 +32,7 @@ function fixture() {
     signUp, openedAtRef: { current: 0 }, registrationAttempt: { current: null as any },
     prepareRegistrationMeasurement: vi.fn(() => completeRegistration),
     prepareAuthenticationUsage: vi.fn(() => completeUsage),
-    completeRegistration, completeUsage,
+    completeRegistration, completeUsage, logAnalyticsEvent: vi.fn(async () => {}),
     withTimeout: (p: Promise<unknown>) => p,
     authUnavailableMessage: () => "Unavailable", getClerkErrorMessage: (_e: unknown, fallback: string) => fallback,
     setLoading: vi.fn(), setSignUpPhase: vi.fn(), setError: vi.fn(), setNeedsVerification: vi.fn(),
@@ -43,6 +43,7 @@ describe("actual email signup/verification handlers, synthetic boundaries", () =
   it("captures before account creation and binds only after successful verification/activation", async () => {
     const f = fixture();
     await handler("handleSignUp", f)();
+    expect(f.logAnalyticsEvent).toHaveBeenCalledExactlyOnceWith("registration_attempt", { method: "email" });
     expect(f.prepareRegistrationMeasurement.mock.invocationCallOrder[0]).toBeLessThan(f.signUp.create.mock.invocationCallOrder[0]);
     expect(f.completeRegistration).not.toHaveBeenCalled();
     expect(f.setNeedsVerification).toHaveBeenCalledWith(true);

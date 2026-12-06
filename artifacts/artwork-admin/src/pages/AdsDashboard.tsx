@@ -6,6 +6,7 @@ import { ArtworkAdminHeader } from "@/components/ArtworkAdminHeader";
 import { adminKeyHeader } from "@/lib/adminKey";
 import { adMetrics, comparisonGroup, journeyStagesKeys, parseAdDashboardReport, sortAdReports, type AdSnapshot, type AdSort } from "@/lib/adsReporting";
 import { AdsJourneyStages } from "@/components/AdsJourneyStages";
+import { FirstPartyReportPanel } from "@/components/FirstPartyReportPanel";
 
 const KEY_STORAGE = "summitready-admin-key";
 const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
@@ -225,6 +226,8 @@ export default function AdsDashboard() {
                 <p className="mt-3 text-muted-foreground">Paid figures mean first gross paid subscriptions, never net revenue. Template downloads contain only nulls and placeholders.</p>
               </div>
             </section>
+
+            <FirstPartyReportPanel key={authScope} activeKey={activeKey} onUnauthorized={lock} />
 
             {report && (
               <section className="rounded-lg border border-border bg-card p-5" aria-labelledby="app-wide-journey">

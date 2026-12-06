@@ -8,6 +8,62 @@
 import * as zod from "zod";
 
 /**
+ * @summary Private read-only Clerk and RevenueCat aggregates, never advertising attribution
+ */
+export const getFirstPartyReportQueryStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const getFirstPartyReportQueryEndDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+
+export const GetFirstPartyReportQueryParams = zod.object({
+  startDate: zod.coerce.string().regex(getFirstPartyReportQueryStartDateRegExp),
+  endDate: zod.coerce.string().regex(getFirstPartyReportQueryEndDateRegExp),
+});
+
+export const getFirstPartyReportResponseStartDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const getFirstPartyReportResponseEndDateRegExp = new RegExp(
+  "^\\d{4}-\\d{2}-\\d{2}$",
+);
+export const getFirstPartyReportResponseSourcesItemMetricsItemValueMin = 0;
+
+export const GetFirstPartyReportResponse = zod.object({
+  startDate: zod.string().regex(getFirstPartyReportResponseStartDateRegExp),
+  endDate: zod.string().regex(getFirstPartyReportResponseEndDateRegExp),
+  timeZone: zod.enum(["UTC"]),
+  refreshedAt: zod.coerce.date(),
+  sources: zod.array(
+    zod.object({
+      provider: zod.enum(["clerk", "revenuecat", "firebase"]),
+      status: zod.enum(["available", "unavailable"]),
+      checkedAt: zod.coerce.date(),
+      reason: zod.string(),
+      metrics: zod.array(
+        zod.object({
+          key: zod.string(),
+          label: zod.string(),
+          value: zod
+            .number()
+            .min(getFirstPartyReportResponseSourcesItemMetricsItemValueMin)
+            .nullable(),
+          unit: zod.enum([
+            "distinct_accounts",
+            "distinct_customers",
+            "subscriptions",
+            "events",
+          ]),
+          scope: zod.string(),
+        }),
+      ),
+    }),
+  ),
+  limitations: zod.array(zod.string()),
+});
+
+/**
  * @summary Trusted operator retires only the exact named test and verifies its replay tombstone
  */
 export const closeoutControlledTrialBodyRunRegExp = new RegExp(

@@ -40,12 +40,12 @@ export async function deleteRevenueCatCustomer(userId: string): Promise<void> {
   cache.delete(userId);
 }
 
-async function readRevenueCat(path: string): Promise<any> {
+export async function readRevenueCat(path: string, allowMissingCustomer = true): Promise<any> {
   const response = await fetch(`https://api.revenuecat.com/v2/${path}`, {
     headers: { Authorization: `Bearer ${await revenueCatToken()}`, Accept: "application/json" },
     signal: AbortSignal.timeout(8_000),
   });
-  if (response.status === 404 && path.includes("/customers/")) return { items: [] };
+  if (allowMissingCustomer && response.status === 404 && path.includes("/customers/")) return { items: [] };
   if (!response.ok) throw new Error("RevenueCat verification is temporarily unavailable");
   return response.json();
 }

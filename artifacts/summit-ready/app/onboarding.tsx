@@ -25,7 +25,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View,
+  Alert, AppState, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View,
 } from "react-native";
 import { Image as ExpoImage } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -40,7 +40,7 @@ import {
 import { BASECAMP, HIT, SP, TYPE } from "@/constants/tokens";
 import { SREyebrow, SRPanel, SRSubPanel } from "@/components/ui";
 import { useApp } from "@/context/AppContext";
-import { logUsageMilestone, useScreenView } from "@/lib/analytics";
+import { logUsageMilestone, prepareUsageAction, useUsageVisit, useScreenView } from "@/lib/analytics";
 import { privacyLoaded, privacySnapshot, saveUsagePrivacyChoice, subscribePrivacy } from "@/lib/privacy";
 import {
   BANK_NOTE, BANK_POINTS, COACH_BOUNDARY, COACH_DISCLAIMER, COACH_POINTS,
@@ -78,10 +78,11 @@ export default function OnboardingScreen() {
     savingUsageRef.current = true;
     setSavingUsage(true);
     setUsageError(false);
+    const wasAllowed = privacySnapshot()?.analytics === true;
     try {
       await saveUsagePrivacyChoice(allowed);
       // This screen is visible NOW after consent; never replay earlier steps.
-      if (allowed && visibleStep.current === "welcome")
+      if (allowed && !wasAllowed && AppState.currentState === "active" && visibleStep.current === "welcome")
         void logUsageMilestone("onboarding_step_viewed", { step: "welcome" });
     } catch { setUsageError(true); }
     finally { savingUsageRef.current = false; setSavingUsage(false); }
@@ -94,9 +95,7 @@ export default function OnboardingScreen() {
   const last = index === total - 1;
   const destination = useMemo(() => destinationFor(intent), [intent]);
   const finishing = useRef(false);
-  useEffect(() => {
-    void logUsageMilestone("onboarding_step_viewed", { step: step.id });
-  }, [step.id]);
+  useUsageVisit("onboarding_step_viewed", { step: step.id });
 
   function back() {
     if (first) { router.back(); return; }
@@ -106,6 +105,8 @@ export default function OnboardingScreen() {
   async function finish(action: "finish" | "skip" = "finish") {
     if (finishing.current) return;
     finishing.current = true;
+    const completeUsage = prepareUsageAction(
+      action === "skip" ? "onboarding_skipped" : "onboarding_completed", { step: step.id });
     await AsyncStorage.setItem(ONBOARDING_SEEN_KEY, "1").catch(() => {});
     try {
       await continueFromOnboarding(action, isSignedIn === true, intent, {
@@ -114,7 +115,7 @@ export default function OnboardingScreen() {
         navigateToAuth: route => router.replace(route as any),
         navigateToDestination: route => router.replace(route as any),
       });
-      void logUsageMilestone(action === "skip" ? "onboarding_skipped" : "onboarding_completed", { step: step.id });
+      void completeUsage();
     } catch {
       finishing.current = false;
       Alert.alert("Unable to continue", "Please try again. Your selected starting point could not be saved.");

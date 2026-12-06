@@ -23,7 +23,7 @@ import { useSubscription } from "@/lib/revenuecat";
 import { MEMBERSHIP } from "@workspace/membership";
 import { T } from "@/constants/theme";
 import { BASECAMP, HIT, SP, TYPE } from "@/constants/tokens";
-import { logAnalyticsEvent, useScreenView } from "@/lib/analytics";
+import { logAnalyticsEvent, useUsageVisit, useScreenView } from "@/lib/analytics";
 import { captureUsagePermission, usagePermissionCurrent } from "@/lib/privacy";
 import { sanitisePaywallParams } from "@/utils/paywallAuthReturn";
 
@@ -143,10 +143,7 @@ export default function PaywallScreen() {
   const mustManageInStore = isPaidSubscriber && !alreadyHasTier && !canReplace;
   const tierUnavailable = !offeringsLoading && !offeringsError && !monthlyPkg && !annualPkg;
 
-  useEffect(() => {
-    void logAnalyticsEvent("paywall_viewed", { tier, trigger });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useUsageVisit("paywall_viewed", { tier });
 
   function goOnward() {
     if (returnTo === "training_basecamp") {
@@ -192,6 +189,7 @@ export default function PaywallScreen() {
       });
       return;
     }
+    void logAnalyticsEvent("membership_option_selected", { tier, plan: activePlan });
     void logAnalyticsEvent("purchase_confirmation_viewed", { tier, plan: activePlan });
     setConfirmVisible(true);
   }

@@ -58,6 +58,7 @@ function fixture(provider: string, outcome: "login" | "sign_up", fail = false) {
     logLogin, logSignUp, finishAuthentication: vi.fn(),
     completeRegistration,
     prepareRegistrationMeasurement: vi.fn(() => completeRegistration),
+    logAnalyticsEvent: vi.fn(async () => {}),
     prepareAuthenticationUsage: (_session: string) =>
       async (event: string, method: string) => event === "sign_up" ? logSignUp(method) : logLogin(method),
   };

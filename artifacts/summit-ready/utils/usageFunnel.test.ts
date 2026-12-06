@@ -43,8 +43,8 @@ describe("bounded aggregate usage schema (no provider calls)", () => {
 describe("actual source wiring (static checks, not mounted navigation tests)", () => {
   it("records onboarding step and successful continuation/skip, not identity or intent", () => {
     const source = read("app/onboarding.tsx");
-    expect(source).toContain('logUsageMilestone("onboarding_step_viewed", { step: step.id })');
-    expect(source.indexOf('action === "skip" ? "onboarding_skipped"')).toBeGreaterThan(source.indexOf("await continueFromOnboarding"));
+    expect(source).toContain('useUsageVisit("onboarding_step_viewed", { step: step.id })');
+    expect(source.indexOf("void completeUsage();")).toBeGreaterThan(source.indexOf("await continueFromOnboarding"));
     expect(source).toContain("if (finishing.current) return;");
   });
   it("records route selection and recording starts at existing controls", () => {

@@ -177,6 +177,7 @@ function componentFixture(loaded = true) {
       ActivityIndicator: "Spinner", StyleSheet: { create: (v: unknown) => v } };
     if (id.endsWith("/iosAppleFlow")) return model;
     if (id.endsWith("/analytics")) return {
+      logAnalyticsEvent: vi.fn(async () => {}),
       prepareAuthenticationUsage: (_session: string) =>
         (event: string, method: string) => event === "sign_up" ? events.logSignUp(method) : events.logLogin(method),
     };
@@ -402,7 +403,8 @@ describe("Apple fixes remain preserved outside explicitly authorized measurement
           && !line.includes("const completeUsage =")
           && !line.includes("void completeUsage(")
           && !line.includes("void logSignUp(")
-          && !line.includes("void logLogin(")).join("\n");
+          && !line.includes("void logLogin(")
+          && !line.includes('void logAnalyticsEvent("registration_attempt"')).join("\n");
     }
     const before = original(`app/(auth)/${screen}.tsx`);
     const after = readFileSync(join(app, `app/(auth)/${screen}.tsx`), "utf8");
