@@ -1992,3 +1992,45 @@ mtime_ms = 1796584795812
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/fae06751-79dd-4e1e-9516-5445fb2e998a/5043964b-818d-4fe6-8d1b-916de8856be9"
 storage_version_token = "1796584910447357"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "WNeLrUwg22c4zaafwzPqf"
+uri = "file://generated-artifacts/mountain-legacy/SummitReady-MountainLegacy-7925206f-PRIVATE-READINESS-REVIEW.zip"
+type = "unspecified"
+title = "Private Mountain Legacy readiness review"
+description = "Candidate 7925206f. 87 hashed payloads: scoped before/after source, test receipts, labelled isolated screenshots and device checklist. No deployment or native build."
+logical_id = "9901210a-2905-45e4-916d-1ecdef628906"
+content_hash = "sha256:1f834f51dfbbf668e5c0e2d42077eddc7191520d39874e357ac8a2428705c946"
+size = 16898600
+mtime_ms = 1796588198462
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/9901210a-2905-45e4-916d-1ecdef628906/7a584705-c357-43f5-a0b7-0eef5e321244"
+storage_version_token = "1796588251275004"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Y1lnPxG-leuedDeYso9rm"
+uri = "file://generated-artifacts/mountain-legacy/readiness2-profile-populated-after.png"
+type = "image"
+title = "Isolated synthetic Profile card after fixes"
+description = "Actual component through static RN-web adapters; synthetic figures. Not a signed-in app or physical-device screenshot. Before image is in the ZIP."
+logical_id = "18babaab-f069-4b54-949e-c3699cfc3e94"
+content_hash = "sha256:221513de9684f4e22d2138b24bae8390bc0705bb15616c51914f102717af7cf6"
+size = 125081
+mtime_ms = 1796587205142
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/18babaab-f069-4b54-949e-c3699cfc3e94/4dad59e8-46ee-4b82-b155-e78a4c4499fd"
+storage_version_token = "1796588251812184"
+content_type = "image/png"
+
+[[outputs]]
+id = "PxpwKRWshXD-Le6sPUhiT"
+uri = "file://generated-artifacts/mountain-legacy/readiness2-legacy-gallery-320-after.png"
+type = "image"
+title = "Isolated synthetic Legacy gallery after fixes"
+description = "320px static fixture with white contrast-target images and synthetic figures, not summit photography or native acceptance. Before image is in the ZIP."
+logical_id = "ef82e93d-0062-4064-85aa-2c6991fed3bd"
+content_hash = "sha256:4682b8c6f84c0adeda0e4e4eab94b6e49fa48745972ac146b0eac087778a383c"
+size = 103450
+mtime_ms = 1796587221438
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/ef82e93d-0062-4064-85aa-2c6991fed3bd/ea2c66f9-efc3-4bce-abf7-742157ba02d0"
+storage_version_token = "1796588252492108"
+content_type = "image/png"
