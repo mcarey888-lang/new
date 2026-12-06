@@ -2076,3 +2076,31 @@ mtime_ms = 1796596870013
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/1bb436dd-713c-487f-aaf3-e586b07fdfad/04ddc172-d1f0-43a8-aece-be20e6abf357"
 storage_version_token = "1796596917029824"
 content_type = "text/html"
+
+[[outputs]]
+id = "6aJtc4dhPPOMgwDrkEEPh"
+uri = "file://generated-artifacts/mountain-legacy/SummitReady-4b6c63e0-Mountain-Legacy-Shared-Mountain-Review.zip"
+type = "unspecified"
+title = "Mountain Legacy — exact source and test review"
+description = "Candidate 4b6c63e0. Verified 61-payload SHA256 manifest, before/after source, unified diff, regression receipts and device checklist. No build or deployment."
+logical_id = "7d8868de-a583-4698-bed8-11a357e96f03"
+content_hash = "sha256:1b7f0ac1d43df5bfa7ca677ca28b42bfa2a2e52c68c81966752f010031054e58"
+size = 8429225
+mtime_ms = 1796598907052
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/7d8868de-a583-4698-bed8-11a357e96f03/8cbb9fa7-c92f-4e07-bf20-bfd424e6950d"
+storage_version_token = "1796598950945670"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "6s-lwvZMRydM0cWHfqWg0"
+uri = "file://generated-artifacts/mountain-legacy/Mountain-Legacy-Shared-Mountain-Visual-Review.html"
+type = "html"
+title = "Mountain Legacy — isolated before/after screenshots"
+description = "Actual shared components with clearly labelled synthetic state. Includes gallery contrast, empty/collected private history and quick-save content; not signed-in or native acceptance."
+logical_id = "35f06f87-3b4a-4395-a7af-d57f42dfdfce"
+content_hash = "sha256:47dcdb40a32933bc28f0bc2b91cc2b0a8b6431bb69460b0160111eca74f2a352"
+size = 478469
+mtime_ms = 1796598905012
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/35f06f87-3b4a-4395-a7af-d57f42dfdfce/eb82a699-1197-4b22-8722-a85adb02aea0"
+storage_version_token = "1796598951523630"
+content_type = "text/html"
