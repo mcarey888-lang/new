@@ -1922,3 +1922,17 @@ mtime_ms = 1796557669270
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/0f3af5ee-98c3-4a52-b469-bffe0bc3419b/d03c422b-5cd3-4bd9-9bb6-017ed668fbec"
 storage_version_token = "1796557740485941"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "qLgRyTK11aM9OhLo7sVXa"
+uri = "file://generated-artifacts/first-party-live-reporting/SummitReady-cd8d2a2b-PRIVATE-FIRST-PARTY-REPORTING-REVIEW.zip"
+type = "unspecified"
+title = "SummitReady cd8d2a2b — private reporting review"
+description = "Exact before/after diff, 59 hashed payloads, 105 focused test results, live aggregate receipts, and the two remaining reporting-access actions. Not a native build."
+logical_id = "4edbd50f-98ac-410b-9fca-b2663d18cd97"
+content_hash = "sha256:1bd006a9b535f8682f63874ae7640a1ebd70d1f7be7de68752960f7579af02c9"
+size = 506251
+mtime_ms = 1796564476077
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/4edbd50f-98ac-410b-9fca-b2663d18cd97/d0482c32-e2a0-47f5-a8a4-3534a2639d8e"
+storage_version_token = "1796564497477523"
+content_type = "application/octet-stream"
