@@ -1964,3 +1964,17 @@ mtime_ms = 1796578717297
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/034fac1f-ee3f-4e47-b640-8ed225f0b64f/b10b47e0-8905-436b-9d0d-795a3b839650"
 storage_version_token = "1796578752818047"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "dEwwXThX8e0XpncqMhMLV"
+uri = "file://generated-artifacts/mountain-legacy/SummitReady-3873cdf4-PRIVATE-MOUNTAIN-LEGACY-READINESS-REVIEW.zip"
+type = "unspecified"
+title = "Mountain Legacy — private release-readiness review"
+description = "Exact 3873cdf4 candidate, 56 hashed payloads, before/after diffs, real-storage and regression receipts, individual failure triage, migration safety and owner acceptance checklist. Review ready; release NO-GO pending acceptance."
+logical_id = "f8b369ba-339a-47ec-908e-2f123b965432"
+content_hash = "sha256:a63b8846b314e0ad6324a2f28af21af7409a44b8d734850cdd95a9b2ca2c1313"
+size = 337931
+mtime_ms = 1796580901190
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/f8b369ba-339a-47ec-908e-2f123b965432/7b2f3917-d6b7-452d-9e81-909b484e77be"
+storage_version_token = "1796580921687371"
+content_type = "application/octet-stream"
