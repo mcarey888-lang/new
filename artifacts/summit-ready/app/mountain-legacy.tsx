@@ -24,19 +24,21 @@ import { useMountainLegacy } from "@/hooks/useMountainLegacy";
 import { publicDisplayName } from "@/utils/publicDisplayName";
 import {
   ascentTimeline, badgesEarnedBy, COLLECTIONS, collectionCounts, EMPTY_FILTERS, filterPeaks,
-  collectionProgress, formatLegacyDate, formatMetres, peakFromCatalogue, readCollectionTotal, uniqueValues, yearsByPeak, type PeakFilters,
+  collectionProgress, contextCoverage, formatLegacyDate, formatMetres, peakFromCatalogue, readCollectionTotal, uniqueValues, yearsByPeak, type PeakFilters,
 } from "@/components/legacy/legacyModel";
 import { Chip, EmptyState, Header, LButton, Notice, Panel, PeakArt, Pill, Segmented, SkeletonBlock, useLegacyTheme } from "@/components/legacy/LegacyParts";
 import { AscentForm } from "@/components/legacy/AscentForm";
 import { LegacyLeaderboard, LegacyMap, QuickAdd } from "@/components/legacy/LegacySections";
 import { Celebration, SummitDetail } from "@/components/legacy/SummitDetail";
+import { ConflictResolver, LegacyPhotoProvider, PhotoStorage, RecordingChecks } from "@/components/legacy/LegacySync";
+import { purgeLegacyPhotoCache } from "@/components/legacy/legacyPhotoSync";
 
 type Mode =
   | { kind: "home" }
   | { kind: "quick"; query?: string; peaks?: LegacyPeak[] }
   | { kind: "log"; outing?: LegacyOuting | null; peaks?: LegacyPeak[] }
   | { kind: "detail"; peakId: string }
-  | { kind: "celebrate"; peaks: LegacyPeak[]; badges: LegacyBadge[] };
+  | { kind: "celebrate"; peaks: LegacyPeak[]; badges: LegacyBadge[]; photo?: string | null };
 type View_ = "gallery" | "map" | "timeline" | "table";
 
 /** Owner boundary: everything below is keyed by the signed-in user, so a
@@ -45,6 +47,11 @@ type View_ = "gallery" | "map" | "timeline" | "table";
 export default function MountainLegacyScreen() {
   useScreenView("mountain-legacy");
   const { userId } = useAuth();
+  // Account change: revoke web object URLs and drop the previous owner's private download cache.
+  useEffect(() => {
+    const owner = userId ?? null;
+    return () => { void purgeLegacyPhotoCache(owner); };
+  }, [userId]);
   return <LegacyOwnerScreen key={userId ?? "signed-out"} ownerId={userId ?? null} />;
 }
 
@@ -111,7 +118,7 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
     const badges = badgesEarnedBy(legacy.outings, [outing], legacy.gps);
     await legacy.save(outing);
     if (!stillOwner()) return;
-    setMode(isNew ? { kind: "celebrate", peaks: outing.peaks, badges } : { kind: "detail", peakId: normalisePeakId(outing.peaks[0].id) });
+    setMode(isNew ? { kind: "celebrate", peaks: outing.peaks, badges, photo: outing.photos[0] ?? null } : { kind: "detail", peakId: normalisePeakId(outing.peaks[0].id) });
   }
   async function saveMany(outings: LegacyOuting[]) {
     const badges = badgesEarnedBy(legacy.outings, outings, legacy.gps);
@@ -139,9 +146,9 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
     body = <QuickAdd collectedIds={collectedIds} initialQuery={mode.query} initialPeaks={mode.peaks} onSaveMany={saveMany} onCancel={() => setMode({ kind: "home" })} />;
   } else if (mode.kind === "log") {
     body = <AscentForm initial={mode.outing} initialPeaks={mode.peaks} outings={legacy.outings} gps={legacy.gps} ownerId={userId}
-      collectedIds={collectedIds} onSave={saveOne} onCancel={() => setMode({ kind: "home" })} />;
+      collectedIds={collectedIds} onSave={saveOne} onCancel={() => setMode({ kind: "home" })} loadRoutes={legacy.routeEstimates} />;
   } else if (mode.kind === "celebrate") {
-    body = <Celebration peaks={mode.peaks} badges={mode.badges} totalSummits={legacy.stats.uniqueSummits} onDone={() => setMode({ kind: "home" })} />;
+    body = <Celebration peaks={mode.peaks} badges={mode.badges} totalSummits={legacy.stats.uniqueSummits} photo={mode.photo} onDone={() => setMode({ kind: "home" })} />;
   } else if (mode.kind === "detail") {
     const peak = legacy.stats.peaks.find(p => normalisePeakId(p.id) === mode.peakId);
     body = peak ? <SummitDetail peak={peak} outings={legacy.outings} gps={legacy.gps}
@@ -173,11 +180,13 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
             </View>
           </View>
           <Text style={s.footnote}>
-            Gain: {formatMetres(st.trackedM)} GPS · {formatMetres(st.manualM)} self-reported · {formatMetres(st.estimatedM)} route estimates
-            {st.unknownGainOutings ? ` · ${st.unknownGainOutings} outings with unknown gain, not counted` : ""}. {legacy.gpsCoverage}
+            Gain: {formatMetres(st.trackedM)} GPS recorded · {formatMetres(st.manualM)} self-reported or entered manually · {formatMetres(st.estimatedM)} route estimates
+            {st.unknownGainOutings ? ` · ${st.unknownGainOutings} outings with unknown gain, not counted` : ""}. {contextCoverage(st)} {legacy.gpsCoverage}
           </Text>
           {legacy.error ? <View style={{ marginTop: SP.sm, gap: SP.sm }}><Notice tone="error" text={legacy.error} /><LButton compact variant="secondary" label="Retry" onPress={() => void legacy.refresh()} /></View> : null}
         </Section>
+
+        {legacy.conflicts.length ? <ConflictResolver conflicts={legacy.conflicts} onResolve={legacy.resolveConflict} /> : null}
 
         <Section entering={enter(1)} style={s.ctaRow}>
           <Pressable style={[s.cta, s.ctaMain]} onPress={() => setMode({ kind: "quick" })} accessibilityRole="button" accessibilityLabel="Quick add summits" testID="legacy-quick-add-cta">
@@ -221,7 +230,7 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
                     accessibilityLabel={`${formatLegacyDate(a.date)}, ${a.peaks.map(p => p.name).join(", ")}`}>
                     <View style={s.tlRail}><View style={s.tlDot} />{i < arr.length - 1 ? <View style={s.tlLine} /> : null}</View>
                     <View style={{ flex: 1, paddingBottom: SP.lg }}>
-                      <Text style={s.tlDate}>{formatLegacyDate(a.date).toUpperCase()}{a.source === "gps" ? "  ·  GPS" : ""}</Text>
+                      <Text style={s.tlDate}>{formatLegacyDate(a.date).toUpperCase()}{a.source === "gps" ? "  ·  GPS" : a.source === "history" ? "  ·  HIKE HISTORY" : ""}</Text>
                       <Text style={s.cellName}>{a.peaks.map(p => p.name).join(", ")}</Text>
                       <Text style={s.cellMeta}>{[a.route, a.gain].filter(Boolean).join(" · ")}</Text>
                     </View>
@@ -262,6 +271,9 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
           </>
         )}
 
+        <RecordingChecks gps={legacy.gps} onVerify={legacy.verifyRecording} />
+        <PhotoStorage load={legacy.loadInventory} onDelete={legacy.deleteServerPhoto} backlog={legacy.photoBacklog} pending={legacy.pendingUploads} onDiscardPending={legacy.discardPendingUpload} />
+
         <Section entering={enter(4)} style={{ gap: SP.sm }}>
           <Text style={s.sectionTitle}>Legacy honours</Text>
           {legacy.badges.length === 0 ? <Notice text="Your first collected summit earns your first honour. These sit alongside your training awards, never replacing them." />
@@ -283,7 +295,7 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: BASECAMP.gutter, paddingTop: SP.md, paddingBottom: botPad }}
         keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
-        {body}
+        <LegacyPhotoProvider value={legacy.photoUri}>{body}</LegacyPhotoProvider>
       </ScrollView>
     </View>
   );

@@ -3,6 +3,7 @@ import { getAuth, clerkClient } from "@clerk/express";
 import { sql } from "drizzle-orm";
 import type { Request, Response } from "express";
 import { deleteCommunityPhoto, listOwnedCommunityMedia } from "../routes/community";
+import { listOwnedLegacyMedia } from "./mountainLegacyMedia";
 import { advanceAccountDeletion, mergeErasureIdentifiers, type DeletionState } from "./accountDeletionFlow";
 import { deleteRevenueCatCustomer } from "./membershipAccess";
 import { CONTROLLED_TRIAL_ROW, eraseControlledTrialOwner,
@@ -11,6 +12,8 @@ import { CONTROLLED_TRIAL_ROW, eraseControlledTrialOwner,
 /** Known owner columns only. Child ledgers must precede RESTRICT parents.
  * Do not match globally reused legacy source IDs or mountain catalogue rows. */
 export const OWNER_DELETIONS: Array<[string, string[]]> = [
+  ["mountain_legacy_photos", ["owner_user_id"]],
+  ["mountain_legacy_verifications", ["owner_user_id"]],
   ["mountain_legacy_outings", ["owner_user_id"]],
   ["mountain_legacy_preferences", ["owner_user_id"]],
   ["openai_measurement_clicks", ["owner_user_id"]],
@@ -108,6 +111,7 @@ export async function runAccountDeletion(owner: string, erasureIdentifiers?: Rec
       job.state.media = [...new Set([
         ...photos.rows.map((row: any) => row.path).filter((path: unknown): path is string => typeof path === "string" && !!path),
         ...await listOwnedCommunityMedia(owner),
+        ...await listOwnedLegacyMedia(owner),
       ])];
       job.state.completed.push("media_inventory");
       await save(job.state);

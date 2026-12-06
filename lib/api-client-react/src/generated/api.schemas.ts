@@ -5,12 +5,46 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type LegacyPhotoUploadRequestContentType =
+  (typeof LegacyPhotoUploadRequestContentType)[keyof typeof LegacyPhotoUploadRequestContentType];
+
+export const LegacyPhotoUploadRequestContentType = {
+  "image/jpeg": "image/jpeg",
+  "image/png": "image/png",
+  "image/webp": "image/webp",
+} as const;
+
+export interface LegacyPhotoUploadRequest {
+  photoId: string;
+  /**
+   * @minimum 1
+   * @maximum 5242880
+   */
+  sizeBytes: number;
+  contentType: LegacyPhotoUploadRequestContentType;
+}
+
 export type LegacySyncRequestOutingsItem = { [key: string]: unknown };
 
 export interface LegacySyncRequest {
   /** @maxItems 100 */
   outings: LegacySyncRequestOutingsItem[];
 }
+
+/**
+ * @nullable
+ */
+export type LegacyPreferenceRequestCoarseRegion =
+  | (typeof LegacyPreferenceRequestCoarseRegion)[keyof typeof LegacyPreferenceRequestCoarseRegion]
+  | null;
+
+export const LegacyPreferenceRequestCoarseRegion = {
+  "GB-ENG": "GB-ENG",
+  "GB-SCT": "GB-SCT",
+  "GB-WLS": "GB-WLS",
+  "GB-NIR": "GB-NIR",
+  IE: "IE",
+} as const;
 
 export interface LegacyPreferenceRequest {
   optIn: boolean;
@@ -19,6 +53,9 @@ export interface LegacyPreferenceRequest {
    * @maxLength 50
    */
   displayName: string;
+  localOptIn?: boolean;
+  /** @nullable */
+  coarseRegion?: LegacyPreferenceRequestCoarseRegion;
 }
 
 export type FirstPartyMetricUnit =
@@ -1422,6 +1459,29 @@ export interface CanonicalHistoryResponse {
   items: CanonicalHistoryItem[];
 }
 
+export type PrepareLegacyPhotoUpload200 = {
+  photoId: string;
+  uploadUrl: string;
+};
+
+export type GetLegacyPhotoInventory200 = { [key: string]: unknown };
+
+export type CompleteLegacyPhotoUpload200 = {
+  reference: string;
+};
+
+export type UploadLegacyPhotoBytes200 = { [key: string]: unknown };
+
+export type DeleteLegacyPhoto200 = { [key: string]: unknown };
+
+export type GetLegacyRouteEstimatesParams = {
+  mountainId: string;
+};
+
+export type GetLegacyRouteEstimates200 = { [key: string]: unknown };
+
+export type VerifyLegacyRecording200 = { [key: string]: unknown };
+
 export type GetMountainLegacy200OutingsItem = { [key: string]: unknown };
 
 export type GetMountainLegacy200GpsItem = { [key: string]: unknown };
@@ -1501,6 +1561,8 @@ export type GetLegacyLeaderboardScope =
 
 export const GetLegacyLeaderboardScope = {
   global: "global",
+  following: "following",
+  mutual: "mutual",
   friends: "friends",
   local: "local",
 } as const;

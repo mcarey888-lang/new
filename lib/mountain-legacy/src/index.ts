@@ -77,6 +77,11 @@ export interface GpsLegacyOuting {
   distanceKm: number | null;
   /** Set only by a trusted server projection, never a manual-edit UI. */
   validated: boolean;
+  gainSource?: "gps" | "manual" | "route_estimate" | "estimate" | "unknown";
+  context?: "outdoor" | "indoor" | "virtual" | "unclassified";
+  aliases?: string[];
+  datePrecision?: "day" | "unknown";
+  summitsValidated?: boolean;
 }
 export const legacyGpsOutingSchema = z.object({
   id: z.string().min(1).max(256), sourceId: z.string().max(256).optional(),
@@ -85,7 +90,36 @@ export const legacyGpsOutingSchema = z.object({
   ascentM: z.number().finite().nonnegative().nullable(),
   distanceKm: z.number().finite().nonnegative().nullable(),
   validated: z.boolean(),
+  gainSource: z.enum(["gps", "manual", "route_estimate", "estimate", "unknown"]).optional(),
+  context: z.enum(["outdoor", "indoor", "virtual", "unclassified"]).optional(),
+  aliases: z.array(z.string()).optional(),
+  datePrecision: z.enum(["day", "unknown"]).optional(),
+  summitsValidated: z.boolean().optional(),
 });
+/** Stable identities only. Never collapse separate outings by date/name/height.
+ * Union all aliases before choosing a projection, including bridging records. */
+export function reconcileLegacyActivities(records: readonly GpsLegacyOuting[]): GpsLegacyOuting[] {
+  const parent = new Map<string, string>();
+  const find = (id: string): string => {
+    if (!parent.has(id)) parent.set(id, id);
+    const p = parent.get(id)!;
+    if (p !== id) parent.set(id, find(p));
+    return parent.get(id)!;
+  };
+  const keys = (o: GpsLegacyOuting) => [o.id, ...(o.sourceId ? [o.sourceId, `recorded:${o.sourceId}`] : []), ...(o.aliases ?? [])];
+  for (const row of records) {
+    const ids = keys(row);
+    for (const id of ids.slice(1)) parent.set(find(id), find(ids[0]));
+  }
+  const groups = new Map<string, GpsLegacyOuting[]>();
+  for (const row of records) { const root = find(row.id); groups.set(root, [...(groups.get(root) ?? []), row]); }
+  return [...groups.values()].map(rows => {
+    const contexts = new Set(rows.map(r => r.context).filter(c=>c && c!=="unclassified"));
+    return { ...rows[0], aliases: [...new Set(rows.flatMap(keys))],
+      ...(contexts.size>1 ? { context: "unclassified" as const } :
+        rows[0].context==="unclassified" && contexts.size===1 ? {context:[...contexts][0]} : {}) };
+  });
+}
 export const normalisePeakId = (id: string) => id.trim().replace(/^sde:mountain:/i, "").toLowerCase();
 export const activeOutings = (outings: readonly LegacyOuting[]) =>
   outings.filter(o => !o.deleted && !o.mergedInto);
@@ -100,6 +134,9 @@ export interface LegacyStats {
   totalAscents: number;
   outingCount: number;
   activeMonths: number;
+  indoorM: number;
+  virtualM: number;
+  unclassifiedM: number;
   highest: LegacyPeak | null;
   countries: string[];
   peaks: Array<LegacyPeak & { ascents: number }>;
@@ -110,10 +147,12 @@ export interface LegacyStats {
 export function calculateLegacyStats(
   outings: readonly LegacyOuting[], gps: readonly GpsLegacyOuting[] = [],
 ): LegacyStats {
-  const uniqueGps = [...new Map(gps.map(o => [o.id, o])).values()];
+  const reconciled = reconcileLegacyActivities(gps);
+  const uniqueGps = reconciled.filter(o => !o.context || o.context === "outdoor");
   const gpsAliases = new Map(uniqueGps.flatMap(o => [
     [o.id, o.id] as const,
     ...(o.sourceId ? [[`recorded:${o.sourceId}`, o.id] as const, [o.sourceId, o.id] as const] : []),
+    ...(o.aliases ?? []).map(alias => [alias, o.id] as const),
   ]));
   const gpsIds = new Set(gpsAliases.keys());
   const manual = activeOutings(outings);
@@ -136,10 +175,15 @@ export function calculateLegacyStats(
     trackedM: 0, manualM: 0, estimatedM: 0, combinedM: 0,
     unknownGainOutings: 0, uniqueSummits: 0, totalAscents: 0,
     outingCount: uniqueGps.length, highest: null, countries: [], peaks: [],
-    activeMonths: 0,
+    activeMonths: 0, indoorM: 0, virtualM: 0, unclassifiedM: 0,
   };
   for (const outing of uniqueGps) {
-    if (outing.ascentM !== null && Number.isFinite(outing.ascentM) && outing.ascentM >= 0) result.trackedM += outing.ascentM;
+    if (outing.ascentM !== null && Number.isFinite(outing.ascentM) && outing.ascentM >= 0) {
+      if (outing.gainSource === "manual") result.manualM += outing.ascentM;
+      else if (outing.gainSource === "route_estimate" || outing.gainSource === "estimate") result.estimatedM += outing.ascentM;
+      else if (outing.gainSource !== "unknown") result.trackedM += outing.ascentM;
+      else result.unknownGainOutings++;
+    }
     else result.unknownGainOutings++;
     // Summit claims attached to a GPS hike remain self-reported; a link proves
     // identity/deduplication only, never validates a summit or leaderboard credit.
@@ -162,8 +206,13 @@ export function calculateLegacyStats(
     .sort((a, b) => b.elevationM! - a.elevationM!)[0] ?? null;
   result.countries = [...new Set(result.peaks.flatMap(p => p.country ? [p.country] : []))].sort();
   result.combinedM = result.trackedM + result.manualM + result.estimatedM;
+  for (const activity of reconciled) {
+    if (activity.context === "indoor") result.indoorM += activity.ascentM ?? 0;
+    if (activity.context === "virtual") result.virtualM += activity.ascentM ?? 0;
+    if (activity.context === "unclassified") result.unclassifiedM += activity.ascentM ?? 0;
+  }
   result.activeMonths = new Set([
-    ...uniqueGps.flatMap(o => /^\d{4}-\d{2}-\d{2}/.test(o.date) ? [o.date.slice(0, 7)] : []),
+    ...uniqueGps.flatMap(o => o.datePrecision !== "unknown" && /^\d{4}-\d{2}-\d{2}/.test(o.date) ? [o.date.slice(0, 7)] : []),
     ...manual.flatMap(o => o.date.precision === "month" || o.date.precision === "day" ? [o.date.value.slice(0, 7)] : []),
   ]).size;
   return result;

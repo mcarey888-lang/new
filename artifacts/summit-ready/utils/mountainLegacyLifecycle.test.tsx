@@ -11,7 +11,9 @@ vi.mock("@clerk/expo", () => ({
   useAuth: () => ({ userId: f.owner, isLoaded: true,
     getToken: async () => f.owner ? `test.${btoa(JSON.stringify({ sub: f.owner }))}.test` : null }),
 }));
+vi.mock("expo-crypto", () => ({ randomUUID: () => crypto.randomUUID() }));
 vi.mock("react-native", () => ({
+  Platform: { OS: "web" },
   AppState: { addEventListener: (_event: string, callback: typeof f.foreground) => {
     f.foreground = callback; return { remove() { f.foreground = null; } };
   } },
@@ -27,7 +29,15 @@ vi.mock("@/utils/authRequest", () => ({
   tokenBelongsToUser: (token: string, owner: string) => JSON.parse(atob(token.split(".")[1])).sub === owner,
 }));
 vi.mock("@/utils/mountainLegacyStore", async () => import("./mountainLegacyStore"));
+vi.mock("@/components/legacy/legacyPhotoSync", async () => import("../components/legacy/legacyPhotoSync"));
+vi.mock("@/components/legacy/legacyModel", async () => import("../components/legacy/legacyModel"));
 vi.mock("@workspace/api-client-react", () => ({
+  getGetLegacyLeaderboardQueryKey: (p: unknown) => ["/api/mountain-legacy/leaderboard", p],
+  prepareLegacyPhotoUpload: async () => { throw new Error("unused"); },
+  completeLegacyPhotoUpload: async () => { throw new Error("unused"); },
+  getLegacyPhoto: async () => { throw new Error("unused"); },
+  deleteLegacyPhoto: async () => ({}), getLegacyPhotoInventory: async () => ({}),
+  getLegacyRouteEstimates: async () => ({}), verifyLegacyRecording: async () => ({}),
   getMountainLegacy: async (options: RequestInit) => {
     if (f.offline) throw new Error("Synthetic offline");
     const owner = JSON.parse(atob((options.headers as any).Authorization.split(".")[1])).sub;

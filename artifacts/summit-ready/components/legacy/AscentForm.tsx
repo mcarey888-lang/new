@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { Image as ExpoImage } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import * as Crypto from "expo-crypto";
 import { ImagePlus, X } from "lucide-react-native";
@@ -9,7 +8,9 @@ import {
   type GpsLegacyOuting, type LegacyDate, type LegacyOuting, type LegacyPeak,
 } from "@workspace/mountain-legacy";
 import { SP, TYPE } from "@/constants/tokens";
-import { buildLegacyDate } from "./legacyModel";
+import { buildLegacyDate, formatMetres, type LegacyRoute, type LegacyRouteEstimates } from "./legacyModel";
+import { PrivatePhoto } from "./LegacySync";
+import { LEGACY_PHOTO_MAX_BYTES, photoContentType } from "@/utils/mountainLegacyStore";
 import { legacyPhotoDir } from "./legacyPhotoStorage";
 import { Field, Notice, LButton, Segmented, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
 import { SummitSearch } from "./SummitSearch";
@@ -33,8 +34,9 @@ async function persistPhoto(uri: string, ownerId: string): Promise<string> {
 }
 
 export function AscentForm({
-  initial, initialPeaks = [], outings, gps, ownerId, collectedIds, onSave, onCancel,
+  initial, initialPeaks = [], outings, gps, ownerId, collectedIds, onSave, onCancel, loadRoutes,
 }: {
+  loadRoutes?: (mountainId: string) => Promise<LegacyRouteEstimates>;
   initial?: LegacyOuting | null;
   initialPeaks?: LegacyPeak[];
   outings: LegacyOuting[];
@@ -53,7 +55,9 @@ export function AscentForm({
   const [year, setYear] = useState(parts[0] ?? "");
   const [month, setMonth] = useState(parts[1] ?? "");
   const [day, setDay] = useState(parts[2] ?? "");
-  const [gainKnown, setGainKnown] = useState<"unknown" | "manual">(initial?.gain.source === "manual" ? "manual" : "unknown");
+  const [gainKnown, setGainKnown] = useState<"unknown" | "manual" | "route">(initial?.gain.source === "manual" ? "manual" : initial?.gain.source === "route_estimate" ? "route" : "unknown");
+  const [routeState, setRouteState] = useState<LegacyRouteEstimates | "loading" | "error" | null>(null);
+  const [picked, setPicked] = useState<LegacyRoute | null>(null);
   const [gain, setGain] = useState(initial?.gain.source === "manual" ? String(initial.gain.metres) : "");
   const [distance, setDistance] = useState(initial?.distanceKm != null ? String(initial.distanceKm) : "");
   const [route, setRoute] = useState(initial?.route ?? "");
@@ -80,7 +84,10 @@ export function AscentForm({
       if (!permission.granted) { Alert.alert("Photo access needed", "Allow photo access to keep pictures with this memory."); return; }
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, selectionLimit: 20 - photos.length, quality: 0.85 });
       if (result.canceled || !alive.current) return;
-      const saved = await Promise.all(result.assets.map(a => persistPhoto(a.uri, ownerId)));
+      const accepted = result.assets.filter(a => (a.fileSize == null || a.fileSize <= LEGACY_PHOTO_MAX_BYTES) &&
+        (Platform.OS === "web" || photoContentType(a.uri) !== null || a.mimeType === "image/jpeg" || a.mimeType === "image/png" || a.mimeType === "image/webp"));
+      if (accepted.length < result.assets.length) Alert.alert("Some photos skipped", "Each photo must be a JPEG, PNG or WebP of 5 MB or less.");
+      const saved = await Promise.all(accepted.map(a => persistPhoto(a.uri, ownerId)));
       if (!alive.current) return;
       setPhotos(cur => [...new Set([...cur, ...saved])].slice(0, 20));
     } catch {
@@ -88,7 +95,16 @@ export function AscentForm({
     } finally { if (alive.current) setPicking(false); }
   }
 
+  useEffect(() => {
+    if (gainKnown !== "route" || !loadRoutes || peaks.length !== 1) { setRouteState(null); return; }
+    let live = true;
+    setRouteState("loading");
+    loadRoutes(peaks[0].id).then(r => { if (live && alive.current) setRouteState(r); }, () => { if (live && alive.current) setRouteState("error"); });
+    return () => { live = false; };
+  }, [gainKnown, loadRoutes, peaks]);
+
   function build(): LegacyOuting | null {
+    if (gainKnown === "route" && !picked && initial?.gain.source !== "route_estimate") { setError("Choose one of the listed published routes, or set gain to Not known."); return null; }
     const now = new Date().toISOString();
     const distanceKm = distance.trim() ? Number(distance.replace(",", ".")) : null;
     const metres = Number(gain);
@@ -99,7 +115,9 @@ export function AscentForm({
       revision: initial ? initial.revision + 1 : 1,
       peaks,
       date: buildLegacyDate(precision, year, month, day),
-      gain: gainKnown === "manual" ? { source: "manual", metres } : initial?.gain.source === "route_estimate" ? initial.gain : { source: "unknown" },
+      gain: gainKnown === "manual" ? { source: "manual", metres }
+        : gainKnown === "route" && picked ? { source: "route_estimate", metres: picked.ascentM, routeId: picked.id, evidence: picked.evidence }
+        : gainKnown === "route" && initial?.gain.source === "route_estimate" ? initial.gain : { source: "unknown" },
       distanceKm, route: route.trim(), notes: notes.trim(), photos,
       createdAt: initial?.createdAt ?? now, updatedAt: now,
       deleted: false, mergedInto: null, linkedGpsId: initial?.linkedGpsId ?? null, mergedOriginals: initial?.mergedOriginals ?? [],
@@ -162,12 +180,27 @@ export function AscentForm({
         <Field label="Route (optional)" value={route} onChangeText={setRoute} placeholder="e.g. Striding Edge from Glenridding" maxLength={500} testID="legacy-route" />
         <Field label="Distance in km (optional)" value={distance} onChangeText={setDistance} keyboardType="decimal-pad" placeholder="—" testID="legacy-distance" />
         <Text style={f.fieldLabel}>ELEVATION GAIN</Text>
-        <Segmented options={[{ value: "unknown", label: "Not known" }, { value: "manual", label: "I recorded it" }]} value={gainKnown} onChange={setGainKnown} />
-        {gainKnown === "manual" ? (
+        <Segmented options={[{ value: "unknown", label: "Not known" }, { value: "manual", label: "I recorded it" }, ...(loadRoutes ? [{ value: "route" as const, label: "Route estimate" }] : [])]} value={gainKnown} onChange={v => { setGainKnown(v); setPicked(null); }} />
+        {gainKnown === "route" ? (
+          <View style={{ gap: SP.sm }} testID="legacy-route-estimates">
+            {initial?.gain.source === "route_estimate" && !picked ? <Text style={f.helper}>Current: {formatMetres(initial.gain.metres)} route estimate. {initial.gain.evidence}</Text> : null}
+            {peaks.length !== 1 ? <Text style={f.helper}>Route estimates are available only when one summit is selected.</Text>
+              : routeState === "loading" ? <Text style={f.helper}>Looking for published routes…</Text>
+              : routeState === "error" ? <Notice tone="warn" text="Route estimates could not be loaded. Gain stays unknown unless you choose otherwise." />
+              : routeState && routeState.status === "available" ? routeState.routes.map(r => (
+                <Pressable key={r.id} onPress={() => setPicked(r)} style={[f.routeOption, picked?.id === r.id && f.routeOn]} accessibilityRole="radio"
+                  accessibilityState={{ selected: picked?.id === r.id }} accessibilityLabel={`${r.name}, ${r.ascentM} metres route ascent`} testID={`legacy-route-${r.id}`}>
+                  <Text style={f.routeName}>{r.name} · {formatMetres(r.ascentM)} ascent</Text>
+                  <Text style={f.helper}>{r.evidence}</Text>
+                </Pressable>
+              ))
+              : routeState ? <Notice tone="warn" testID="legacy-route-unavailable" text={`Route estimate unavailable. ${routeState.reason}`} /> : null}
+            <Text style={f.helper}>Uses the route's published ascent, never the summit's height. Labelled as an estimate.</Text>
+          </View>
+        ) : gainKnown === "manual" ? (
           <Field label="Gain in metres" value={gain} onChangeText={setGain} keyboardType="number-pad" maxLength={6} testID="legacy-gain"
             hint="Only a figure you actually recorded. It is labelled as self-reported." />
         ) : <Text style={f.helper}>Unknown gain is kept honestly as unknown — it never turns into a guess.</Text>}
-        {initial?.gain.source === "route_estimate" && gainKnown === "unknown" ? <Text style={f.helper}>The existing route estimate is kept.</Text> : null}
       </View>
 
       <View style={{ gap: SP.md }}>
@@ -176,7 +209,7 @@ export function AscentForm({
         <View style={f.photos}>
           {photos.map(uri => (
             <View key={uri} style={f.photo}>
-              <ExpoImage source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel="Memory photo" />
+              <PrivatePhoto photoRef={uri} style={{ width: 78, height: 78 }} label="Memory photo" />
               <Pressable onPress={() => setPhotos(cur => cur.filter(x => x !== uri))} style={f.photoX} accessibilityRole="button" accessibilityLabel="Remove photo">
                 <X size={12} color={t.text} />
               </Pressable>
@@ -188,7 +221,7 @@ export function AscentForm({
             </Pressable>
           ) : null}
         </View>
-        <Text style={f.helper}>Photos stay private on this device. They are not uploaded or shared.</Text>
+        <Text style={f.helper}>Photos stay private: kept on this device and backed up only to your own account (JPEG, PNG or WebP, up to 5 MB each, 20 per outing). Removing a photo here never deletes it from other outings.</Text>
       </View>
 
       {error ? <Notice tone="error" text={error} testID="legacy-form-error" /> : null}
@@ -208,6 +241,9 @@ const make_f = (t: LegacyTheme) => StyleSheet.create({
   tag: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, minHeight: 32, borderRadius: 16, backgroundColor: t.accent },
   tagText: { ...TYPE.smallBold, color: t.accentInk },
   dateRow: { flexDirection: "row", gap: SP.sm },
+  routeOption: { padding: SP.md, borderRadius: 8, borderWidth: 1, borderColor: t.border, backgroundColor: t.panelSub, gap: 4 },
+  routeOn: { borderColor: t.accent },
+  routeName: { ...TYPE.bodyBold, color: t.text },
   photos: { flexDirection: "row", flexWrap: "wrap", gap: SP.sm },
   photo: { width: 78, height: 78, borderRadius: 8, overflow: "hidden", backgroundColor: t.panelSub },
   addPhoto: { alignItems: "center", justifyContent: "center", borderWidth: 1, borderStyle: "dashed", borderColor: t.accentLine },

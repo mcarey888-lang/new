@@ -11,6 +11,8 @@ export type GetLegacyLeaderboardScope =
 
 export const GetLegacyLeaderboardScope = {
   global: "global",
+  following: "following",
+  mutual: "mutual",
   friends: "friends",
   local: "local",
 } as const;

@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { LegacyPreferenceRequestCoarseRegion } from "./legacyPreferenceRequestCoarseRegion";
 
 export interface LegacyPreferenceRequest {
   optIn: boolean;
@@ -13,4 +14,7 @@ export interface LegacyPreferenceRequest {
    * @maxLength 50
    */
   displayName: string;
+  localOptIn?: boolean;
+  /** @nullable */
+  coarseRegion?: LegacyPreferenceRequestCoarseRegion;
 }

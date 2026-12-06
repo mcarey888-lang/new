@@ -35,6 +35,7 @@ import type {
   CommunityEngagement,
   CommunityPostCreate,
   CommunityPostVisibilityInput,
+  CompleteLegacyPhotoUpload200,
   ConfirmRedditMeasurement200,
   ControlledInstallConfirmation,
   ControlledTrialApproval,
@@ -47,6 +48,7 @@ import type {
   DeleteAdminExpeditionDraft200,
   DeleteCommunityComment200,
   DeleteCommunityPost200,
+  DeleteLegacyPhoto200,
   ElevationBankResponse,
   ElevationBankUnavailable,
   ExpeditionArtworkAssignment,
@@ -73,6 +75,9 @@ import type {
   GetFirstPartyReportParams,
   GetLegacyLeaderboard200,
   GetLegacyLeaderboardParams,
+  GetLegacyPhotoInventory200,
+  GetLegacyRouteEstimates200,
+  GetLegacyRouteEstimatesParams,
   GetMembershipAccess200,
   GetMembershipAccessParams,
   GetMountainDiscoveryParams,
@@ -80,6 +85,7 @@ import type {
   GetMountainWeatherParams,
   HealthStatus,
   ImportExpeditionDrafts201,
+  LegacyPhotoUploadRequest,
   LegacyPreferenceRequest,
   LegacySyncRequest,
   ListAdminExpeditions200,
@@ -97,6 +103,7 @@ import type {
   OpenaiMeasurementDiagnostic,
   OpenaiMeasurementInput,
   OpenaiMeasurementValidation,
+  PrepareLegacyPhotoUpload200,
   PrivateRecordedHikeBackupInput,
   RedditConsentInput,
   RedditWebhookEnvelope,
@@ -118,6 +125,8 @@ import type {
   UpdateCommunityPostVisibility200,
   UpdateOpenaiMeasurement202,
   UploadCommunityPostPhoto200,
+  UploadLegacyPhotoBytes200,
+  VerifyLegacyRecording200,
   VirtualExpeditionSearchInput,
 } from "./api.schemas";
 
@@ -129,6 +138,665 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+export const getPrepareLegacyPhotoUploadUrl = () => {
+  return `/api/mountain-legacy/photos/upload`;
+};
+
+export const prepareLegacyPhotoUpload = async (
+  legacyPhotoUploadRequest: LegacyPhotoUploadRequest,
+  options?: RequestInit,
+): Promise<PrepareLegacyPhotoUpload200> => {
+  return customFetch<PrepareLegacyPhotoUpload200>(
+    getPrepareLegacyPhotoUploadUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(legacyPhotoUploadRequest),
+    },
+  );
+};
+
+export const getPrepareLegacyPhotoUploadMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof prepareLegacyPhotoUpload>>,
+    TError,
+    { data: BodyType<LegacyPhotoUploadRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof prepareLegacyPhotoUpload>>,
+  TError,
+  { data: BodyType<LegacyPhotoUploadRequest> },
+  TContext
+> => {
+  const mutationKey = ["prepareLegacyPhotoUpload"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof prepareLegacyPhotoUpload>>,
+    { data: BodyType<LegacyPhotoUploadRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return prepareLegacyPhotoUpload(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PrepareLegacyPhotoUploadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof prepareLegacyPhotoUpload>>
+>;
+export type PrepareLegacyPhotoUploadMutationBody =
+  BodyType<LegacyPhotoUploadRequest>;
+export type PrepareLegacyPhotoUploadMutationError = ErrorType<void>;
+
+export const usePrepareLegacyPhotoUpload = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof prepareLegacyPhotoUpload>>,
+    TError,
+    { data: BodyType<LegacyPhotoUploadRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof prepareLegacyPhotoUpload>>,
+  TError,
+  { data: BodyType<LegacyPhotoUploadRequest> },
+  TContext
+> => {
+  return useMutation(getPrepareLegacyPhotoUploadMutationOptions(options));
+};
+
+export const getGetLegacyPhotoInventoryUrl = () => {
+  return `/api/mountain-legacy/photos`;
+};
+
+export const getLegacyPhotoInventory = async (
+  options?: RequestInit,
+): Promise<GetLegacyPhotoInventory200> => {
+  return customFetch<GetLegacyPhotoInventory200>(
+    getGetLegacyPhotoInventoryUrl(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetLegacyPhotoInventoryQueryKey = () => {
+  return [`/api/mountain-legacy/photos`] as const;
+};
+
+export const getGetLegacyPhotoInventoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLegacyPhotoInventory>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getLegacyPhotoInventory>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetLegacyPhotoInventoryQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getLegacyPhotoInventory>>
+  > = ({ signal }) => getLegacyPhotoInventory({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLegacyPhotoInventory>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLegacyPhotoInventoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLegacyPhotoInventory>>
+>;
+export type GetLegacyPhotoInventoryQueryError = ErrorType<unknown>;
+
+export function useGetLegacyPhotoInventory<
+  TData = Awaited<ReturnType<typeof getLegacyPhotoInventory>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getLegacyPhotoInventory>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLegacyPhotoInventoryQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getCompleteLegacyPhotoUploadUrl = (photoId: string) => {
+  return `/api/mountain-legacy/photos/${photoId}/complete`;
+};
+
+export const completeLegacyPhotoUpload = async (
+  photoId: string,
+  options?: RequestInit,
+): Promise<CompleteLegacyPhotoUpload200> => {
+  return customFetch<CompleteLegacyPhotoUpload200>(
+    getCompleteLegacyPhotoUploadUrl(photoId),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getCompleteLegacyPhotoUploadMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof completeLegacyPhotoUpload>>,
+    TError,
+    { photoId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof completeLegacyPhotoUpload>>,
+  TError,
+  { photoId: string },
+  TContext
+> => {
+  const mutationKey = ["completeLegacyPhotoUpload"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof completeLegacyPhotoUpload>>,
+    { photoId: string }
+  > = (props) => {
+    const { photoId } = props ?? {};
+
+    return completeLegacyPhotoUpload(photoId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CompleteLegacyPhotoUploadMutationResult = NonNullable<
+  Awaited<ReturnType<typeof completeLegacyPhotoUpload>>
+>;
+
+export type CompleteLegacyPhotoUploadMutationError = ErrorType<unknown>;
+
+export const useCompleteLegacyPhotoUpload = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof completeLegacyPhotoUpload>>,
+    TError,
+    { photoId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof completeLegacyPhotoUpload>>,
+  TError,
+  { photoId: string },
+  TContext
+> => {
+  return useMutation(getCompleteLegacyPhotoUploadMutationOptions(options));
+};
+
+export const getUploadLegacyPhotoBytesUrl = (photoId: string) => {
+  return `/api/mountain-legacy/photos/${photoId}/content`;
+};
+
+export const uploadLegacyPhotoBytes = async (
+  photoId: string,
+  uploadLegacyPhotoBytesBody: Blob,
+  options?: RequestInit,
+): Promise<UploadLegacyPhotoBytes200> => {
+  return customFetch<UploadLegacyPhotoBytes200>(
+    getUploadLegacyPhotoBytesUrl(photoId),
+    {
+      ...options,
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/octet-stream",
+        ...options?.headers,
+      },
+      body: uploadLegacyPhotoBytesBody,
+    },
+  );
+};
+
+export const getUploadLegacyPhotoBytesMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadLegacyPhotoBytes>>,
+    TError,
+    { photoId: string; data: BodyType<Blob> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uploadLegacyPhotoBytes>>,
+  TError,
+  { photoId: string; data: BodyType<Blob> },
+  TContext
+> => {
+  const mutationKey = ["uploadLegacyPhotoBytes"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uploadLegacyPhotoBytes>>,
+    { photoId: string; data: BodyType<Blob> }
+  > = (props) => {
+    const { photoId, data } = props ?? {};
+
+    return uploadLegacyPhotoBytes(photoId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UploadLegacyPhotoBytesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uploadLegacyPhotoBytes>>
+>;
+export type UploadLegacyPhotoBytesMutationBody = BodyType<Blob>;
+export type UploadLegacyPhotoBytesMutationError = ErrorType<void>;
+
+export const useUploadLegacyPhotoBytes = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadLegacyPhotoBytes>>,
+    TError,
+    { photoId: string; data: BodyType<Blob> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof uploadLegacyPhotoBytes>>,
+  TError,
+  { photoId: string; data: BodyType<Blob> },
+  TContext
+> => {
+  return useMutation(getUploadLegacyPhotoBytesMutationOptions(options));
+};
+
+export const getGetLegacyPhotoUrl = (photoId: string) => {
+  return `/api/mountain-legacy/photos/${photoId}`;
+};
+
+export const getLegacyPhoto = async (
+  photoId: string,
+  options?: RequestInit,
+): Promise<Blob> => {
+  return customFetch<Blob>(getGetLegacyPhotoUrl(photoId), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetLegacyPhotoQueryKey = (photoId: string) => {
+  return [`/api/mountain-legacy/photos/${photoId}`] as const;
+};
+
+export const getGetLegacyPhotoQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLegacyPhoto>>,
+  TError = ErrorType<unknown>,
+>(
+  photoId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLegacyPhoto>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetLegacyPhotoQueryKey(photoId);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getLegacyPhoto>>> = ({
+    signal,
+  }) => getLegacyPhoto(photoId, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!photoId,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLegacyPhoto>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLegacyPhotoQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLegacyPhoto>>
+>;
+export type GetLegacyPhotoQueryError = ErrorType<unknown>;
+
+export function useGetLegacyPhoto<
+  TData = Awaited<ReturnType<typeof getLegacyPhoto>>,
+  TError = ErrorType<unknown>,
+>(
+  photoId: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLegacyPhoto>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLegacyPhotoQueryOptions(photoId, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getDeleteLegacyPhotoUrl = (photoId: string) => {
+  return `/api/mountain-legacy/photos/${photoId}`;
+};
+
+export const deleteLegacyPhoto = async (
+  photoId: string,
+  options?: RequestInit,
+): Promise<DeleteLegacyPhoto200> => {
+  return customFetch<DeleteLegacyPhoto200>(getDeleteLegacyPhotoUrl(photoId), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteLegacyPhotoMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteLegacyPhoto>>,
+    TError,
+    { photoId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteLegacyPhoto>>,
+  TError,
+  { photoId: string },
+  TContext
+> => {
+  const mutationKey = ["deleteLegacyPhoto"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteLegacyPhoto>>,
+    { photoId: string }
+  > = (props) => {
+    const { photoId } = props ?? {};
+
+    return deleteLegacyPhoto(photoId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteLegacyPhotoMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteLegacyPhoto>>
+>;
+
+export type DeleteLegacyPhotoMutationError = ErrorType<void>;
+
+export const useDeleteLegacyPhoto = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteLegacyPhoto>>,
+    TError,
+    { photoId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteLegacyPhoto>>,
+  TError,
+  { photoId: string },
+  TContext
+> => {
+  return useMutation(getDeleteLegacyPhotoMutationOptions(options));
+};
+
+export const getGetLegacyRouteEstimatesUrl = (
+  params: GetLegacyRouteEstimatesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/mountain-legacy/routes?${stringifiedParams}`
+    : `/api/mountain-legacy/routes`;
+};
+
+export const getLegacyRouteEstimates = async (
+  params: GetLegacyRouteEstimatesParams,
+  options?: RequestInit,
+): Promise<GetLegacyRouteEstimates200> => {
+  return customFetch<GetLegacyRouteEstimates200>(
+    getGetLegacyRouteEstimatesUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetLegacyRouteEstimatesQueryKey = (
+  params?: GetLegacyRouteEstimatesParams,
+) => {
+  return [`/api/mountain-legacy/routes`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetLegacyRouteEstimatesQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLegacyRouteEstimates>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetLegacyRouteEstimatesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLegacyRouteEstimates>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetLegacyRouteEstimatesQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getLegacyRouteEstimates>>
+  > = ({ signal }) =>
+    getLegacyRouteEstimates(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLegacyRouteEstimates>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLegacyRouteEstimatesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLegacyRouteEstimates>>
+>;
+export type GetLegacyRouteEstimatesQueryError = ErrorType<unknown>;
+
+export function useGetLegacyRouteEstimates<
+  TData = Awaited<ReturnType<typeof getLegacyRouteEstimates>>,
+  TError = ErrorType<unknown>,
+>(
+  params: GetLegacyRouteEstimatesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLegacyRouteEstimates>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLegacyRouteEstimatesQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getVerifyLegacyRecordingUrl = (hikeId: string) => {
+  return `/api/mountain-legacy/verify/${hikeId}`;
+};
+
+export const verifyLegacyRecording = async (
+  hikeId: string,
+  options?: RequestInit,
+): Promise<VerifyLegacyRecording200> => {
+  return customFetch<VerifyLegacyRecording200>(
+    getVerifyLegacyRecordingUrl(hikeId),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getVerifyLegacyRecordingMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verifyLegacyRecording>>,
+    TError,
+    { hikeId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof verifyLegacyRecording>>,
+  TError,
+  { hikeId: string },
+  TContext
+> => {
+  const mutationKey = ["verifyLegacyRecording"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof verifyLegacyRecording>>,
+    { hikeId: string }
+  > = (props) => {
+    const { hikeId } = props ?? {};
+
+    return verifyLegacyRecording(hikeId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VerifyLegacyRecordingMutationResult = NonNullable<
+  Awaited<ReturnType<typeof verifyLegacyRecording>>
+>;
+
+export type VerifyLegacyRecordingMutationError = ErrorType<unknown>;
+
+export const useVerifyLegacyRecording = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verifyLegacyRecording>>,
+    TError,
+    { hikeId: string },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof verifyLegacyRecording>>,
+  TError,
+  { hikeId: string },
+  TContext
+> => {
+  return useMutation(getVerifyLegacyRecordingMutationOptions(options));
+};
 
 /**
  * @summary Owner-private outing history, never expedition credits

@@ -7,6 +7,72 @@
  */
 import * as zod from "zod";
 
+export const prepareLegacyPhotoUploadBodySizeBytesMax = 5242880;
+
+export const PrepareLegacyPhotoUploadBody = zod.object({
+  photoId: zod.string(),
+  sizeBytes: zod.number().min(1).max(prepareLegacyPhotoUploadBodySizeBytesMax),
+  contentType: zod.enum(["image/jpeg", "image/png", "image/webp"]),
+});
+
+export const PrepareLegacyPhotoUploadResponse = zod.object({
+  photoId: zod.string(),
+  uploadUrl: zod.string(),
+});
+
+export const GetLegacyPhotoInventoryResponse = zod.record(
+  zod.string(),
+  zod.unknown(),
+);
+
+export const CompleteLegacyPhotoUploadParams = zod.object({
+  photoId: zod.coerce.string(),
+});
+
+export const CompleteLegacyPhotoUploadResponse = zod.object({
+  reference: zod.string(),
+});
+
+export const UploadLegacyPhotoBytesParams = zod.object({
+  photoId: zod.coerce.string(),
+});
+
+export const UploadLegacyPhotoBytesResponse = zod.record(
+  zod.string(),
+  zod.unknown(),
+);
+
+export const GetLegacyPhotoParams = zod.object({
+  photoId: zod.coerce.string(),
+});
+
+export const DeleteLegacyPhotoParams = zod.object({
+  photoId: zod.coerce.string(),
+});
+
+export const DeleteLegacyPhotoResponse = zod.record(
+  zod.string(),
+  zod.unknown(),
+);
+
+export const GetLegacyRouteEstimatesQueryParams = zod.object({
+  mountainId: zod.coerce.string(),
+});
+
+export const GetLegacyRouteEstimatesResponse = zod.record(
+  zod.string(),
+  zod.unknown(),
+);
+
+export const VerifyLegacyRecordingParams = zod.object({
+  hikeId: zod.coerce.string(),
+});
+
+export const VerifyLegacyRecordingResponse = zod.record(
+  zod.string(),
+  zod.unknown(),
+);
+
 /**
  * @summary Owner-private outing history, never expedition credits
  */
@@ -67,7 +133,7 @@ export const GetLegacyLeaderboardQueryParams = zod.object({
     .enum(["elevation", "summits", "days", "distance"])
     .default(getLegacyLeaderboardQueryMetricDefault),
   scope: zod
-    .enum(["global", "friends", "local"])
+    .enum(["global", "following", "mutual", "friends", "local"])
     .default(getLegacyLeaderboardQueryScopeDefault),
 });
 
@@ -84,6 +150,17 @@ export const SetLegacyLeaderboardPreferenceBody = zod.object({
     .string()
     .min(1)
     .max(setLegacyLeaderboardPreferenceBodyDisplayNameMax),
+  localOptIn: zod.boolean().optional(),
+  coarseRegion: zod
+    .union([
+      zod.literal("GB-ENG"),
+      zod.literal("GB-SCT"),
+      zod.literal("GB-WLS"),
+      zod.literal("GB-NIR"),
+      zod.literal("IE"),
+      zod.literal(null),
+    ])
+    .nullish(),
 });
 
 export const SetLegacyLeaderboardPreferenceResponse = zod.object({

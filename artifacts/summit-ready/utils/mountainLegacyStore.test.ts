@@ -72,3 +72,87 @@ describe("private offline legacy storage", () => {
     expect((await readLegacyStore("a")).outings).toHaveLength(2);
   });
 });
+
+import { applyLegacyConflictRefresh, resolveLegacyConflict, allocateLegacyPhotos, syncPayloadFor, RESOLUTION_ARCHIVE_LIMIT } from "./mountainLegacyStore";
+describe("conflict resolution, photos and manual history", () => {
+  const seeded = async () => {
+    const s = await readLegacyStore("alice");
+    return { ...s, outings: [{ ...outing, notes: "mine" }], acknowledged: { o: 1 }, pending: ["o"] };
+  };
+  it("keep server adopts the server copy and archives both", async () => {
+    const s = applyLegacyConflictRefresh(await seeded(), [{ ...outing, revision: 3, notes: "theirs" }], [], "c", "2026-02-01T00:00:00Z");
+    expect(s.conflicts).toHaveLength(1);
+    const r = resolveLegacyConflict(s, "o", "server", "2026-02-02T00:00:00Z", () => "n");
+    expect(r.outings[0].notes).toBe("theirs");
+    expect(r.pending).toEqual([]);
+    expect(r.resolutions[0].local.notes).toBe("mine");
+  });
+  it("keep local rebases on the server revision and stays pending", async () => {
+    const s = applyLegacyConflictRefresh(await seeded(), [{ ...outing, revision: 3, notes: "theirs" }], [], "c", "t");
+    const r = resolveLegacyConflict(s, "o", "local", "2026-02-02T00:00:00Z", () => "n");
+    expect(r.outings[0]).toMatchObject({ notes: "mine", revision: 4 });
+    expect(r.acknowledged.o).toBe(3);
+    expect(r.pending).toEqual(["o"]);
+  });
+  it("server vanishing is a deletion race: no same-id resurrection", async () => {
+    const s = applyLegacyConflictRefresh(await seeded(), [], [], "c", "t");
+    expect(s.conflicts[0].server).toBeNull();
+    expect(() => resolveLegacyConflict(s, "o", "local", "t", () => "n")).toThrow();
+    const r = resolveLegacyConflict(s, "o", "server", "2026-02-02T00:00:00Z", () => "n");
+    expect(r.outings[0].deleted).toBe(true);
+  });
+  it("bounds the resolution archive", async () => {
+    let s = await seeded();
+    for (let i = 0; i < RESOLUTION_ARCHIVE_LIMIT + 5; i++) {
+      s = applyLegacyConflictRefresh({ ...s, pending: ["o"] }, [{ ...outing, revision: i + 5 }], [], "c", "t");
+      s = resolveLegacyConflict(s, "o", "server", "2026-02-02T00:00:00Z", () => "n");
+    }
+    expect(s.resolutions).toHaveLength(RESOLUTION_ARCHIVE_LIMIT);
+  });
+  it("allocates stable photo ids once and withholds outings until photos are ready", async () => {
+    const s0 = { ...(await seeded()), outings: [{ ...outing, photos: ["file:///a.jpg"] }] };
+    let n = 0;
+    const s1 = allocateLegacyPhotos(s0, () => `id${n++}`);
+    const s2 = allocateLegacyPhotos(s1, () => `id${n++}`);
+    expect(s2.photos["file:///a.jpg"].photoId).toBe("id0");
+    expect(syncPayloadFor(s2, s2.outings[0])).toBeNull();
+    const ready = { ...s2, photos: { "file:///a.jpg": { ...s2.photos["file:///a.jpg"], state: "ready" as const, reference: "legacy-photo:00000000-0000-4000-8000-000000000000" } } };
+    expect(syncPayloadFor(ready, ready.outings[0])!.photos).toEqual(["legacy-photo:00000000-0000-4000-8000-000000000000"]);
+    expect(ready.outings[0].photos).toEqual(["file:///a.jpg"]);
+  });
+  it("reads explicit manual entries as manual with stable aliases, never GPS", async () => {
+    data.set("summitready_explore_hikes_alice", JSON.stringify([
+      { id: "m1", manualEntryId: "me-1", date: "2024-05-01", elevationGain: 400 },
+      { id: "x", date: "2024-05-01", elevationGain: 400 },
+    ]));
+    const rows = await readLegacyDeviceGps("alice");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: "manual:me-1", gainSource: "manual", context: "unclassified" });
+    expect(rows[0].aliases).toContain("m1");
+    expect(await readLegacyDeviceGps("bob")).toEqual([]);
+  });
+});
+
+import { ownedPhotoCheck as __owned, syncPayloadFor as __payload, LegacyPhotoWalkError as __WalkErr, PHOTO_WALK_MAX_DEPTH as __D } from "./mountainLegacyStore";
+it("rejects mixed and double encoded traversal out of an owned native photo directory",()=>{
+  const owned=__owned({web:false,roots:["file:///private/owner-b/"]});
+  for(const path of ["%2e./owner-a/photo.jpg",".%2E/owner-a/photo.jpg","%252e%252e/owner-a/photo.jpg","..%2fowner-a/photo.jpg"])
+    expect(owned(`file:///private/owner-b/${path}`)).toBe(false);
+  expect(owned("file:///private/owner-b/legitimate.jpg")).toBe(true);
+});
+describe("owner-scoped photo paths", () => {
+  const owned = __owned({ web: false, roots: ["file:///docs/mountain-legacy/alice/", "file:///cache/mountain-legacy-photos/alice/"] });
+  it("accepts only this owner's private folders", () => {
+    expect(owned("file:///docs/mountain-legacy/alice/a.jpg")).toBe(true);
+    expect(owned("file:///cache/mountain-legacy-photos/alice/x")).toBe(true);
+    for (const bad of ["file:///docs/mountain-legacy/bob/a.jpg", "file:///docs/mountain-legacy/alice/../bob/a.jpg",
+      "file:///docs/mountain-legacy/alicex/a.jpg", "https://x/a.jpg", "data:image/png;base64,AA", "legacy-photo:11111111-1111-1111-1111-111111111111"])
+      expect(owned(bad)).toBe(false);
+  });
+  it("fails explicitly on archives nested beyond the bound", () => {
+    let o: any = { id: "x", photos: [] };
+    for (let i = 0; i < __D + 2; i++) o = { photos: [], mergedOriginals: [o] };
+    const store: any = { photos: {} };
+    expect(() => __payload(store, { id: "o", photos: [], mergedOriginals: [o] } as any)).toThrow(__WalkErr);
+  });
+});

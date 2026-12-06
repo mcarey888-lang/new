@@ -1,6 +1,6 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Image as ExpoImage } from "expo-image";
+import { PrivatePhoto } from "./LegacySync";
 import { Award, GitMerge, Link2, Pencil, Share2, Trash2 } from "lucide-react-native";
 import {
   normalisePeakId, potentialLegacyDuplicates,
@@ -52,7 +52,7 @@ export function SummitDetail({
             <View style={d.card}>
               <View style={d.rowBetween}>
                 <Text style={d.date}>{formatLegacyDate(v.date)}</Text>
-                <Text style={d.source}>{v.source === "gps" ? (v.selfReportedPeaks ? "GPS DAY · SUMMIT SELF-REPORTED" : "GPS RECORDED") : "SELF-REPORTED"}</Text>
+                <Text style={d.source}>{v.source === "gps" ? (v.selfReportedPeaks ? "GPS DAY · SUMMIT SELF-REPORTED" : "GPS RECORDED") : v.source === "history" ? "HIKE HISTORY · NOT GPS" : "SELF-REPORTED"}</Text>
               </View>
               {v.route ? <Text style={d.body}>{v.route}</Text> : null}
               <Text style={d.metaSmall}>{v.gain}{outing?.distanceKm != null ? ` · ${outing.distanceKm} km` : ""}</Text>
@@ -60,7 +60,7 @@ export function SummitDetail({
               {v.notes ? <Text style={d.notes}>{v.notes}</Text> : null}
               {v.photos.length ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-                  {v.photos.map(uri => <ExpoImage key={uri} source={{ uri }} style={d.photo} contentFit="cover" accessibilityLabel="Private memory photo" />)}
+                  {v.photos.map(uri => <PrivatePhoto key={uri} photoRef={uri} style={d.photo} />)}
                 </ScrollView>
               ) : null}
               {outing ? (
@@ -93,22 +93,27 @@ export function SummitDetail({
 
 /* ── Celebration + private branded share card ──────────────────────────── */
 export function Celebration({
-  peaks, badges, totalSummits, onDone,
-}: { peaks: LegacyPeak[]; badges: LegacyBadge[]; totalSummits: number; onDone: () => void }) {
+  peaks, badges, totalSummits, onDone, photo,
+}: { peaks: LegacyPeak[]; badges: LegacyBadge[]; totalSummits: number; onDone: () => void; photo?: string | null }) {
   const t = useLegacyTheme();
   const d = useMemo(() => make_d(t), [t]);
   const cardRef = useRef<View>(null);
   const [sharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
   const headline = peaks.length === 1 ? peaks[0].name : `${peaks.length} summits`;
+  // Capture waits for the private photo to be visibly rendered; a failed photo
+  // deterministically falls back to the branded peak art card.
+  const [photoState, setPhotoState] = useState<"pending" | "ready" | "fallback">(photo ? "pending" : "fallback");
+  useEffect(() => { setPhotoState(photo ? "pending" : "fallback"); }, [photo]);
 
   async function share() {
-    if (sharing) return;
+    if (sharing || photoState === "pending") return;
     setSharing(true); setShareError(null);
     try {
       if (Platform.OS === "web") throw new Error("Image sharing is available in the mobile app.");
       const [Sharing, Shot] = await Promise.all([import("expo-sharing"), import("react-native-view-shot")]);
       if (!(await Sharing.isAvailableAsync())) throw new Error("Sharing is not available on this device.");
+      await new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
       const uri = await Shot.captureRef(cardRef, { format: "png", quality: 1, result: "tmpfile" });
       await Sharing.shareAsync(uri, { mimeType: "image/png", UTI: "public.png", dialogTitle: "Share your summit" });
     } catch (e) {
@@ -119,7 +124,9 @@ export function Celebration({
   return (
     <View style={{ gap: SP.lg }} testID="legacy-celebration">
       <View ref={cardRef} collapsable={false} style={d.shareCard}>
-        <PeakArt name={peaks[0]?.name ?? "Summit"} height={230} rounded={0} />
+        {photo && photoState !== "fallback" ? <PrivatePhoto photoRef={photo} style={{ width: "100%", height: 230 }} label="Your private summit photo"
+            onResolved={() => setPhotoState("ready")} onFailed={() => setPhotoState("fallback")} />
+          : <PeakArt name={peaks[0]?.name ?? "Summit"} height={230} rounded={0} />}
         <View style={d.shareBody}>
           <Text style={d.brand}>SUMMITREADY · MOUNTAIN LEGACY</Text>
           <Text style={d.shareTitle} numberOfLines={2} adjustsFontSizeToFit>{headline}</Text>
@@ -138,7 +145,7 @@ export function Celebration({
         </View>
       ) : null}
       {shareError ? <Notice tone="warn" text={shareError} /> : null}
-      <LButton label={sharing ? "Preparing image…" : "Share image"} variant="secondary" icon={<Share2 size={15} color={t.textStrong} />} onPress={() => void share()} disabled={sharing} />
+      <LButton label={sharing ? "Preparing image…" : photoState === "pending" ? "Loading photo…" : "Share image"} variant="secondary" icon={<Share2 size={15} color={t.textStrong} />} onPress={() => void share()} disabled={sharing || photoState === "pending"} />
       <Text style={d.metaSmall}>Sharing creates an image only you send. Nothing is posted to the community.</Text>
       <LButton label="Back to my legacy" onPress={onDone} />
     </View>

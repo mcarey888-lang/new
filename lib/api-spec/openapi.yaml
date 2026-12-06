@@ -15,6 +15,119 @@ tags:
   - name: community
     description: Authenticated SummitReady member sharing
 paths:
+  /mountain-legacy/photos/upload:
+    post:
+      operationId: prepareLegacyPhotoUpload
+      tags: [mountainLegacy]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LegacyPhotoUploadRequest" }
+      responses:
+        "200":
+          description: Owner-scoped bounded upload reservation
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [photoId, uploadUrl]
+                properties:
+                  photoId: { type: string }
+                  uploadUrl: { type: string }
+        "401": { description: Authentication required }
+        "413": { description: Photo or owner quota exceeded }
+  /mountain-legacy/photos:
+    get:
+      operationId: getLegacyPhotoInventory
+      tags: [mountainLegacy]
+      responses:
+        "200":
+          description: Owner-private photo inventory and quotas
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /mountain-legacy/photos/{photoId}/complete:
+    post:
+      operationId: completeLegacyPhotoUpload
+      tags: [mountainLegacy]
+      parameters:
+        - { name: photoId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Validated private photo ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reference]
+                properties: { reference: { type: string } }
+  /mountain-legacy/photos/{photoId}/content:
+    put:
+      operationId: uploadLegacyPhotoBytes
+      tags: [mountainLegacy]
+      parameters:
+        - { name: photoId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Bounded owner-authenticated bytes staged privately
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "413": { description: Image exceeds the 5 MB or reserved byte limit }
+  /mountain-legacy/photos/{photoId}:
+    get:
+      operationId: getLegacyPhoto
+      tags: [mountainLegacy]
+      parameters:
+        - { name: photoId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Authenticated owner-only sanitized photo, never publicly cacheable
+          content:
+            image/webp:
+              schema: { type: string, format: binary }
+    delete:
+      operationId: deleteLegacyPhoto
+      tags: [mountainLegacy]
+      parameters:
+        - { name: photoId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Unreferenced owned photo deleted
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "409": { description: Remove references before deleting this photo }
+  /mountain-legacy/routes:
+    get:
+      operationId: getLegacyRouteEstimates
+      tags: [mountainLegacy]
+      parameters:
+        - { name: mountainId, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Evidence-backed route estimates or explicit unavailable status
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /mountain-legacy/verify/{hikeId}:
+    post:
+      operationId: verifyLegacyRecording
+      tags: [mountainLegacy]
+      parameters:
+        - { name: hikeId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Prospective evidence evaluation, never a claim of sensor attestation
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
   /mountain-legacy:
     get:
       operationId: getMountainLegacy
@@ -84,7 +197,7 @@ paths:
       parameters:
         - { name: period, in: query, schema: { type: string, enum: [week, month, all], default: week } }
         - { name: metric, in: query, schema: { type: string, enum: [elevation, summits, days, distance], default: elevation } }
-        - { name: scope, in: query, schema: { type: string, enum: [global, friends, local], default: global } }
+        - { name: scope, in: query, schema: { type: string, enum: [global, following, mutual, friends, local], default: global } }
       responses:
         "200":
           description: Opt-in GPS-only rankings or an explicit unavailable dependency
@@ -1634,6 +1747,13 @@ paths:
 
 components:
   schemas:
+    LegacyPhotoUploadRequest:
+      type: object
+      required: [photoId, sizeBytes, contentType]
+      properties:
+        photoId: { type: string }
+        sizeBytes: { type: integer, minimum: 1, maximum: 5242880 }
+        contentType: { type: string, enum: [image/jpeg, image/png, image/webp] }
     LegacySyncRequest:
       type: object
       required: [outings]
@@ -1645,6 +1765,8 @@ components:
       properties:
         optIn: { type: boolean }
         displayName: { type: string, minLength: 1, maxLength: 50 }
+        localOptIn: { type: boolean }
+        coarseRegion: { type: [string, "null"], enum: [GB-ENG, GB-SCT, GB-WLS, GB-NIR, IE, null] }
     FirstPartyMetric:
       type: object
       required: [key, label, value, unit, scope]

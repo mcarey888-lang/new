@@ -5,7 +5,7 @@
  */
 import { getGetLegacyLeaderboardQueryKey } from "@workspace/api-client-react";
 import {
-  calculateLegacyStats, legacyAchievements, legacyPeakSchema, normalisePeakId,
+  calculateLegacyStats, legacyAchievements, reconcileLegacyActivities, legacyPeakSchema, normalisePeakId,
   type GpsLegacyOuting, type LegacyBadge, type LegacyDate, type LegacyOuting, type LegacyPeak,
 } from "@workspace/mountain-legacy";
 
@@ -18,7 +18,7 @@ export const COLLECTIONS = [
 export type CollectionCode = typeof COLLECTIONS[number]["code"];
 
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
-const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const finite = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /** Maps a catalogue record to a validated peak, or null. Never guesses identity. */
 export function peakFromCatalogue(rec: Record<string, unknown>): LegacyPeak | null {
@@ -27,11 +27,11 @@ export function peakFromCatalogue(rec: Record<string, unknown>): LegacyPeak | nu
   const parsed = legacyPeakSchema.safeParse({
     id: str(rec.id),
     name: str(rec.name),
-    elevationM: num(rec.elevationM) ?? num(rec.elevation) ?? null,
+    elevationM: finite(rec.elevationM) ?? finite(rec.elevation) ?? null,
     country: str(rec.country),
     region: str(rec.region),
-    latitude: num(rec.latitude) ?? num(rec.lat) ?? null,
-    longitude: num(rec.longitude) ?? num(rec.lng) ?? num(rec.lon) ?? null,
+    latitude: finite(rec.latitude) ?? finite(rec.lat) ?? null,
+    longitude: finite(rec.longitude) ?? finite(rec.lng) ?? finite(rec.lon) ?? null,
     classificationCodes: codes.filter((c): c is string => typeof c === "string"),
   });
   return parsed.success ? parsed.data : null;
@@ -81,12 +81,15 @@ export function filterPeaks<P extends LegacyPeak>(
     (!filters.year || yearsByPeak.get(normalisePeakId(p.id))?.has(filters.year)));
 }
 
-export interface Ascent { selfReportedPeaks: boolean; key: string; source: "manual" | "gps"; outingId: string; date: LegacyDate; route: string; notes: string; photos: string[]; gain: string; peaks: LegacyPeak[]; linkedGpsId: string | null }
+export interface Ascent { selfReportedPeaks: boolean; key: string; source: "manual" | "gps" | "history"; outingId: string; date: LegacyDate; route: string; notes: string; photos: string[]; gain: string; peaks: LegacyPeak[]; linkedGpsId: string | null }
 
 /** Every recorded visit, newest first. Linked memories are folded into their GPS hike. */
 export function ascentTimeline(outings: readonly LegacyOuting[], gps: readonly GpsLegacyOuting[]): Ascent[] {
+  // Indoor, virtual and unclassified activity never enters the real summit timeline.
+  gps = reconcileLegacyActivities(gps).filter(g => !g.context || g.context === "outdoor");
   const aliases = new Map(gps.flatMap(g => [[g.id, g.id] as const,
-    ...(g.sourceId ? [[`recorded:${g.sourceId}`, g.id] as const, [g.sourceId, g.id] as const] : [])]));
+    ...(g.sourceId ? [[`recorded:${g.sourceId}`, g.id] as const, [g.sourceId, g.id] as const] : []),
+    ...(g.aliases ?? []).map(a => [a, g.id] as const)]));
   const gpsIds = new Set(aliases.keys());
   const linked = new Map<string, LegacyOuting[]>();
   for (const o of outings.filter(o => !o.deleted && !o.mergedInto && o.linkedGpsId && gpsIds.has(o.linkedGpsId))) {
@@ -98,12 +101,12 @@ export function ascentTimeline(outings: readonly LegacyOuting[], gps: readonly G
       const memories = linked.get(g.id) ?? [];
       const memory = memories[0];
       return {
-        key: `gps:${g.id}`, source: "gps" as const, outingId: memory?.id ?? g.id,
-        date: { precision: "day" as const, value: g.date.slice(0, 10) },
+        key: `gps:${g.id}`, source: (g.gainSource === "gps" || !g.gainSource ? "gps" : "history") as Ascent["source"], outingId: memory?.id ?? g.id,
+        date: g.datePrecision === "unknown" || !/^\d{4}-\d{2}-\d{2}/.test(g.date) ? { precision: "unknown" as const } : { precision: "day" as const, value: g.date.slice(0, 10) },
         route: memories.map(m => m.route).filter(Boolean).join(" / "),
         notes: memories.map(m => m.notes).filter(Boolean).join("\n\n"),
         photos: [...new Set(memories.flatMap(m => m.photos))],
-        gain: g.ascentM === null ? "Gain not recorded" : `${formatMetres(g.ascentM)} · GPS recorded`,
+        gain: g.ascentM === null ? "Gain not recorded" : `${formatMetres(g.ascentM)} · ${gpsSourceLabel(g)}`,
         // An unverified GPS backup may carry no summits; the linked memory's
         // self-reported summits are shown, labelled, never promoted to GPS.
         peaks: [...new Map([...g.peaks, ...memories.flatMap(m => m.peaks)].map(p => [normalisePeakId(p.id), p])).values()],
@@ -171,3 +174,77 @@ export const readCollectionTotal = (data: unknown): number | null => {
 /** Leaderboard responses carry personal optIn/myRank, so the owner is part of the key. */
 export const legacyLeaderboardKey = (ownerId: string, params: Parameters<typeof getGetLegacyLeaderboardQueryKey>[0]) =>
   [...getGetLegacyLeaderboardQueryKey(params), { owner: ownerId }] as const;
+
+/** Never call manual or estimated history "GPS". */
+export function gpsSourceLabel(g: Pick<GpsLegacyOuting, "gainSource">): string {
+  return g.gainSource === "manual" ? "entered manually" : g.gainSource === "route_estimate" ? "route estimate"
+    : g.gainSource === "estimate" ? "historical training estimate"
+    : g.gainSource === "unknown" ? "source unknown" : "GPS recorded";
+}
+
+/** Short coverage line for the hero footnote; separated contexts are never summed. */
+export function contextCoverage(stats: { indoorM: number; virtualM: number; unclassifiedM: number }): string {
+  const parts = [
+    stats.indoorM ? `${formatMetres(stats.indoorM)} indoor` : null,
+    stats.virtualM ? `${formatMetres(stats.virtualM)} virtual` : null,
+    stats.unclassifiedM ? `${formatMetres(stats.unclassifiedM)} unclassified` : null,
+  ].filter(Boolean);
+  return parts.length ? `Kept apart, not in the lifetime figure: ${parts.join(" · ")}.` : "";
+}
+
+/* ── Defensive readers for loosely typed generated responses ─────────── */
+const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? v as Record<string, unknown> : {});
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+
+export interface LegacyInventoryPhoto { photoId: string; sizeBytes: number; state: string; referenced: boolean }
+export interface LegacyInventory { photos: LegacyInventoryPhoto[]; quotaBytes: number; maxPhotos: number; usedBytes: number }
+export function parseInventory(raw: unknown): LegacyInventory {
+  const r = rec(raw);
+  const photos = (Array.isArray(r.photos) ? r.photos : []).flatMap((p): LegacyInventoryPhoto[] => {
+    const x = rec(p);
+    return typeof x.photoId === "string" ? [{ photoId: x.photoId, sizeBytes: finite(x.sizeBytes) ?? 0, state: String(x.state ?? "unknown"), referenced: x.referenced !== false }] : [];
+  });
+  return { photos, quotaBytes: finite(r.quotaBytes) ?? 104857600, maxPhotos: finite(r.maxPhotos) ?? 200, usedBytes: photos.reduce((s, p) => s + p.sizeBytes, 0) };
+}
+
+export interface LegacyRoute { id: string; name: string; ascentM: number; evidence: string }
+export interface LegacyRouteEstimates { status: "available" | "unavailable"; reason: string; routes: LegacyRoute[] }
+/** Only complete, non-negative route ascents are trusted; anything else keeps the estimate unavailable. */
+export function parseRouteEstimates(raw: unknown): LegacyRouteEstimates {
+  const r = rec(raw);
+  const routes = (Array.isArray(r.routes) ? r.routes : []).flatMap((p): LegacyRoute[] => {
+    const x = rec(p); const ascentM = finite(x.ascentM);
+    return typeof x.id === "string" && x.id && typeof x.name === "string" && typeof x.evidence === "string" && x.evidence.trim()
+      && ascentM !== null && ascentM >= 0 && Number.isInteger(ascentM) && ascentM <= 100000
+      ? [{ id: x.id, name: x.name, ascentM, evidence: x.evidence.slice(0, 500) }] : [];
+  });
+  const ok = r.status === "available" && routes.length > 0;
+  return { status: ok ? "available" : "unavailable", reason: typeof r.reason === "string" ? r.reason : ok ? "" : "No trustworthy route ascent is published for this summit.", routes: ok ? routes : [] };
+}
+
+export interface LegacyVerification { status: string; eligible: boolean; reasons: string[]; sensorAttested: false }
+export function parseVerification(raw: unknown): LegacyVerification {
+  const r = rec(raw);
+  const reasons = [...(Array.isArray(r.reasons) ? r.reasons : []), ...(typeof r.reason === "string" ? [r.reason] : [])]
+    .filter((x): x is string => typeof x === "string" && !!x.trim());
+  const status = typeof r.status === "string" ? r.status : "unknown";
+  // Only an explicit "eligible" status counts; sensor attestation is never claimed.
+  return { status, eligible: status === "eligible", reasons, sensorAttested: false };
+}
+
+export type LeaderboardScope = "global" | "following" | "mutual" | "local";
+export const COARSE_REGIONS = [
+  { value: "GB-ENG", label: "England" }, { value: "GB-SCT", label: "Scotland" }, { value: "GB-WLS", label: "Wales" },
+  { value: "GB-NIR", label: "Northern Ireland" }, { value: "IE", label: "Ireland" },
+] as const;
+export type CoarseRegion = typeof COARSE_REGIONS[number]["value"];
+export interface BoardPrefs { displayName: string | null; optIn: boolean; localOptIn: boolean; coarseRegion: CoarseRegion | null; eligibleAfter: string | null }
+export function parseBoardPrefs(raw: unknown): BoardPrefs {
+  const r = rec(raw);
+  const region = COARSE_REGIONS.find(c => c.value === r.coarseRegion)?.value ?? null;
+  return {
+    displayName: typeof r.displayName === "string" ? r.displayName : null, optIn: r.optIn === true,
+    localOptIn: r.localOptIn === true, coarseRegion: region,
+    eligibleAfter: typeof r.eligibleAfter === "string" && Number.isFinite(Date.parse(r.eligibleAfter)) ? r.eligibleAfter : null,
+  };
+}

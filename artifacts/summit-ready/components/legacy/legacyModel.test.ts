@@ -67,3 +67,32 @@ describe("mountain legacy lifecycle and honesty", () => {
     expect(t[0].selfReportedPeaks).toBe(true);
   });
 });
+
+import { parseRouteEstimates, parseVerification, parseBoardPrefs, parseInventory, ascentTimeline as tl } from "./legacyModel";
+describe("legacy sync response readers", () => {
+  it("keeps route estimates unavailable unless a complete trusted route exists", () => {
+    expect(parseRouteEstimates({ status: "available", routes: [] }).status).toBe("unavailable");
+    expect(parseRouteEstimates({ status: "available", routes: [{ id: "r", name: "Tourist path", ascentM: 1340, evidence: "Published survey" }] }).routes).toHaveLength(1);
+    expect(parseRouteEstimates({ status: "unavailable", reason: "No reviewed route", routes: [{ id: "r", name: "x", ascentM: 1, evidence: "e" }] }).routes).toEqual([]);
+  });
+  it("reads verification without inventing eligibility", () => {
+    expect(parseVerification({ status: "ineligible", reasons: ["Speed anomaly"], sensorAttested: false })).toEqual({ status: "ineligible", eligible: false, reasons: ["Speed anomaly"], sensorAttested: false });
+    expect(parseVerification({ status: "eligible", reasons: [], sensorAttested: true }).sensorAttested).toBe(false);
+  });
+  it("accepts only enumerated coarse regions", () => {
+    expect(parseBoardPrefs({ coarseRegion: "GB-SCT", localOptIn: true }).coarseRegion).toBe("GB-SCT");
+    expect(parseBoardPrefs({ coarseRegion: "US-CA" }).coarseRegion).toBeNull();
+  });
+  it("inventory defaults to the published quotas", () => {
+    expect(parseInventory({ photos: [{ photoId: "a", sizeBytes: 5, state: "ready", referenced: false }] })).toMatchObject({ quotaBytes: 104857600, maxPhotos: 200, usedBytes: 5 });
+  });
+  it("keeps indoor and virtual activity out of the summit timeline and labels manual history", () => {
+    const items = tl([], [
+      { id: "v", date: "2024-01-01", peaks: [], ascentM: 100, distanceKm: 1, validated: false, context: "virtual" },
+      { id: "m", date: "2024-01-02", peaks: [], ascentM: 100, distanceKm: 1, validated: false, context: "outdoor", gainSource: "manual" },
+    ]);
+    expect(items.map(i => i.key)).toEqual(["gps:m"]);
+    expect(items[0].source).toBe("history");
+    expect(items[0].gain).toMatch(/entered manually/);
+  });
+});

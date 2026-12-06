@@ -10,8 +10,8 @@ import {
 import { legacyOutingSchema, normalisePeakId, type LegacyOuting, type LegacyPeak } from "@workspace/mountain-legacy";
 import { SP, TYPE } from "@/constants/tokens";
 import { openMapPin } from "@/utils/openMaps";
-import { formatMetres, legacyLeaderboardKey } from "./legacyModel";
-import { Field, LButton, Notice, Panel, Segmented, SkeletonBlock, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
+import { COARSE_REGIONS, formatMetres, legacyLeaderboardKey, parseBoardPrefs, type CoarseRegion, type LeaderboardScope } from "./legacyModel";
+import { Chip, Field, LButton, Notice, Panel, Segmented, SkeletonBlock, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
 import { SummitSearch } from "./SummitSearch";
 import { legacyMapHtml, mappablePeaks } from "./legacyMapHtml";
 
@@ -119,62 +119,81 @@ export function LegacyMap({ peaks, onOpen }: { peaks: Array<LegacyPeak & { ascen
 /* ── Leaderboard ───────────────────────────────────────────────────────── */
 type Period = "week" | "month" | "all";
 type Metric = "elevation" | "summits" | "days" | "distance";
-type Scope = "global" | "friends" | "local";
 interface Board { status?: string; reason?: string; optIn?: boolean; rows?: Array<{ rank: number; name: string; value: number; isMe: boolean }>; myRank?: number | null }
 
-export const SCOPE_DEPENDENCY: Record<Scope, string> = {
-  global: "The global table needs the leaderboard service.",
-  friends: "Following uses your existing SummitReady follow list, not inferred friendships.",
-  local: "Local tables need an opted-in home area, which SummitReady does not collect yet.",
+export const SCOPE_DEPENDENCY: Record<LeaderboardScope, string> = {
+  global: "Everyone who has opted in.",
+  following: "People you follow on SummitReady, whether or not they follow you back.",
+  mutual: "Mutual friends only: you follow each other.",
+  local: "People who separately chose the same country-scale region. Never derived from GPS.",
 };
+const SCOPE_LABEL: Record<LeaderboardScope, string> = { global: "Everyone", following: "Following", mutual: "Mutual friends", local: "Local" };
 
 export function LegacyLeaderboard({ ownerId, defaultName }: { ownerId: string; defaultName: string }) {
   const t = useLegacyTheme();
   const q = useMemo(() => makeQ(t), [t]);
   const [period, setPeriod] = useState<Period>("month");
   const [metric, setMetric] = useState<Metric>("elevation");
-  const [scope, setScope] = useState<Scope>("global");
+  const [scope, setScope] = useState<LeaderboardScope>("global");
   const [name, setName] = useState(defaultName.slice(0, 50));
   const params = { period, metric, scope };
   const qc = useQueryClient();
-  // Personal (optIn/myRank): the cache key carries the owner so accounts never share an entry.
   const board = useGetLegacyLeaderboard(params, { query: { queryKey: legacyLeaderboardKey(ownerId, params) } });
   const pref = useSetLegacyLeaderboardPreference();
   const data = board.data as Board | undefined;
+  const prefs = parseBoardPrefs(board.data);
+  const [region, setRegion] = useState<CoarseRegion | null>(null);
+  const shownRegion = region ?? prefs.coarseRegion;
   const unit = (v: number) => metric === "elevation" ? formatMetres(v) : metric === "distance" ? `${v.toLocaleString("en-GB", { maximumFractionDigits: 1 })} km` : v.toLocaleString("en-GB");
 
-  function setOptIn(optIn: boolean) {
-    if (optIn && !name.trim()) { Alert.alert("Display name needed", "Choose the name other walkers will see."); return; }
-    pref.mutate({ data: { optIn, displayName: name.trim().slice(0, 50) || "Walker" } }, {
+  function savePref(next: { optIn: boolean; localOptIn: boolean; coarseRegion: CoarseRegion | null }) {
+    const display = (prefs.displayName ?? name).trim().slice(0, 50);
+    if (next.optIn && !display) { Alert.alert("Display name needed", "Choose the name other walkers will see."); return; }
+    if (next.localOptIn && !next.coarseRegion) { Alert.alert("Choose a region", "Pick the country you want to be compared within."); return; }
+    pref.mutate({ data: { optIn: next.optIn, displayName: display || "Walker", localOptIn: next.localOptIn, coarseRegion: next.localOptIn ? next.coarseRegion : null } }, {
       onSuccess: () => void qc.invalidateQueries({ queryKey: ["/api/mountain-legacy/leaderboard"] }),
       onError: () => (Platform.OS === "web" ? window.alert("Your choice could not be saved.") : Alert.alert("Not saved", "Your choice could not be saved. Please try again.")),
     });
   }
+  const current = { optIn: !!data?.optIn, localOptIn: prefs.localOptIn, coarseRegion: shownRegion };
 
   return (
     <View style={{ gap: SP.md }} testID="legacy-leaderboard">
-      <Text style={q.lede}>A friendly table of verified GPS days — no prizes, no streaks. Self-reported memories never count here. Periods use UTC.</Text>
-      <Notice text="Live standings require explicit server-verified competition evidence. Existing unverified recordings are not automatically eligible." />
-      <Segmented testID="legacy-lb-scope" options={[{ value: "global", label: "Everyone" }, { value: "friends", label: "Following" }, { value: "local", label: "Local" }]} value={scope} onChange={setScope} />
+      <Text style={q.lede}>A friendly table of validated GPS days — no prizes, no streaks. Self-reported memories, manual entries and indoor or virtual activity never count here. Periods use UTC.</Text>
+      <Notice text="Eligibility is prospective: only GPS hikes recorded after you opt in, and that pass SummitReady's software checks of the track, can count. This is not device attestation and does not prove a physical sensor." />
+      <Segmented testID="legacy-lb-scope" options={[{ value: "global", label: "Everyone" }, { value: "following", label: "Following" }, { value: "mutual", label: "Mutual" }, { value: "local", label: "Local" }]} value={scope} onChange={setScope} />
+      <Text style={q.helper} testID="legacy-lb-scope-help">{SCOPE_DEPENDENCY[scope]}</Text>
       <Segmented testID="legacy-lb-period" options={[{ value: "week", label: "Week" }, { value: "month", label: "Month" }, { value: "all", label: "All time" }]} value={period} onChange={setPeriod} />
       <Segmented testID="legacy-lb-metric" options={[{ value: "elevation", label: "Gain" }, { value: "summits", label: "Summits" }, { value: "days", label: "Days" }, { value: "distance", label: "Km" }]} value={metric} onChange={setMetric} />
       <Panel>
         <View style={{ padding: SP.md, gap: SP.sm }}>
           <View style={q.rowBetween}>
-            <Text style={q.title}>Show me on the table</Text>
-            <Switch value={!!data?.optIn} onValueChange={setOptIn} disabled={pref.isPending || board.isLoading}
-              trackColor={{ true: t.accent, false: t.border }} accessibilityLabel="Opt in to the leaderboard" testID="legacy-leaderboard-optin" />
+            <Text style={q.title}>Show me on tables</Text>
+            <Switch value={!!data?.optIn} onValueChange={v => savePref({ ...current, optIn: v, localOptIn: v && current.localOptIn })} disabled={pref.isPending || board.isLoading}
+              trackColor={{ true: t.accent, false: t.border }} accessibilityLabel="Opt in to leaderboards" testID="legacy-leaderboard-optin" />
           </View>
-          {!data?.optIn ? <Field label="Display name" value={name} onChangeText={setName} maxLength={50} /> : null}
-          <Text style={q.helper}>{data?.optIn ? `Your rank: ${data.myRank ?? "not yet ranked"}` : "Private by default. Joining shares a nickname and qualified totals, never your precise location."}</Text>
-          <LButton compact variant="quiet" label="Leave all leaderboards" onPress={() => setOptIn(false)} disabled={pref.isPending} />
+          {!data?.optIn ? <Field label="Display name" value={name} onChangeText={setName} maxLength={50} /> : prefs.displayName ? <Text style={q.helper}>Shown as {prefs.displayName}</Text> : null}
+          <Text style={q.helper}>{data?.optIn ? `Your rank: ${data.myRank ?? "not yet ranked"}${prefs.eligibleAfter ? ` · GPS hikes count from ${new Date(prefs.eligibleAfter).toLocaleDateString("en-GB", { dateStyle: "medium" })}` : ""}` : "Private by default. Joining shares a nickname and qualified totals, never your precise location."}</Text>
+          <View style={q.rowBetween}>
+            <Text style={[q.title, { flex: 1 }]}>Join a local table</Text>
+            <Switch value={prefs.localOptIn} onValueChange={v => savePref({ ...current, optIn: current.optIn || v, localOptIn: v })} disabled={pref.isPending || board.isLoading}
+              trackColor={{ true: t.accent, false: t.border }} accessibilityLabel="Opt in to the local leaderboard" testID="legacy-leaderboard-local-optin" />
+          </View>
+          <Text style={q.helper}>Separate consent. You pick a country; SummitReady never infers it from GPS.</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }} accessibilityRole="radiogroup">
+            {COARSE_REGIONS.map(r => (
+              <Chip key={r.value} label={r.label} on={shownRegion === r.value} testID={`legacy-region-${r.value}`}
+                onPress={() => { setRegion(r.value); if (prefs.localOptIn) savePref({ ...current, coarseRegion: r.value }); }} />
+            ))}
+          </View>
+          <LButton compact variant="quiet" label="Leave all leaderboards" onPress={() => savePref({ optIn: false, localOptIn: false, coarseRegion: null })} disabled={pref.isPending} testID="legacy-leaderboard-leave" />
         </View>
       </Panel>
       {board.isLoading ? <View style={{ gap: 6 }}>{[0, 1, 2, 3].map(i => <SkeletonBlock key={i} height={44} />)}</View>
         : board.isError ? <View style={{ gap: SP.sm }}><Notice tone="error" text="The leaderboard could not be loaded." /><LButton label="Try again" variant="secondary" onPress={() => void board.refetch()} /></View>
         : data?.status !== "ready" ? (
           <Notice tone="warn" testID="legacy-leaderboard-unavailable"
-            text={`${scope === "global" ? "Everyone" : scope === "friends" ? "Friends" : "Local"} table unavailable. ${data?.reason ? `${data.reason}. ` : ""}${SCOPE_DEPENDENCY[scope]} Your legacy is unaffected.`} />
+            text={`${SCOPE_LABEL[scope]} table unavailable. ${data?.reason ? `${data.reason}. ` : ""}Your legacy is unaffected.`} />
         ) : (
           <>
             {(data.rows ?? []).length === 0 ? <Notice text="Nobody has qualifying verified activity in this period yet." /> : (data.rows ?? []).map(r => (
