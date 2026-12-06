@@ -33,10 +33,10 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@clerk/expo";
 import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
-import { AlertCircle, Info, MapPin, Mountain as MountainIcon, Route as RouteIcon } from "lucide-react-native";
+import { AlertCircle, Flag, Info, MapPin, Mountain as MountainIcon, Route as RouteIcon } from "lucide-react-native";
 import { BASECAMP, EXPLORE, SP, TYPE } from "@/constants/tokens";
 import {
-  SREmptyState, SREyebrow, SRHeroFrame, SRPanel, SRScreenHeader, SRSectionHeader, SRSegmented,
+  SRButton, SREmptyState, SREyebrow, SRHeroFrame, SRPanel, SRScreenHeader, SRSectionHeader, SRSegmented,
 } from "@/components/ui";
 import { MountainWeatherCard } from "@/components/weather/MountainWeatherCard";
 import { Footnote } from "@/components/mountain/parts";
@@ -697,6 +697,18 @@ export default function MountainDetailScreen() {
             onSaved={() => router.push("/trails-saved" as any)}
             onClose={() => setTrackOpen(false)}
           />
+        ) : null}
+
+        {canonicalMountainId ? (
+          <View style={[styles.gutter, { marginTop: SP.md }]}>
+            <SRButton
+              label="Mark as summited"
+              variant="secondary"
+              icon={<Flag size={15} color={BASECAMP.textStrong} />}
+              accessibilityHint="Adds this mountain to your Mountain Legacy"
+              onPress={() => router.push({ pathname: "/mountain-legacy" as any, params: { summitId: canonicalMountainId, name: mountain.name } })}
+            />
+          </View>
         ) : null}
 
         <MountainWeatherCard

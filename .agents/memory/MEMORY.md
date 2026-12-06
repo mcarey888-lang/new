@@ -114,3 +114,4 @@
 - [OpenAI measurement safety](openai-measurement-policy.md) — separate opt-in, original click provenance and verified paid facts; credentials alone never activate reporting.
 - [AppsFlyer cost and privacy](appsflyer-measurement-boundary.md) — free-only preparation, one eventual delivery route, and no assumed native-queue or account-wide cost guarantees.
 - [Ad performance evidence](ad-performance-evidence.md) — prioritize reviewed first-payment evidence; snapshots are not live feeds, and unavailable data is never a zero.
+- [Mountain Legacy boundaries](mountain-legacy-product-scope.md) — free personal history; self-reported claims never manufacture verified, active-goal or competitive progress.

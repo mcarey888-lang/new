@@ -102,7 +102,18 @@ export default function OnboardingScreen() {
     setIndex(i => Math.max(0, i - 1));
   }
 
-  async function finish(action: "finish" | "skip" = "finish") {
+  /* Optional seventh moment, outside ONBOARDING_STEPS: shown only after the
+     six-step flow is complete and its completion persisted. Never on Skip. */
+  const [legacyOffer, setLegacyOffer] = useState(false);
+  async function offerLegacy() {
+    await AsyncStorage.setItem(ONBOARDING_SEEN_KEY, "1").catch(() => {});
+    setLegacyOffer(true);
+  }
+  async function finishWithLegacy(collect: boolean) {
+    await finish("finish", collect);
+  }
+
+  async function finish(action: "finish" | "skip" = "finish", collectLegacy = false) {
     if (finishing.current) return;
     finishing.current = true;
     const completeUsage = prepareUsageAction(
@@ -114,7 +125,7 @@ export default function OnboardingScreen() {
         setShellMode,
         navigateToAuth: route => router.replace(route as any),
         navigateToDestination: route => router.replace(route as any),
-      });
+      }, collectLegacy);
       void completeUsage();
     } catch {
       finishing.current = false;
@@ -123,7 +134,7 @@ export default function OnboardingScreen() {
   }
 
   function next() {
-    if (last) { void finish("finish"); return; }
+    if (last) { void offerLegacy(); return; }
     setIndex(i => Math.min(total - 1, i + 1));
   }
 
@@ -334,6 +345,27 @@ export default function OnboardingScreen() {
         ) : null}
       </ScrollView>
 
+      {legacyOffer ? (
+        <View style={[StyleSheet.absoluteFill, styles.legacyOffer, { paddingTop: topPad + SP.xl, paddingBottom: Platform.OS === "web" ? 34 : insets.bottom + 16 }]} testID="onboarding-legacy-offer">
+          <View style={{ flex: 1, justifyContent: "center" }}>
+            <SREyebrow tone={BASECAMP.accent}>OPTIONAL · MOUNTAIN LEGACY</SREyebrow>
+            <Text style={[styles.headline, { marginTop: SP.md }]} accessibilityRole="header">{"Your adventure didn\u2019t start today"}</Text>
+            <Text style={styles.lede}>
+              Collect the summits you climbed before SummitReady. Dates and figures are optional, photos stay private on your device, and nothing is shared.
+              {isSignedIn ? "" : " You can do this from You once you have an account."}
+            </Text>
+          </View>
+          <Pressable onPress={() => void finishWithLegacy(true)} accessibilityRole="button" style={styles.nextBtn} testID="onboarding-legacy-collect"
+            accessibilityLabel={isSignedIn ? "Add my past summits" : "Continue and add summits later"}>
+            <Text style={styles.nextText}>{isSignedIn ? "Add my past summits" : "Continue"}</Text>
+            <ChevronRight size={17} color={BASECAMP.accentInk} />
+          </Pressable>
+          <Pressable onPress={() => void finishWithLegacy(false)} hitSlop={HIT.slop} accessibilityRole="button" accessibilityLabel="Not now, skip past summits" style={styles.skip} testID="onboarding-legacy-skip">
+            <Text style={styles.skipText}>Not now</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       {/* ── One footer, on every screen ──────────────────────────────── */}
       <View style={[styles.footer, { paddingBottom: Platform.OS === "web" ? 20 : insets.bottom + 12 }]}>
         <View style={styles.footerRow}>
@@ -509,6 +541,7 @@ const styles = StyleSheet.create({
     fontSize: 12.5, lineHeight: 17, fontFamily: "Inter_400Regular", color: BASECAMP.textMuted,
   },
   signInLink: { fontFamily: "Inter_700Bold", color: BASECAMP.accent },
+  legacyOffer: { backgroundColor: BASECAMP.ink, paddingHorizontal: BASECAMP.gutter, zIndex: 10 },
   skip: { marginTop: SP.xs, minHeight: HIT.minTarget, alignItems: "center", justifyContent: "center" },
   skipText: { ...TYPE.smallBold, color: BASECAMP.textDim },
 });

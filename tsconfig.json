@@ -4,6 +4,9 @@
   "files": [],
   "references": [
     {
+      "path": "./lib/mountain-legacy"
+    },
+    {
       "path": "./lib/db"
     },
     {

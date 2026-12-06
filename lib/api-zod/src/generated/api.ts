@@ -8,6 +8,89 @@
 import * as zod from "zod";
 
 /**
+ * @summary Owner-private outing history, never expedition credits
+ */
+export const GetMountainLegacyResponse = zod.object({
+  outings: zod.array(zod.record(zod.string(), zod.unknown())),
+  gps: zod.array(zod.record(zod.string(), zod.unknown())),
+  gpsCoverage: zod.string(),
+});
+
+/**
+ * @summary Atomically synchronize an idempotent owner-scoped outing batch
+ */
+export const syncMountainLegacyBodyOutingsMax = 100;
+
+export const SyncMountainLegacyBody = zod.object({
+  outings: zod
+    .array(zod.record(zod.string(), zod.unknown()))
+    .max(syncMountainLegacyBodyOutingsMax),
+});
+
+export const SyncMountainLegacyResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+export const searchLegacySummitsQueryQMax = 80;
+
+export const searchLegacySummitsQueryRegionMax = 100;
+
+export const SearchLegacySummitsQueryParams = zod.object({
+  q: zod.coerce.string().max(searchLegacySummitsQueryQMax).optional(),
+  collection: zod
+    .enum(["wainwrights", "munros", "welsh3000s", "threepeaks"])
+    .optional(),
+  region: zod.coerce.string().max(searchLegacySummitsQueryRegionMax).optional(),
+});
+
+export const searchLegacySummitsResponseCollectionTotalMin = 0;
+
+export const SearchLegacySummitsResponse = zod.object({
+  peaks: zod.array(zod.record(zod.string(), zod.unknown())),
+  truncated: zod.boolean(),
+  collectionCoverage: zod.string(),
+  collectionTotal: zod
+    .number()
+    .min(searchLegacySummitsResponseCollectionTotalMin)
+    .nullish(),
+});
+
+export const getLegacyLeaderboardQueryPeriodDefault = `week`;
+export const getLegacyLeaderboardQueryMetricDefault = `elevation`;
+export const getLegacyLeaderboardQueryScopeDefault = `global`;
+
+export const GetLegacyLeaderboardQueryParams = zod.object({
+  period: zod
+    .enum(["week", "month", "all"])
+    .default(getLegacyLeaderboardQueryPeriodDefault),
+  metric: zod
+    .enum(["elevation", "summits", "days", "distance"])
+    .default(getLegacyLeaderboardQueryMetricDefault),
+  scope: zod
+    .enum(["global", "friends", "local"])
+    .default(getLegacyLeaderboardQueryScopeDefault),
+});
+
+export const GetLegacyLeaderboardResponse = zod.record(
+  zod.string(),
+  zod.unknown(),
+);
+
+export const setLegacyLeaderboardPreferenceBodyDisplayNameMax = 50;
+
+export const SetLegacyLeaderboardPreferenceBody = zod.object({
+  optIn: zod.boolean(),
+  displayName: zod
+    .string()
+    .min(1)
+    .max(setLegacyLeaderboardPreferenceBodyDisplayNameMax),
+});
+
+export const SetLegacyLeaderboardPreferenceResponse = zod.object({
+  ok: zod.boolean(),
+});
+
+/**
  * @summary Private read-only Clerk and RevenueCat aggregates, never advertising attribution
  */
 export const getFirstPartyReportQueryStartDateRegExp = new RegExp(

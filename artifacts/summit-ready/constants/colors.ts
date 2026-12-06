@@ -1,3 +1,19 @@
+/** Mountain Legacy has an accessible daylight presentation without restyling
+ * legacy screens that deliberately use the established dark palette. */
+export const LEGACY_DAYLIGHT = {
+  background: "#F4F6F2",
+  card: "#FFFFFF",
+  secondary: "#E8EEE7",
+  border: "#CCD7CE",
+  foreground: "#152B24",
+  secondaryForeground: "#284539",
+  mutedForeground: "#4D6559",
+  primary: "#216A49",
+  primaryForeground: "#FFFFFF",
+  warning: "#805000",
+  danger: "#A6242E",
+};
+
 const colors = {
   light: {
     text: "#F0F4F8",

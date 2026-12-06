@@ -15,6 +15,104 @@ tags:
   - name: community
     description: Authenticated SummitReady member sharing
 paths:
+  /mountain-legacy:
+    get:
+      operationId: getMountainLegacy
+      tags: [mountainLegacy]
+      summary: Owner-private outing history, never expedition credits
+      responses:
+        "200":
+          description: Owner-scoped history and recorded activity projection
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [outings, gps, gpsCoverage]
+                properties:
+                  outings: { type: array, items: { type: object, additionalProperties: true } }
+                  gps: { type: array, items: { type: object, additionalProperties: true } }
+                  gpsCoverage: { type: string }
+        "401": { description: Authentication required }
+        "503": { description: History unavailable; retain local history }
+    put:
+      operationId: syncMountainLegacy
+      tags: [mountainLegacy]
+      summary: Atomically synchronize an idempotent owner-scoped outing batch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LegacySyncRequest" }
+      responses:
+        "200":
+          description: Revisions saved, or identical retries acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties: { ok: { type: boolean } }
+        "400": { description: Invalid history }
+        "401": { description: Authentication required }
+        "409": { description: Conflicting history; preserve both copies for review }
+  /mountain-legacy/catalogue:
+    get:
+      operationId: searchLegacySummits
+      tags: [mountainLegacy]
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 80 } }
+        - { name: collection, in: query, schema: { type: string, enum: [wainwrights, munros, welsh3000s, threepeaks] } }
+        - { name: region, in: query, schema: { type: string, maxLength: 100 } }
+      responses:
+        "200":
+          description: Canonical peaks with explicit collection data coverage
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [peaks, truncated, collectionCoverage]
+                properties:
+                  peaks: { type: array, items: { type: object, additionalProperties: true } }
+                  truncated: { type: boolean }
+                  collectionCoverage: { type: string }
+                  collectionTotal: { type: [integer, "null"], minimum: 0 }
+        "503": { description: Canonical catalogue unavailable }
+  /mountain-legacy/leaderboard:
+    get:
+      operationId: getLegacyLeaderboard
+      tags: [mountainLegacy]
+      parameters:
+        - { name: period, in: query, schema: { type: string, enum: [week, month, all], default: week } }
+        - { name: metric, in: query, schema: { type: string, enum: [elevation, summits, days, distance], default: elevation } }
+        - { name: scope, in: query, schema: { type: string, enum: [global, friends, local], default: global } }
+      responses:
+        "200":
+          description: Opt-in GPS-only rankings or an explicit unavailable dependency
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "401": { description: Authentication required }
+    put:
+      operationId: setLegacyLeaderboardPreference
+      tags: [mountainLegacy]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LegacyPreferenceRequest" }
+      responses:
+        "200":
+          description: Preference saved
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties: { ok: { type: boolean } }
+        "400": { description: Invalid display name }
+        "401": { description: Authentication required }
   /admin/openai-measurement/first-party:
     get:
       operationId: getFirstPartyReport
@@ -1536,6 +1634,17 @@ paths:
 
 components:
   schemas:
+    LegacySyncRequest:
+      type: object
+      required: [outings]
+      properties:
+        outings: { type: array, maxItems: 100, items: { type: object, additionalProperties: true } }
+    LegacyPreferenceRequest:
+      type: object
+      required: [optIn, displayName]
+      properties:
+        optIn: { type: boolean }
+        displayName: { type: string, minLength: 1, maxLength: 50 }
     FirstPartyMetric:
       type: object
       required: [key, label, value, unit, scope]

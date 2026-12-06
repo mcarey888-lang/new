@@ -12,7 +12,7 @@ export interface OnboardingStorage {
 }
 
 export type PendingIntentResult =
-  | { status: "restored"; intentId: PendingOnboardingIntentId }
+  | { status: "restored"; intentId: PendingOnboardingIntentId; collectLegacy?: true }
   | { status: "missing" | "invalid" | "stale" | "storage-error" };
 
 const VALID_INTENTS = new Set(["training", "expedition", "explore"]);
@@ -25,11 +25,13 @@ export async function savePendingOnboardingIntent(
   storage: Pick<OnboardingStorage, "setItem">,
   intentId: string | null,
   now = Date.now(),
+  collectLegacy = false,
 ): Promise<void> {
   if (!isIntentId(intentId)) throw new Error("Invalid onboarding destination.");
   await storage.setItem(ONBOARDING_PENDING_INTENT_KEY, JSON.stringify({
     intentId,
     expiresAt: now + ONBOARDING_INTENT_TTL_MS,
+    ...(collectLegacy ? { collectLegacy: true } : {}),
   }));
 }
 
@@ -59,7 +61,7 @@ export async function consumePendingOnboardingIntent(
       } else if (record.expiresAt <= now) {
         result = { status: "stale" };
       } else {
-        result = { status: "restored", intentId: record.intentId };
+        result = { status: "restored", intentId: record.intentId, ...(record.collectLegacy === true ? { collectLegacy: true } : {}) };
       }
     }
   } catch {
@@ -88,16 +90,17 @@ export async function continueFromOnboarding(
   isSignedIn: boolean,
   intentId: string | null,
   dependencies: OnboardingContinuationDependencies,
+  collectLegacy = false,
 ): Promise<void> {
   if (!isIntentId(intentId)) throw new Error("Invalid onboarding destination.");
   if (!isSignedIn) {
-    await savePendingOnboardingIntent(dependencies.storage, intentId);
+    await savePendingOnboardingIntent(dependencies.storage, intentId, Date.now(), collectLegacy);
     dependencies.navigateToAuth("/(auth)/sign-up");
     return;
   }
 
   await dependencies.setShellMode(shellForIntent(intentId));
-  dependencies.navigateToDestination(routeForIntent(intentId));
+  dependencies.navigateToDestination(collectLegacy ? "/mountain-legacy" : routeForIntent(intentId));
 }
 
 export async function restorePendingOnboardingIntent(
@@ -111,7 +114,7 @@ export async function restorePendingOnboardingIntent(
   const pending = await consumePendingOnboardingIntent(storage, now);
   if (pending.status === "restored") {
     await dependencies.setShellMode(shellForIntent(pending.intentId));
-    dependencies.navigateToDestination(routeForIntent(pending.intentId));
+    dependencies.navigateToDestination(pending.collectLegacy ? "/mountain-legacy" : routeForIntent(pending.intentId));
   }
   return pending;
 }

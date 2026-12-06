@@ -71,12 +71,17 @@ import type {
   GetCommunityPostsParams,
   GetExpeditionArtworkLibrary200,
   GetFirstPartyReportParams,
+  GetLegacyLeaderboard200,
+  GetLegacyLeaderboardParams,
   GetMembershipAccess200,
   GetMembershipAccessParams,
   GetMountainDiscoveryParams,
+  GetMountainLegacy200,
   GetMountainWeatherParams,
   HealthStatus,
   ImportExpeditionDrafts201,
+  LegacyPreferenceRequest,
+  LegacySyncRequest,
   ListAdminExpeditions200,
   ListRecordedHikeBackups200,
   ListRecordedHikeBackupsParams,
@@ -104,7 +109,11 @@ import type {
   RouteReviewValidationInput,
   SearchExpeditionCatalogue200,
   SearchExpeditionCatalogueParams,
+  SearchLegacySummits200,
+  SearchLegacySummitsParams,
   SearchVirtualExpedition200,
+  SetLegacyLeaderboardPreference200,
+  SyncMountainLegacy200,
   UpdateAdminExpedition200,
   UpdateCommunityPostVisibility200,
   UpdateOpenaiMeasurement202,
@@ -120,6 +129,449 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Owner-private outing history, never expedition credits
+ */
+export const getGetMountainLegacyUrl = () => {
+  return `/api/mountain-legacy`;
+};
+
+export const getMountainLegacy = async (
+  options?: RequestInit,
+): Promise<GetMountainLegacy200> => {
+  return customFetch<GetMountainLegacy200>(getGetMountainLegacyUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMountainLegacyQueryKey = () => {
+  return [`/api/mountain-legacy`] as const;
+};
+
+export const getGetMountainLegacyQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMountainLegacy>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMountainLegacy>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMountainLegacyQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getMountainLegacy>>
+  > = ({ signal }) => getMountainLegacy({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMountainLegacy>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetMountainLegacyQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMountainLegacy>>
+>;
+export type GetMountainLegacyQueryError = ErrorType<void>;
+
+/**
+ * @summary Owner-private outing history, never expedition credits
+ */
+
+export function useGetMountainLegacy<
+  TData = Awaited<ReturnType<typeof getMountainLegacy>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getMountainLegacy>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetMountainLegacyQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Atomically synchronize an idempotent owner-scoped outing batch
+ */
+export const getSyncMountainLegacyUrl = () => {
+  return `/api/mountain-legacy`;
+};
+
+export const syncMountainLegacy = async (
+  legacySyncRequest: LegacySyncRequest,
+  options?: RequestInit,
+): Promise<SyncMountainLegacy200> => {
+  return customFetch<SyncMountainLegacy200>(getSyncMountainLegacyUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(legacySyncRequest),
+  });
+};
+
+export const getSyncMountainLegacyMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof syncMountainLegacy>>,
+    TError,
+    { data: BodyType<LegacySyncRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof syncMountainLegacy>>,
+  TError,
+  { data: BodyType<LegacySyncRequest> },
+  TContext
+> => {
+  const mutationKey = ["syncMountainLegacy"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof syncMountainLegacy>>,
+    { data: BodyType<LegacySyncRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return syncMountainLegacy(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SyncMountainLegacyMutationResult = NonNullable<
+  Awaited<ReturnType<typeof syncMountainLegacy>>
+>;
+export type SyncMountainLegacyMutationBody = BodyType<LegacySyncRequest>;
+export type SyncMountainLegacyMutationError = ErrorType<void>;
+
+/**
+ * @summary Atomically synchronize an idempotent owner-scoped outing batch
+ */
+export const useSyncMountainLegacy = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof syncMountainLegacy>>,
+    TError,
+    { data: BodyType<LegacySyncRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof syncMountainLegacy>>,
+  TError,
+  { data: BodyType<LegacySyncRequest> },
+  TContext
+> => {
+  return useMutation(getSyncMountainLegacyMutationOptions(options));
+};
+
+export const getSearchLegacySummitsUrl = (
+  params?: SearchLegacySummitsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/mountain-legacy/catalogue?${stringifiedParams}`
+    : `/api/mountain-legacy/catalogue`;
+};
+
+export const searchLegacySummits = async (
+  params?: SearchLegacySummitsParams,
+  options?: RequestInit,
+): Promise<SearchLegacySummits200> => {
+  return customFetch<SearchLegacySummits200>(
+    getSearchLegacySummitsUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getSearchLegacySummitsQueryKey = (
+  params?: SearchLegacySummitsParams,
+) => {
+  return [
+    `/api/mountain-legacy/catalogue`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getSearchLegacySummitsQueryOptions = <
+  TData = Awaited<ReturnType<typeof searchLegacySummits>>,
+  TError = ErrorType<void>,
+>(
+  params?: SearchLegacySummitsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof searchLegacySummits>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getSearchLegacySummitsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof searchLegacySummits>>
+  > = ({ signal }) =>
+    searchLegacySummits(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof searchLegacySummits>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type SearchLegacySummitsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof searchLegacySummits>>
+>;
+export type SearchLegacySummitsQueryError = ErrorType<void>;
+
+export function useSearchLegacySummits<
+  TData = Awaited<ReturnType<typeof searchLegacySummits>>,
+  TError = ErrorType<void>,
+>(
+  params?: SearchLegacySummitsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof searchLegacySummits>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getSearchLegacySummitsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getGetLegacyLeaderboardUrl = (
+  params?: GetLegacyLeaderboardParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/mountain-legacy/leaderboard?${stringifiedParams}`
+    : `/api/mountain-legacy/leaderboard`;
+};
+
+export const getLegacyLeaderboard = async (
+  params?: GetLegacyLeaderboardParams,
+  options?: RequestInit,
+): Promise<GetLegacyLeaderboard200> => {
+  return customFetch<GetLegacyLeaderboard200>(
+    getGetLegacyLeaderboardUrl(params),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getGetLegacyLeaderboardQueryKey = (
+  params?: GetLegacyLeaderboardParams,
+) => {
+  return [
+    `/api/mountain-legacy/leaderboard`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetLegacyLeaderboardQueryOptions = <
+  TData = Awaited<ReturnType<typeof getLegacyLeaderboard>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetLegacyLeaderboardParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLegacyLeaderboard>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetLegacyLeaderboardQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getLegacyLeaderboard>>
+  > = ({ signal }) =>
+    getLegacyLeaderboard(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getLegacyLeaderboard>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetLegacyLeaderboardQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getLegacyLeaderboard>>
+>;
+export type GetLegacyLeaderboardQueryError = ErrorType<void>;
+
+export function useGetLegacyLeaderboard<
+  TData = Awaited<ReturnType<typeof getLegacyLeaderboard>>,
+  TError = ErrorType<void>,
+>(
+  params?: GetLegacyLeaderboardParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getLegacyLeaderboard>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetLegacyLeaderboardQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getSetLegacyLeaderboardPreferenceUrl = () => {
+  return `/api/mountain-legacy/leaderboard`;
+};
+
+export const setLegacyLeaderboardPreference = async (
+  legacyPreferenceRequest: LegacyPreferenceRequest,
+  options?: RequestInit,
+): Promise<SetLegacyLeaderboardPreference200> => {
+  return customFetch<SetLegacyLeaderboardPreference200>(
+    getSetLegacyLeaderboardPreferenceUrl(),
+    {
+      ...options,
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(legacyPreferenceRequest),
+    },
+  );
+};
+
+export const getSetLegacyLeaderboardPreferenceMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setLegacyLeaderboardPreference>>,
+    TError,
+    { data: BodyType<LegacyPreferenceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setLegacyLeaderboardPreference>>,
+  TError,
+  { data: BodyType<LegacyPreferenceRequest> },
+  TContext
+> => {
+  const mutationKey = ["setLegacyLeaderboardPreference"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setLegacyLeaderboardPreference>>,
+    { data: BodyType<LegacyPreferenceRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setLegacyLeaderboardPreference(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetLegacyLeaderboardPreferenceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setLegacyLeaderboardPreference>>
+>;
+export type SetLegacyLeaderboardPreferenceMutationBody =
+  BodyType<LegacyPreferenceRequest>;
+export type SetLegacyLeaderboardPreferenceMutationError = ErrorType<void>;
+
+export const useSetLegacyLeaderboardPreference = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setLegacyLeaderboardPreference>>,
+    TError,
+    { data: BodyType<LegacyPreferenceRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof setLegacyLeaderboardPreference>>,
+  TError,
+  { data: BodyType<LegacyPreferenceRequest> },
+  TContext
+> => {
+  return useMutation(getSetLegacyLeaderboardPreferenceMutationOptions(options));
+};
 
 /**
  * @summary Private read-only Clerk and RevenueCat aggregates, never advertising attribution

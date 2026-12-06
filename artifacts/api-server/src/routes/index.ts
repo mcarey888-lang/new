@@ -49,6 +49,7 @@ import activitiesRouter from "./activities";
 import exploreHikeCanonicalRouter from "./explore-hike-canonical";
 import elevationBankRouter from "./elevation-bank";
 import canonicalHistoryRouter from "./canonical-history";
+import mountainLegacyRouter from "./mountain-legacy";
 import canonicalRouteRecordsRouter, { canonicalRouteRecordsEnabled } from "./canonical-route-records";
 import communityRouter from "./community";
 import { requireAuth } from "../middlewares/requireAuth";
@@ -68,6 +69,7 @@ router.get("/admin/access", requireAdminKey, (_req, res) => {
 router.use(openaiMeasurementRouter);
 router.use(appsFlyerMeasurementRouter);
 router.use(privacyDeletionFence);
+router.use(mountainLegacyRouter);
 router.use(controlledMeasurementRouter);
 router.use(membershipRouter);
 // Keep personal recording, history, safety and public catalogue browsing free.

@@ -1,4 +1,5 @@
 import { PrivacyChoices } from "@/components/PrivacyChoices";
+import { LegacyHonoursSection } from "@/components/legacy/LegacyHonours";
 import { User, Users, Shield, Zap, Circle, Check, ArrowRight, Flag, TrendingUp, MapPin, Compass, ChevronRight, CheckCircle, AlertCircle, RefreshCw, CreditCard, LogOut, Trash2, Trophy, PenLine, Activity, Lock, Camera, ChevronLeft } from "lucide-react-native";
 import { useAuth, useUser, useClerk } from "@clerk/expo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -485,6 +486,12 @@ export function PrimaryProfileScreen({ screenName = "account", community: suppli
         const userKeys = allKeys.filter(k => k.includes(userId));
         if (userKeys.length > 0) await AsyncStorage.multiRemove(userKeys);
       } catch { localCleanupFailed = true; }
+      if (Platform.OS !== "web") {
+        try {
+          const { deleteLegacyPhotosForOwner } = await import("@/components/legacy/legacyPhotoStorage");
+          await deleteLegacyPhotosForOwner(userId);
+        } catch { localCleanupFailed = true; }
+      }
     }
     if (Platform.OS !== "web") {
       try { await (await import("@/utils/offlineOwnerRuntime")).offlineOwner.clear(); }
@@ -610,6 +617,26 @@ export function PrimaryProfileScreen({ screenName = "account", community: suppli
           <Text style={{ color: BASECAMP.textMuted, marginBottom: 12 }} testID="saved-demo-year-error">
             Sample profile unavailable: {sampleProfile.error}
           </Text>
+        )}
+
+        {(tab === "profile" || tab === "feed") && !showSettings && (
+          <TouchableOpacity
+            onPress={() => router.push("/mountain-legacy" as never)}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            accessibilityLabel="Open Mountain Legacy, your lifetime summit register"
+            testID="profile-mountain-legacy"
+            style={{ marginTop: 14, marginBottom: 14, padding: 16, borderRadius: 12, backgroundColor: BASECAMP.panelSub, borderWidth: 1, borderColor: BASECAMP.accentLine, flexDirection: "row", alignItems: "center", gap: 12 }}
+          >
+            <Mountain size={22} color={BASECAMP.accent} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: BASECAMP.text, fontFamily: "Inter_700Bold", fontSize: 15 }}>Mountain Legacy</Text>
+              <Text style={{ color: BASECAMP.textMuted, marginTop: 3, lineHeight: 18, fontFamily: "Inter_400Regular", fontSize: 12.5 }}>
+                {isSignedIn ? "Every summit of a lifetime, including the ones from before SummitReady." : "Sign in to collect the summits of a lifetime."}
+              </Text>
+            </View>
+            <ChevronRight size={18} color={BASECAMP.textDim} />
+          </TouchableOpacity>
         )}
 
         {tab === "feed" && !showSettings && (
@@ -1263,6 +1290,7 @@ export function PrimaryProfileScreen({ screenName = "account", community: suppli
         </Animated.View>
 
         </>)}
+        {tab === "achievements" && achievementsSection === "awards" && !showSettings && isSignedIn && <LegacyHonoursSection />}
         {tab === "achievements" && achievementsSection === "awards" && !showSettings && (<>
         {/* Active Challenges */}
         {inProgressChallenges.length > 0 && (

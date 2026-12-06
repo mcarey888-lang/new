@@ -5,6 +5,22 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export type LegacySyncRequestOutingsItem = { [key: string]: unknown };
+
+export interface LegacySyncRequest {
+  /** @maxItems 100 */
+  outings: LegacySyncRequestOutingsItem[];
+}
+
+export interface LegacyPreferenceRequest {
+  optIn: boolean;
+  /**
+   * @minLength 1
+   * @maxLength 50
+   */
+  displayName: string;
+}
+
 export type FirstPartyMetricUnit =
   (typeof FirstPartyMetricUnit)[keyof typeof FirstPartyMetricUnit];
 
@@ -1405,6 +1421,95 @@ export interface CanonicalHistoryResponse {
   reason: string | null;
   items: CanonicalHistoryItem[];
 }
+
+export type GetMountainLegacy200OutingsItem = { [key: string]: unknown };
+
+export type GetMountainLegacy200GpsItem = { [key: string]: unknown };
+
+export type GetMountainLegacy200 = {
+  outings: GetMountainLegacy200OutingsItem[];
+  gps: GetMountainLegacy200GpsItem[];
+  gpsCoverage: string;
+};
+
+export type SyncMountainLegacy200 = {
+  ok: boolean;
+};
+
+export type SearchLegacySummitsParams = {
+  /**
+   * @maxLength 80
+   */
+  q?: string;
+  collection?: SearchLegacySummitsCollection;
+  /**
+   * @maxLength 100
+   */
+  region?: string;
+};
+
+export type SearchLegacySummitsCollection =
+  (typeof SearchLegacySummitsCollection)[keyof typeof SearchLegacySummitsCollection];
+
+export const SearchLegacySummitsCollection = {
+  wainwrights: "wainwrights",
+  munros: "munros",
+  welsh3000s: "welsh3000s",
+  threepeaks: "threepeaks",
+} as const;
+
+export type SearchLegacySummits200PeaksItem = { [key: string]: unknown };
+
+export type SearchLegacySummits200 = {
+  peaks: SearchLegacySummits200PeaksItem[];
+  truncated: boolean;
+  collectionCoverage: string;
+  /**
+   * @minimum 0
+   * @nullable
+   */
+  collectionTotal?: number | null;
+};
+
+export type GetLegacyLeaderboardParams = {
+  period?: GetLegacyLeaderboardPeriod;
+  metric?: GetLegacyLeaderboardMetric;
+  scope?: GetLegacyLeaderboardScope;
+};
+
+export type GetLegacyLeaderboardPeriod =
+  (typeof GetLegacyLeaderboardPeriod)[keyof typeof GetLegacyLeaderboardPeriod];
+
+export const GetLegacyLeaderboardPeriod = {
+  week: "week",
+  month: "month",
+  all: "all",
+} as const;
+
+export type GetLegacyLeaderboardMetric =
+  (typeof GetLegacyLeaderboardMetric)[keyof typeof GetLegacyLeaderboardMetric];
+
+export const GetLegacyLeaderboardMetric = {
+  elevation: "elevation",
+  summits: "summits",
+  days: "days",
+  distance: "distance",
+} as const;
+
+export type GetLegacyLeaderboardScope =
+  (typeof GetLegacyLeaderboardScope)[keyof typeof GetLegacyLeaderboardScope];
+
+export const GetLegacyLeaderboardScope = {
+  global: "global",
+  friends: "friends",
+  local: "local",
+} as const;
+
+export type GetLegacyLeaderboard200 = { [key: string]: unknown };
+
+export type SetLegacyLeaderboardPreference200 = {
+  ok: boolean;
+};
 
 export type GetFirstPartyReportParams = {
   /**

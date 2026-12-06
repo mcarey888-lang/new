@@ -1,0 +1,204 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import * as Crypto from "expo-crypto";
+import { WebView, type WebViewMessageEvent } from "react-native-webview";
+import { ExternalLink } from "lucide-react-native";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useGetLegacyLeaderboard, useSetLegacyLeaderboardPreference,
+} from "@workspace/api-client-react";
+import { legacyOutingSchema, normalisePeakId, type LegacyOuting, type LegacyPeak } from "@workspace/mountain-legacy";
+import { SP, TYPE } from "@/constants/tokens";
+import { openMapPin } from "@/utils/openMaps";
+import { formatMetres, legacyLeaderboardKey } from "./legacyModel";
+import { Field, LButton, Notice, Panel, Segmented, SkeletonBlock, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
+import { SummitSearch } from "./SummitSearch";
+import { legacyMapHtml, mappablePeaks } from "./legacyMapHtml";
+
+/* ── Quick Add ─────────────────────────────────────────────────────────── */
+export function QuickAdd({
+  collectedIds, initialQuery, initialPeaks = [], onSaveMany, onCancel,
+}: {
+  collectedIds: Set<string>;
+  initialQuery?: string;
+  initialPeaks?: LegacyPeak[];
+  onSaveMany: (outings: LegacyOuting[]) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const t = useLegacyTheme();
+  const q = useMemo(() => makeQ(t), [t]);
+  const [selected, setSelected] = useState<LegacyPeak[]>(initialPeaks);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  function toggle(p: LegacyPeak) {
+    const id = normalisePeakId(p.id);
+    setSelected(cur => cur.some(x => normalisePeakId(x.id) === id) ? cur.filter(x => normalisePeakId(x.id) !== id) : [...cur, p]);
+  }
+  async function save() {
+    setError(null);
+    const now = new Date().toISOString();
+    try {
+      const outings = selected.map(peak => legacyOutingSchema.parse({
+        id: Crypto.randomUUID(), revision: 1, peaks: [peak], date: { precision: "unknown" }, gain: { source: "unknown" },
+        distanceKm: null, createdAt: now, updatedAt: now,
+      }));
+      setBusy(true);
+      await onSaveMany(outings);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save these summits. Nothing was lost — try again.");
+    } finally { setBusy(false); }
+  }
+  return (
+    <View style={{ gap: SP.lg }} testID="legacy-quick-add">
+      <Text style={q.lede}>Tick every summit you have stood on. Each is saved as its own ascent with the date and gain left as unknown — add detail any time.</Text>
+      <SummitSearch selected={selected} onToggle={toggle} collectedIds={collectedIds} initialQuery={initialQuery} testID="legacy-quick-search" />
+      {error ? <Notice tone="error" text={error} /> : null}
+      <View style={{ gap: SP.sm }}>
+        <LButton testID="legacy-quick-save" label={busy ? "Saving…" : selected.length ? `Collect ${selected.length} ${selected.length === 1 ? "summit" : "summits"}` : "Select summits to collect"}
+          onPress={() => void save()} disabled={busy || selected.length === 0} />
+        <LButton label="Cancel" variant="quiet" onPress={onCancel} disabled={busy} />
+      </View>
+    </View>
+  );
+}
+
+/* ── Geographic map: OpenStreetMap tiles, canonical summit pins only ─────
+   No device location is requested or shared; geolocation is disabled. */
+export function LegacyMap({ peaks, onOpen }: { peaks: Array<LegacyPeak & { ascents: number }>; onOpen: (id: string) => void }) {
+  const t = useLegacyTheme();
+  const q = useMemo(() => makeQ(t), [t]);
+  const pins = useMemo(() => mappablePeaks(peaks), [peaks]);
+  const html = useMemo(() => legacyMapHtml(pins, t.accent), [pins, t.accent]);
+  const [failed, setFailed] = useState(false);
+  const iframe = useRef<HTMLIFrameElement | null>(null);
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const receive = (event: MessageEvent) => {
+      if (event.source === iframe.current?.contentWindow && event.data?.type === "legacy-summit" &&
+          pins.some(p => p.id === event.data.id)) onOpen(event.data.id);
+    };
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  }, [pins, onOpen]);
+  if (!pins.length) return <Notice text="None of these summits have catalogue coordinates yet, so there is nothing to pin on the map." testID="legacy-map-empty" />;
+  const onMessage = (e: WebViewMessageEvent) => {
+    const id = e.nativeEvent.data;
+    if (pins.some(p => p.id === id)) onOpen(id);
+  };
+  return (
+    <View style={{ gap: SP.sm }} testID="legacy-map">
+      <View style={[q.mapFrame, { borderColor: t.border, backgroundColor: t.panelSub }]}>
+        {failed ? (
+          <View style={{ flex: 1, padding: SP.lg, justifyContent: "center" }}>
+            <Notice tone="warn" text="The map could not load. Open any summit below in your maps app instead." />
+          </View>
+        ) : Platform.OS === "web" ? (
+          React.createElement("iframe", {
+            ref: iframe,
+            srcDoc: html, title: "Map of your summits", style: { border: 0, width: "100%", height: "100%" },
+            sandbox: "allow-scripts",
+          })
+        ) : (
+          <WebView source={{ html }} originWhitelist={["about:blank", "https://*"]} geolocationEnabled={false}
+            javaScriptEnabled onMessage={onMessage} onError={() => setFailed(true)} style={{ flex: 1, backgroundColor: "transparent" }}
+            accessibilityLabel={`Map with ${pins.length} summit pins`} />
+        )}
+      </View>
+      <Text style={q.helper}>{pins.length} of {peaks.length} summits pinned at their catalogue coordinates. Map data © OpenStreetMap contributors. Your location is never used.</Text>
+      {pins.slice(0, 12).map(p => (
+        <Pressable key={p.id} onPress={() => openMapPin(p.latitude, p.longitude, p.name)} style={[q.pinRow, { borderColor: t.border }]}
+          accessibilityRole="link" accessibilityLabel={`Open ${p.name} in maps`}>
+          <Text style={[q.title, { flex: 1 }]} numberOfLines={1}>{p.name}</Text>
+          <ExternalLink size={14} color={t.textMuted} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/* ── Leaderboard ───────────────────────────────────────────────────────── */
+type Period = "week" | "month" | "all";
+type Metric = "elevation" | "summits" | "days" | "distance";
+type Scope = "global" | "friends" | "local";
+interface Board { status?: string; reason?: string; optIn?: boolean; rows?: Array<{ rank: number; name: string; value: number; isMe: boolean }>; myRank?: number | null }
+
+export const SCOPE_DEPENDENCY: Record<Scope, string> = {
+  global: "The global table needs the leaderboard service.",
+  friends: "Following uses your existing SummitReady follow list, not inferred friendships.",
+  local: "Local tables need an opted-in home area, which SummitReady does not collect yet.",
+};
+
+export function LegacyLeaderboard({ ownerId, defaultName }: { ownerId: string; defaultName: string }) {
+  const t = useLegacyTheme();
+  const q = useMemo(() => makeQ(t), [t]);
+  const [period, setPeriod] = useState<Period>("month");
+  const [metric, setMetric] = useState<Metric>("elevation");
+  const [scope, setScope] = useState<Scope>("global");
+  const [name, setName] = useState(defaultName.slice(0, 50));
+  const params = { period, metric, scope };
+  const qc = useQueryClient();
+  // Personal (optIn/myRank): the cache key carries the owner so accounts never share an entry.
+  const board = useGetLegacyLeaderboard(params, { query: { queryKey: legacyLeaderboardKey(ownerId, params) } });
+  const pref = useSetLegacyLeaderboardPreference();
+  const data = board.data as Board | undefined;
+  const unit = (v: number) => metric === "elevation" ? formatMetres(v) : metric === "distance" ? `${v.toLocaleString("en-GB", { maximumFractionDigits: 1 })} km` : v.toLocaleString("en-GB");
+
+  function setOptIn(optIn: boolean) {
+    if (optIn && !name.trim()) { Alert.alert("Display name needed", "Choose the name other walkers will see."); return; }
+    pref.mutate({ data: { optIn, displayName: name.trim().slice(0, 50) || "Walker" } }, {
+      onSuccess: () => void qc.invalidateQueries({ queryKey: ["/api/mountain-legacy/leaderboard"] }),
+      onError: () => (Platform.OS === "web" ? window.alert("Your choice could not be saved.") : Alert.alert("Not saved", "Your choice could not be saved. Please try again.")),
+    });
+  }
+
+  return (
+    <View style={{ gap: SP.md }} testID="legacy-leaderboard">
+      <Text style={q.lede}>A friendly table of verified GPS days — no prizes, no streaks. Self-reported memories never count here. Periods use UTC.</Text>
+      <Notice text="Live standings require explicit server-verified competition evidence. Existing unverified recordings are not automatically eligible." />
+      <Segmented testID="legacy-lb-scope" options={[{ value: "global", label: "Everyone" }, { value: "friends", label: "Following" }, { value: "local", label: "Local" }]} value={scope} onChange={setScope} />
+      <Segmented testID="legacy-lb-period" options={[{ value: "week", label: "Week" }, { value: "month", label: "Month" }, { value: "all", label: "All time" }]} value={period} onChange={setPeriod} />
+      <Segmented testID="legacy-lb-metric" options={[{ value: "elevation", label: "Gain" }, { value: "summits", label: "Summits" }, { value: "days", label: "Days" }, { value: "distance", label: "Km" }]} value={metric} onChange={setMetric} />
+      <Panel>
+        <View style={{ padding: SP.md, gap: SP.sm }}>
+          <View style={q.rowBetween}>
+            <Text style={q.title}>Show me on the table</Text>
+            <Switch value={!!data?.optIn} onValueChange={setOptIn} disabled={pref.isPending || board.isLoading}
+              trackColor={{ true: t.accent, false: t.border }} accessibilityLabel="Opt in to the leaderboard" testID="legacy-leaderboard-optin" />
+          </View>
+          {!data?.optIn ? <Field label="Display name" value={name} onChangeText={setName} maxLength={50} /> : null}
+          <Text style={q.helper}>{data?.optIn ? `Your rank: ${data.myRank ?? "not yet ranked"}` : "Private by default. Joining shares a nickname and qualified totals, never your precise location."}</Text>
+          <LButton compact variant="quiet" label="Leave all leaderboards" onPress={() => setOptIn(false)} disabled={pref.isPending} />
+        </View>
+      </Panel>
+      {board.isLoading ? <View style={{ gap: 6 }}>{[0, 1, 2, 3].map(i => <SkeletonBlock key={i} height={44} />)}</View>
+        : board.isError ? <View style={{ gap: SP.sm }}><Notice tone="error" text="The leaderboard could not be loaded." /><LButton label="Try again" variant="secondary" onPress={() => void board.refetch()} /></View>
+        : data?.status !== "ready" ? (
+          <Notice tone="warn" testID="legacy-leaderboard-unavailable"
+            text={`${scope === "global" ? "Everyone" : scope === "friends" ? "Friends" : "Local"} table unavailable. ${data?.reason ? `${data.reason}. ` : ""}${SCOPE_DEPENDENCY[scope]} Your legacy is unaffected.`} />
+        ) : (
+          <>
+            {(data.rows ?? []).length === 0 ? <Notice text="Nobody has qualifying verified activity in this period yet." /> : (data.rows ?? []).map(r => (
+              <View key={`${r.rank}-${r.name}`} style={[q.lbRow, r.isMe && q.lbMe]}>
+                <Text style={q.rank}>{r.rank}</Text>
+                <Text style={[q.title, { flex: 1 }]} numberOfLines={1}>{r.name}{r.isMe ? "  (you)" : ""}</Text>
+                <Text style={q.value}>{unit(r.value)}</Text>
+              </View>
+            ))}
+          </>
+        )}
+    </View>
+  );
+}
+
+const makeQ = (t: LegacyTheme) => StyleSheet.create({
+  lede: { fontFamily: "Inter_400Regular", fontSize: 13.5, lineHeight: 20, color: t.textMuted },
+  helper: { ...TYPE.caption, color: t.textDim, lineHeight: 16 },
+  title: { ...TYPE.bodyBold, color: t.text },
+  rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SP.md },
+  lbRow: { flexDirection: "row", alignItems: "center", gap: SP.md, minHeight: 48, paddingHorizontal: SP.md, borderRadius: 8, backgroundColor: t.panelSub },
+  lbMe: { backgroundColor: t.accentDim, borderWidth: 1, borderColor: t.accentLine },
+  rank: { width: 28, fontFamily: "Inter_700Bold", fontSize: 15, color: t.accent },
+  value: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: t.textStrong },
+  mapFrame: { height: 340, borderRadius: 12, overflow: "hidden", borderWidth: 1 },
+  pinRow: { flexDirection: "row", alignItems: "center", minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth, gap: SP.sm },
+});

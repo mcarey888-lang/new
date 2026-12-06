@@ -1,0 +1,215 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image as ExpoImage } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
+import * as Crypto from "expo-crypto";
+import { ImagePlus, X } from "lucide-react-native";
+import {
+  legacyOutingSchema, normalisePeakId, potentialLegacyDuplicates,
+  type GpsLegacyOuting, type LegacyDate, type LegacyOuting, type LegacyPeak,
+} from "@workspace/mountain-legacy";
+import { SP, TYPE } from "@/constants/tokens";
+import { buildLegacyDate } from "./legacyModel";
+import { legacyPhotoDir } from "./legacyPhotoStorage";
+import { Field, Notice, LButton, Segmented, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
+import { SummitSearch } from "./SummitSearch";
+
+type Precision = LegacyDate["precision"];
+const PRECISIONS: { value: Precision; label: string }[] = [
+  { value: "day", label: "Day" }, { value: "month", label: "Month" }, { value: "year", label: "Year" }, { value: "unknown", label: "Unknown" },
+];
+
+/** Copies a picked image into app documents so it survives cache clearing. Device-only. */
+async function persistPhoto(uri: string, ownerId: string): Promise<string> {
+  if (Platform.OS === "web") return uri;
+  const fs = await import("expo-file-system/legacy");
+  if (!fs.documentDirectory) return uri;
+  const dir = legacyPhotoDir(fs.documentDirectory, ownerId);
+  await fs.makeDirectoryAsync(dir, { intermediates: true }).catch(() => {});
+  const ext = uri.split("?")[0].split(".").pop()?.slice(0, 5) || "jpg";
+  const dest = `${dir}${Crypto.randomUUID()}.${ext}`;
+  await fs.copyAsync({ from: uri, to: dest });
+  return dest;
+}
+
+export function AscentForm({
+  initial, initialPeaks = [], outings, gps, ownerId, collectedIds, onSave, onCancel,
+}: {
+  initial?: LegacyOuting | null;
+  initialPeaks?: LegacyPeak[];
+  outings: LegacyOuting[];
+  gps: GpsLegacyOuting[];
+  ownerId: string;
+  collectedIds: Set<string>;
+  onSave: (outing: LegacyOuting) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const t = useLegacyTheme();
+  const f = useMemo(() => make_f(t), [t]);
+  const d = initial?.date;
+  const parts = d && d.precision !== "unknown" ? d.value.split("-") : [];
+  const [peaks, setPeaks] = useState<LegacyPeak[]>(initial?.peaks ?? initialPeaks);
+  const [precision, setPrecision] = useState<Precision>(d?.precision ?? "day");
+  const [year, setYear] = useState(parts[0] ?? "");
+  const [month, setMonth] = useState(parts[1] ?? "");
+  const [day, setDay] = useState(parts[2] ?? "");
+  const [gainKnown, setGainKnown] = useState<"unknown" | "manual">(initial?.gain.source === "manual" ? "manual" : "unknown");
+  const [gain, setGain] = useState(initial?.gain.source === "manual" ? String(initial.gain.metres) : "");
+  const [distance, setDistance] = useState(initial?.distanceKm != null ? String(initial.distanceKm) : "");
+  const [route, setRoute] = useState(initial?.route ?? "");
+  const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [photos, setPhotos] = useState<string[]>(initial?.photos ?? []);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
+  /* Owner fence: a picker or save that resolves after this form is gone
+     (owner switch, cancel) must not write state or attach photos. */
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+
+  function toggle(p: LegacyPeak) {
+    const id = normalisePeakId(p.id);
+    setPeaks(cur => cur.some(x => normalisePeakId(x.id) === id) ? cur.filter(x => normalisePeakId(x.id) !== id) : [...cur, p].slice(0, 100));
+  }
+
+  async function addPhotos() {
+    if (picking || photos.length >= 20) return;
+    setPicking(true);
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) { Alert.alert("Photo access needed", "Allow photo access to keep pictures with this memory."); return; }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, selectionLimit: 20 - photos.length, quality: 0.85 });
+      if (result.canceled || !alive.current) return;
+      const saved = await Promise.all(result.assets.map(a => persistPhoto(a.uri, ownerId)));
+      if (!alive.current) return;
+      setPhotos(cur => [...new Set([...cur, ...saved])].slice(0, 20));
+    } catch {
+      Alert.alert("Photo not added", "That photo could not be kept on this device. Please try again.");
+    } finally { if (alive.current) setPicking(false); }
+  }
+
+  function build(): LegacyOuting | null {
+    const now = new Date().toISOString();
+    const distanceKm = distance.trim() ? Number(distance.replace(",", ".")) : null;
+    const metres = Number(gain);
+    if (gainKnown === "manual" && (!gain.trim() || !Number.isInteger(metres))) { setError("Enter your recorded gain in whole metres, or choose Unknown."); return null; }
+    if (distanceKm !== null && !Number.isFinite(distanceKm)) { setError("Distance must be a number in kilometres."); return null; }
+    const parsed = legacyOutingSchema.safeParse({
+      id: initial?.id ?? Crypto.randomUUID(),
+      revision: initial ? initial.revision + 1 : 1,
+      peaks,
+      date: buildLegacyDate(precision, year, month, day),
+      gain: gainKnown === "manual" ? { source: "manual", metres } : initial?.gain.source === "route_estimate" ? initial.gain : { source: "unknown" },
+      distanceKm, route: route.trim(), notes: notes.trim(), photos,
+      createdAt: initial?.createdAt ?? now, updatedAt: now,
+      deleted: false, mergedInto: null, linkedGpsId: initial?.linkedGpsId ?? null, mergedOriginals: initial?.mergedOriginals ?? [],
+    });
+    if (!parsed.success) {
+      setError(peaks.length === 0 ? "Choose at least one summit from the catalogue." : parsed.error.issues[0]?.message ?? "Check the details and try again.");
+      return null;
+    }
+    return parsed.data;
+  }
+
+  async function commit(outing: LegacyOuting) {
+    setBusy(true);
+    try { await onSave(outing); }
+    catch (e) { if (alive.current) setError(e instanceof Error ? e.message : "Could not save. Your entry is still here."); }
+    finally { if (alive.current) setBusy(false); }
+  }
+
+  function submit() {
+    setError(null);
+    const outing = build();
+    if (!outing) return;
+    const dupes = potentialLegacyDuplicates(outing, outings, gps);
+    if (dupes.length === 0) { void commit(outing); return; }
+    const msg = `${dupes.length} existing ${dupes.length === 1 ? "record looks" : "records look"} similar (${dupes[0].reason.toLowerCase()}). Save as a separate ascent? You can merge or link it from the summit page later.`;
+    if (Platform.OS === "web") { if (window.confirm(msg)) void commit(outing); return; }
+    Alert.alert("Possible duplicate", msg, [{ text: "Cancel", style: "cancel" }, { text: "Save separately", onPress: () => void commit(outing) }]);
+  }
+
+  return (
+    <View style={{ gap: SP.xl }} testID="legacy-ascent-form">
+      <View style={{ gap: SP.sm }}>
+        <Text style={f.step}>SUMMITS ON THIS OUTING</Text>
+        {peaks.length ? (
+          <View style={f.selected}>
+            {peaks.map(p => (
+              <Pressable key={p.id} onPress={() => toggle(p)} style={f.tag} accessibilityRole="button" accessibilityLabel={`Remove ${p.name}`}>
+                <Text style={f.tagText}>{p.name}</Text><X size={12} color={t.accentInk} />
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        <SummitSearch selected={peaks} onToggle={toggle} collectedIds={collectedIds} testID="legacy-form-search" />
+      </View>
+
+      <View style={{ gap: SP.sm }}>
+        <Text style={f.step}>WHEN</Text>
+        <Segmented options={PRECISIONS} value={precision} onChange={setPrecision} />
+        {precision !== "unknown" ? (
+          <View style={f.dateRow}>
+            {precision === "day" ? <View style={{ flex: 1 }}><Field label="Day" value={day} onChangeText={setDay} keyboardType="number-pad" maxLength={2} placeholder="DD" testID="legacy-date-day" /></View> : null}
+            {precision !== "year" ? <View style={{ flex: 1 }}><Field label="Month" value={month} onChangeText={setMonth} keyboardType="number-pad" maxLength={2} placeholder="MM" testID="legacy-date-month" /></View> : null}
+            <View style={{ flex: 1.4 }}><Field label="Year" value={year} onChangeText={setYear} keyboardType="number-pad" maxLength={4} placeholder="YYYY" testID="legacy-date-year" /></View>
+          </View>
+        ) : <Text style={f.helper}>That is fine. Old memories rarely come with a date.</Text>}
+      </View>
+
+      <View style={{ gap: SP.md }}>
+        <Text style={f.step}>THE DAY</Text>
+        <Field label="Route (optional)" value={route} onChangeText={setRoute} placeholder="e.g. Striding Edge from Glenridding" maxLength={500} testID="legacy-route" />
+        <Field label="Distance in km (optional)" value={distance} onChangeText={setDistance} keyboardType="decimal-pad" placeholder="—" testID="legacy-distance" />
+        <Text style={f.fieldLabel}>ELEVATION GAIN</Text>
+        <Segmented options={[{ value: "unknown", label: "Not known" }, { value: "manual", label: "I recorded it" }]} value={gainKnown} onChange={setGainKnown} />
+        {gainKnown === "manual" ? (
+          <Field label="Gain in metres" value={gain} onChangeText={setGain} keyboardType="number-pad" maxLength={6} testID="legacy-gain"
+            hint="Only a figure you actually recorded. It is labelled as self-reported." />
+        ) : <Text style={f.helper}>Unknown gain is kept honestly as unknown — it never turns into a guess.</Text>}
+        {initial?.gain.source === "route_estimate" && gainKnown === "unknown" ? <Text style={f.helper}>The existing route estimate is kept.</Text> : null}
+      </View>
+
+      <View style={{ gap: SP.md }}>
+        <Text style={f.step}>MEMORIES</Text>
+        <Field label="Notes (optional)" value={notes} onChangeText={setNotes} multiline maxLength={10000} placeholder="Who you were with, the weather, what you saw." testID="legacy-notes" />
+        <View style={f.photos}>
+          {photos.map(uri => (
+            <View key={uri} style={f.photo}>
+              <ExpoImage source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityLabel="Memory photo" />
+              <Pressable onPress={() => setPhotos(cur => cur.filter(x => x !== uri))} style={f.photoX} accessibilityRole="button" accessibilityLabel="Remove photo">
+                <X size={12} color={t.text} />
+              </Pressable>
+            </View>
+          ))}
+          {photos.length < 20 ? (
+            <Pressable onPress={() => void addPhotos()} style={[f.photo, f.addPhoto]} accessibilityRole="button" accessibilityLabel="Add photos" testID="legacy-add-photos" disabled={picking}>
+              <ImagePlus size={20} color={t.accent} />
+            </Pressable>
+          ) : null}
+        </View>
+        <Text style={f.helper}>Photos stay private on this device. They are not uploaded or shared.</Text>
+      </View>
+
+      {error ? <Notice tone="error" text={error} testID="legacy-form-error" /> : null}
+      <View style={{ gap: SP.sm }}>
+        <LButton label={busy ? "Saving…" : initial ? "Save changes" : "Add to my legacy"} onPress={submit} disabled={busy} />
+        <LButton label="Cancel" variant="quiet" onPress={onCancel} disabled={busy} />
+      </View>
+    </View>
+  );
+}
+
+const make_f = (t: LegacyTheme) => StyleSheet.create({
+  step: { ...TYPE.eyebrow, color: t.accent, letterSpacing: 1.6 },
+  fieldLabel: { ...TYPE.eyebrow, color: t.textMuted },
+  helper: { ...TYPE.caption, color: t.textDim, lineHeight: 16 },
+  selected: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  tag: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, minHeight: 32, borderRadius: 16, backgroundColor: t.accent },
+  tagText: { ...TYPE.smallBold, color: t.accentInk },
+  dateRow: { flexDirection: "row", gap: SP.sm },
+  photos: { flexDirection: "row", flexWrap: "wrap", gap: SP.sm },
+  photo: { width: 78, height: 78, borderRadius: 8, overflow: "hidden", backgroundColor: t.panelSub },
+  addPhoto: { alignItems: "center", justifyContent: "center", borderWidth: 1, borderStyle: "dashed", borderColor: t.accentLine },
+  photoX: { position: "absolute", top: 4, right: 4, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(5,9,11,0.7)" },
+});

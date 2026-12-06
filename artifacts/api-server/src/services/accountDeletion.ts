@@ -11,6 +11,8 @@ import { CONTROLLED_TRIAL_ROW, eraseControlledTrialOwner,
 /** Known owner columns only. Child ledgers must precede RESTRICT parents.
  * Do not match globally reused legacy source IDs or mountain catalogue rows. */
 export const OWNER_DELETIONS: Array<[string, string[]]> = [
+  ["mountain_legacy_outings", ["owner_user_id"]],
+  ["mountain_legacy_preferences", ["owner_user_id"]],
   ["openai_measurement_clicks", ["owner_user_id"]],
   ["openai_measurement", ["owner_user_id"]],
   ["community_reports", ["reporter_user_id", "target_owner_user_id"]],

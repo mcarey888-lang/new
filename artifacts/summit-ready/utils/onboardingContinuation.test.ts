@@ -34,6 +34,24 @@ describe("onboarding auth continuation", () => {
     navigateToAuth = vi.fn();
     navigateToDestination = vi.fn();
   });
+  it("preserves an optional Legacy visit through signup once, without changing the chosen shell", async () => {
+    await continueFromOnboarding("finish", false, "expedition", {
+      storage, setShellMode, navigateToAuth, navigateToDestination,
+    }, true);
+    expect(navigateToAuth).toHaveBeenCalledWith("/(auth)/sign-up");
+    await restorePendingOnboardingIntent(storage, { setShellMode, navigateToDestination });
+    expect(setShellMode).toHaveBeenCalledWith("expedition");
+    expect(navigateToDestination).toHaveBeenCalledWith("/mountain-legacy");
+    expect(await consumePendingOnboardingIntent(storage)).toEqual({ status: "missing" });
+  });
+  it("opens the optional Legacy step with one destination, not a replace then push race", async () => {
+    await continueFromOnboarding("finish", true, "training", {
+      storage, setShellMode, navigateToAuth, navigateToDestination,
+    }, true);
+    expect(navigateToDestination).toHaveBeenCalledTimes(1);
+    expect(navigateToDestination).toHaveBeenCalledWith("/mountain-legacy");
+    expect(setShellMode).toHaveBeenCalledWith("training");
+  });
 
   for (const action of ["finish", "skip"] as const) {
     it(`signed-out ${action} saves only intent and expiry, then opens sign-up`, async () => {

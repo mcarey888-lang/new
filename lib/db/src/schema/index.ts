@@ -26,3 +26,4 @@ export * from "./user-demo-profiles";
 export * from "./planned-routes";
 export * from "./recorded-hike-backups";
 export * from "./path-routing";
+export * from "./mountain-legacy";
