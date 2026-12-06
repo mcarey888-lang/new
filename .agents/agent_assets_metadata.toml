@@ -1978,3 +1978,17 @@ mtime_ms = 1796580901190
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/f8b369ba-339a-47ec-908e-2f123b965432/7b2f3917-d6b7-452d-9e81-909b484e77be"
 storage_version_token = "1796580921687371"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "0sslFXCQo3zj3Y5GbMFSR"
+uri = "file://generated-artifacts/mountain-legacy/SummitReady-39f75c3f-PRIVATE-MOUNTAIN-LEGACY-UI-REVIEW.zip"
+type = "unspecified"
+title = "Mountain Legacy UI — private review"
+description = "Candidate 39f75c3f: exact before/after source, unified diff, 57 hashed payloads and test receipts. Signed-in screenshots remain blocked; no build or deployment."
+logical_id = "fae06751-79dd-4e1e-9516-5445fb2e998a"
+content_hash = "sha256:0d0e652cc59541722a842a1d9141ed34983d4f270bf4b7dea575cc1a3f5ac40c"
+size = 228424
+mtime_ms = 1796584795812
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/fae06751-79dd-4e1e-9516-5445fb2e998a/5043964b-818d-4fe6-8d1b-916de8856be9"
+storage_version_token = "1796584910447357"
+content_type = "application/octet-stream"
