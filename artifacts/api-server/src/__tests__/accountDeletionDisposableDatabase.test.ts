@@ -22,6 +22,9 @@ vi.mock("../routes/community", () => ({
   deleteCommunityPhoto: vi.fn(async () => {}), listOwnedCommunityMedia: vi.fn(async () => []),
 }));
 vi.mock("../services/membershipAccess", () => ({ deleteRevenueCatCustomer: vi.fn(async () => {}) }));
+// Match the existing community/provider boundary: this SQL-only fixture must
+// never enumerate real private Legacy storage during account erasure.
+vi.mock("../services/mountainLegacyMedia", () => ({ listOwnedLegacyMedia: vi.fn(async () => []) }));
 import { eraseOwnedRecords, runAccountDeletion } from "../services/accountDeletion";
 import { postgresMeasurementStore } from "../services/openaiMeasurementStore";
 import { createOpenAIMeasurement, type Conversion } from "../services/openaiMeasurement";

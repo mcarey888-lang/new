@@ -1,5 +1,10 @@
 # Independent release-readiness verification
 
+The subsequent opt-in baseline audit is documented in
+`ISOLATED-BASELINE-VERIFICATION.md`. Its executed results supersede the earlier
+statement that all 51 opt-in checks remain unexecuted; the original receipts
+below remain historical evidence.
+
 Development only. Starting UI candidate `39f75c3f3135f845d0e63e17f5237fdec627af7f`;
 starting clean editor `867edb44f4d7f4400f1c41f2d78ee26f9f44b9a1`
 (Library metadata only). Preserved at `preserved/pre-legacy-readiness-867edb44`.

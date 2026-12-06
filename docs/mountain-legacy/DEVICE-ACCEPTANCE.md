@@ -6,6 +6,29 @@ Never send a password/token in chat or screenshots.
 
 ## View the current development source safely
 
+### Native client prerequisite (verified configuration, not an installed-client claim)
+
+The source declares Expo `~54.0.37`, React Native `0.81.5` and New Architecture.
+It includes native Firebase/RevenueCat integrations and platform-specific native
+configuration. An acceptable existing client must have that compatible native
+runtime/modules, support loading Metro development JavaScript, and, on physical
+iOS, be signed/provisioned for that device. No such owner-installed client has
+been established. An ordinary standalone internal/store build105 does not load
+the current development source. Expo Go does not contain the full native
+integration set and cannot establish complete acceptance.
+
+The existing `development` profile has `developmentClient: true`, but
+`expo-dev-client` is not declared. If no compatible Metro-capable native debug
+client already exists, the standard custom development-client path requires a
+separately approved addition of a compatible `expo-dev-client` dependency and
+generation/installation of development binaries for each platform. Neither the
+dependency/configuration change nor any build is authorized or performed here.
+Do not overwrite the installed owner app or erase its data; signing, app identity,
+development Clerk environment and development API routing need review first.
+
+Browser review can use the existing development preview with ordinary private
+sign-in, but does not replace native photo/GPS/share/accessibility acceptance.
+
 1. Open this original workspace's **SummitReady development preview**. Its managed
    Expo and API workflows must be running. Open externally if required and sign
    in privately with an authorized **dedicated development Clerk account**,

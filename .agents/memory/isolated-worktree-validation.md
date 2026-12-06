@@ -25,3 +25,16 @@ preserved worktree, producing misleading counts and mixed-revision results.
 **How to apply:** Use explicit include paths rooted at the intended source tree
 and exclude `.local` from root-level verification configurations. Attribute
 receipts to both the revision and the working-tree state.
+
+Do not assume a baseline suite is independent of the ambient development
+environment merely because most providers are mocked.
+
+**Why:** Full-suite imports can require provider constructor settings and some
+ordinary tests can use real application SQL despite other suites being opt-in.
+Removing all environment inputs can therefore create harness failures, while
+inheriting the editor environment can silently touch shared services.
+
+**How to apply:** Use a fresh complete application-schema database on a private
+Unix socket, synthetic disabled constructor inputs and a worker-side network
+allowlist. Keep external media/identity adapters explicit in SQL-only fixtures.
+Retain and classify failed environment attempts separately from product defects.
