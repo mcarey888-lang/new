@@ -32,7 +32,7 @@ Clerk or Expo-host redirect support. No credential value was retrieved.
 
 No authorized signed-in test-browser session has been established. This phase
 did not repeat the same failed helper, create Clerk users, mint tickets, bypass
-authentication, edit Clerk settings, or load an unisolated test browser.
+authentication, edit Clerk settings, or run signed-in browser acceptance.
 
 **Smallest owner action:** approve test-browser takeover and sign in to a
 designated development-only disposable test account, then return control.
@@ -61,6 +61,10 @@ traffic intercepted before the first page load.
 The static Expo preview capture reached the startup spinner only. It is retained
 as such, not relabelled a loaded Legacy screen or successful UI acceptance; a
 single early capture also cannot establish an indefinite startup hang.
+The screenshot tool does not offer request interception. Its logs reported
+RevenueCat browser-mode initialization and Clerk's development-key notice;
+incidental SDK network traffic was not audited. Do not infer zero vendor
+background traffic, customer/payment evidence or advertising delivery from it.
 
 Do not add these counts together: focused runs overlap full runs. Compare exact
 receipts, not a claimed total number of distinct tests.
