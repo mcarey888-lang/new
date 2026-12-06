@@ -3,7 +3,8 @@
  * conflict comparison, recording checks and private photo storage cleanup.
  */
 import React, { useRef, createContext, useContext, useEffect, useMemo, useState } from "react";
-import { Alert, Platform, StyleSheet, Text, View } from "react-native";
+import { Alert, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { conflictChanges } from "./legacyReviewHelpers";
 import { Image as ExpoImage, type ImageStyle } from "expo-image";
 import { ImageOff } from "lucide-react-native";
 import type { GpsLegacyOuting, LegacyOuting } from "@workspace/mountain-legacy";
@@ -41,7 +42,7 @@ export function PrivatePhoto({ photoRef, style, label = "Private memory photo", 
 }
 
 /* ── Conflict compare & resolve ────────────────────────────────────────── */
-function describe(o: LegacyOuting | null): string[] {
+export function describe(o: LegacyOuting | null): string[] {
   if (!o) return ["No longer on the server"];
   if (o.deleted) return [o.mergedInto ? "Merged into another outing" : "Deleted"];
   return [
@@ -61,6 +62,7 @@ export function ConflictResolver({ conflicts, onResolve }: {
   const s = useMemo(() => make(t), [t]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const narrow = useWindowDimensions().width < 600;
   if (!conflicts.length) return null;
   const act = (id: string, choice: LegacyConflictChoice) => {
     setBusy(id); setError(null);
@@ -69,7 +71,8 @@ export function ConflictResolver({ conflicts, onResolve }: {
   return (
     <View style={{ gap: SP.sm }} testID="legacy-conflicts">
       <Text style={s.title}>Needs your decision</Text>
-      <Text style={s.helper}>These outings changed on another device while you edited here. Nothing is overwritten until you choose, and both versions are archived on this device either way.</Text>
+      <Text style={s.helper}>Changed on another device too. Nothing is overwritten until you choose.</Text>
+      <Disclosure label="What happens when I choose">Both versions are archived on this device whichever you pick. A deleted outing is never brought back under its old identity; keeping both saves yours as a new outing.</Disclosure>
       {error ? <Notice tone="error" text={error} /> : null}
       {conflicts.map(c => {
         const deletedRace = !c.server || c.server.deleted || c.local.deleted;
@@ -77,14 +80,21 @@ export function ConflictResolver({ conflicts, onResolve }: {
           <Panel key={c.id} testID={`legacy-conflict-${c.id}`}>
             <View style={{ padding: SP.md, gap: SP.md }}>
               {deletedRace ? <Pill label="Deletion race" tone={t.warning} /> : null}
-              <View style={s.compare}>
-                {([["THIS DEVICE", c.local], ["SERVER", c.server]] as const).map(([label, o]) => (
-                  <View key={label} style={s.side} accessibilityLabel={`${label}: ${describe(o).join(". ")}`}>
-                    <Text style={s.eyebrow}>{label}</Text>
-                    {describe(o).map((line, i) => <Text key={i} style={i === 0 ? s.strong : s.line} numberOfLines={3}>{line}</Text>)}
+              <Text style={s.strong}>{c.local.peaks.map(p => p.name).join(", ") || "Outing"}</Text>
+              {(() => {
+                const rows = conflictChanges(c.local, c.server);
+                if (!rows.length) return <Text style={s.line}>The details match; only the edit times differ.</Text>;
+                return rows.map(r => (
+                  <View key={r.field} style={{ gap: 4 }} accessibilityLabel={`${r.field}. On this device: ${r.mine}. On your account: ${r.server}.`}>
+                    <Text style={s.eyebrow}>{r.field.toUpperCase()}</Text>
+                    <View style={[s.compare, narrow && { flexDirection: "column" }]}>
+                      <View style={s.side}><Text style={s.line}>On this device</Text><Text style={s.body}>{r.mine}</Text></View>
+                      <View style={s.side}><Text style={s.line}>On your account</Text><Text style={s.body}>{r.server}</Text></View>
+                    </View>
                   </View>
-                ))}
-              </View>
+                ));
+              })()}
+              <Text style={s.line}>{`Edited here ${new Date(c.local.updatedAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`}{c.server ? ` · on your account ${new Date(c.server.updatedAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : ""}</Text>
               <View style={{ gap: 6 }}>
                 <LButton compact variant="secondary" label={c.server?.deleted || !c.server ? "Keep deletion from server" : "Keep server version"} testID={`legacy-conflict-server-${c.id}`}
                   disabled={busy === c.id} onPress={() => act(c.id, "server")} />
@@ -120,7 +130,8 @@ export function RecordingChecks({ gps, onVerify }: { gps: GpsLegacyOuting[]; onV
   return (
     <View style={{ gap: SP.sm }} testID="legacy-recording-checks">
       <Text style={s.title}>Recording checks</Text>
-      <Text style={s.helper}>Asks SummitReady to evaluate the recorder data in your own backed-up GPS hike (sync first). Only recordings made after you joined the tables and after your eligibility date can qualify; older history is never backfilled. This is software validation of the track only — it is not device attestation and cannot prove a physical sensor recorded it.</Text>
+      <Text style={s.helper}>Check whether a backed-up GPS hike can count on tables. Only newer recordings qualify.</Text>
+      <Disclosure label="Who qualifies and what it checks">Sync first. Only recordings made after you joined the tables and after your eligibility date can qualify; older history is never backfilled. This is software validation of the track only. It is not device attestation and cannot prove a physical sensor recorded it.</Disclosure>
       {own.map(g => {
         const r = results[g.id];
         return (
@@ -191,12 +202,12 @@ export function PhotoStorage({ load, onDelete, backlog, pending = [], onDiscardP
       {pending.length && onDiscardPending ? (
         <Panel><View style={{ padding: SP.md, gap: SP.sm }} testID="legacy-pending-uploads">
           <Text style={s.strong}>Waiting to back up</Text>
-          <Disclosure label="What cancelling does">Cancelling stops this upload only. The photo stays on this device and in its outing, and will try to back up again on the next sync.</Disclosure>
+          <Disclosure label="What clearing does">Clearing only releases this upload's reservation. It does not stop backup permanently: the photo stays on this device and in its outing, and backup tries again on the next sync.</Disclosure>
           {pending.map(p => (
             <View key={p.photoId} style={s.rowBetween}>
               <Text style={s.line}>Pending upload · {p.sizeBytes ? `${(p.sizeBytes / 1048576).toFixed(1)} MB · ` : ""}{p.state}</Text>
-              <LButton compact variant="quiet" label="Cancel upload" testID={`legacy-pending-discard-${p.photoId}`}
-                onPress={() => void onDiscardPending(p.photoId).then(r => setNote(r === "in-use" ? "That upload is already used by an outing, so it was kept." : "Upload reservation cleared. Your original is untouched."), () => setNote("Could not cancel the upload. Try again."))} />
+              <LButton compact variant="quiet" label="Clear and retry later" testID={`legacy-pending-discard-${p.photoId}`}
+                onPress={() => void onDiscardPending(p.photoId).then(r => setNote(r === "in-use" ? "That upload is already used by an outing, so it was kept." : "Upload reservation cleared. It will try again on the next sync; your original is untouched."), () => setNote("Could not clear the upload. Try again."))} />
             </View>
           ))}
         </View></Panel>
@@ -212,6 +223,7 @@ const make = (t: LegacyTheme) => StyleSheet.create({
   helper: { ...TYPE.caption, color: t.textDim, lineHeight: 16 },
   eyebrow: { ...TYPE.eyebrow, color: t.accentText, fontSize: 10 },
   strong: { ...TYPE.bodyBold, color: t.text },
+  body: { ...TYPE.small, color: t.textStrong },
   line: { ...TYPE.caption, color: t.textMuted, lineHeight: 16 },
   compare: { flexDirection: "row", gap: SP.sm },
   side: { flex: 1, gap: 3, padding: SP.sm, borderRadius: 8, backgroundColor: t.panelSub, borderWidth: 1, borderColor: t.border },

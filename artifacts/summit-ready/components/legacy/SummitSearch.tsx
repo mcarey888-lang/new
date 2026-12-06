@@ -5,32 +5,40 @@ import { useSearchLegacySummits, getSearchLegacySummitsQueryKey } from "@workspa
 import { normalisePeakId, type LegacyPeak } from "@workspace/mountain-legacy";
 import { SP, TYPE } from "@/constants/tokens";
 import { COLLECTIONS, formatMetres, peakFromCatalogue, type CollectionCode } from "./legacyModel";
-import { Chip, Field, Notice, SkeletonBlock, LButton, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
+import { Chip, Disclosure, Field, Notice, SkeletonBlock, LButton, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
 
 /** Canonical catalogue search with multi-select. Only validated catalogue
  *  records can be selected — free-text names are never turned into peaks. */
 export function SummitSearch({
-  selected, onToggle, collectedIds, initialQuery = "", testID = "legacy-search",
+  selected, onToggle, collectedIds, initialQuery = "", initialCollection = null, disabled = false, testID = "legacy-search",
 }: {
   selected: LegacyPeak[];
   onToggle: (peak: LegacyPeak) => void;
   collectedIds: Set<string>;
   initialQuery?: string;
+  initialCollection?: CollectionCode | null;
+  disabled?: boolean;
   testID?: string;
 }) {
   const t = useLegacyTheme();
   const s = useMemo(() => make_s(t), [t]);
   const [text, setText] = useState(initialQuery);
   const [q, setQ] = useState(initialQuery.trim());
-  const [collection, setCollection] = useState<CollectionCode | null>(null);
+  const [collection, setCollection] = useState<CollectionCode | null>(initialCollection);
+  const [regionText, setRegionText] = useState("");
+  const [region, setRegion] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => setRegion(regionText.trim().slice(0, 100)), 300);
+    return () => clearTimeout(timer);
+  }, [regionText]);
   useEffect(() => {
     const t = setTimeout(() => setQ(text.trim().slice(0, 80)), 300);
     return () => clearTimeout(t);
   }, [text]);
   const params = useMemo(() => ({
-    ...(q ? { q } : {}), ...(collection ? { collection } : {}),
-  }), [q, collection]);
-  const enabled = q.length >= 2 || !!collection;
+    ...(q ? { q } : {}), ...(collection ? { collection } : {}), ...(region ? { region } : {}),
+  }), [q, collection, region]);
+  const enabled = q.length >= 2 || !!collection || region.length >= 2;
   const search = useSearchLegacySummits(params, {
     query: { enabled, queryKey: getSearchLegacySummitsQueryKey(params), staleTime: 60_000 },
   });
@@ -50,9 +58,13 @@ export function SummitSearch({
             onPress={() => setCollection(v => v === c.code ? null : c.code)} />
         ))}
       </ScrollView>
+      <Disclosure label={region ? `Region · ${region}` : "Region"}>
+        <Field label="Region" value={regionText} onChangeText={setRegionText} placeholder="e.g. Lake District" maxLength={100} testID={`${testID}-region`} />
+        {regionText ? <LButton compact variant="quiet" label="Clear region" onPress={() => { setRegionText(""); setRegion(""); }} /> : null}
+      </Disclosure>
 
       {!enabled ? (
-        <Text style={s.helper}>Type two letters or choose a collection to browse the canonical summit list.</Text>
+        <Text style={s.helper}>Search by name, region or collection.</Text>
       ) : search.isLoading ? (
         <View style={{ gap: SP.sm }}>{[0, 1, 2].map(i => <SkeletonBlock key={i} height={58} />)}</View>
       ) : search.isError ? (
@@ -61,7 +73,7 @@ export function SummitSearch({
           <LButton label="Try again" variant="secondary" onPress={() => void search.refetch()} />
         </View>
       ) : peaks.length === 0 ? (
-        <Text style={s.helper} testID={`${testID}-empty`}>No catalogue summits match. Only verified peaks can be added for now.</Text>
+        <Text style={s.helper} testID={`${testID}-empty`}>No summits found. Try another name or region.</Text>
       ) : (
         <View style={{ gap: 6 }}>
           <Text style={s.count}>{peaks.length}{search.data?.truncated ? "+" : ""} summits{selected.length ? ` · ${selected.length} selected` : ""}</Text>
@@ -70,8 +82,8 @@ export function SummitSearch({
             const on = selectedIds.has(id);
             const have = collectedIds.has(id);
             return (
-              <Pressable key={id} onPress={() => onToggle(p)} testID={`${testID}-peak-${id}`}
-                accessibilityRole="checkbox" accessibilityState={{ checked: on }}
+              <Pressable key={id} onPress={() => { if (!disabled) onToggle(p); }} disabled={disabled} testID={`${testID}-peak-${id}`}
+                accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled }}
                 accessibilityLabel={`${p.name}${p.elevationM !== null ? `, ${Math.round(p.elevationM)} metres` : ""}${have ? ", already in your legacy" : ""}`}
                 style={[s.row, on && s.rowOn]}>
                 <View style={{ flex: 1, minWidth: 0 }}>
@@ -80,7 +92,7 @@ export function SummitSearch({
                     {[p.elevationM !== null ? formatMetres(p.elevationM) : null, p.region, p.country].filter(Boolean).join(" · ") || "Location not recorded"}
                   </Text>
                 </View>
-                {have ? <Text style={s.have}>COLLECTED</Text> : null}
+                {have ? <Text style={s.have}>Visited before</Text> : null}
                 <View style={[s.box, on && s.boxOn]}>{on ? <Check size={13} color={t.accentInk} strokeWidth={3} /> : null}</View>
               </Pressable>
             );
@@ -89,7 +101,7 @@ export function SummitSearch({
           {search.data?.collectionCoverage ? <Text style={s.helper}>{search.data.collectionCoverage}</Text> : null}
         </View>
       )}
-      {!enabled ? null : <View style={s.searchHint}><Search size={12} color={t.textDim} /><Text style={s.helper}>Results come from the SummitReady canonical catalogue.</Text></View>}
+      {!enabled ? null : <View style={s.searchHint}><Search size={12} color={t.textDim} /><Text style={s.helper}>SummitReady summit catalogue</Text></View>}
     </View>
   );
 }

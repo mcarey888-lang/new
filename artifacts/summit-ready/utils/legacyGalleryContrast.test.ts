@@ -21,7 +21,7 @@ describe("gallery label-plane contrast independent of image and title wrapping",
     }
   });
   it("actually applies the guaranteed surface to the wrapping gallery label group", () => {
-    const source = readFileSync(new URL("../app/mountain-legacy.tsx", import.meta.url), "utf8");
+    const source = readFileSync(new URL("../components/legacy/LegacyDashboard.tsx", import.meta.url), "utf8");
     expect(source).toMatch(/cellText: \{[^}]*backgroundColor: t.photoLabelSurface/);
   });
 });

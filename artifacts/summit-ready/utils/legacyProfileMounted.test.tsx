@@ -46,11 +46,13 @@ describe("actual approved Profile hero and Legacy card orchestration", () => {
     expect(bank).not.toHaveBeenCalled();
     expect(text()).toContain("View Mountain Legacy");
   });
-  it("keeps nested Bank action distinct and stops propagation", async () => {
+  it("opens lifetime information rather than the Bank and stops propagation", async () => {
     const { open, bank } = await mount(legacyProfile([], []));
     const stopPropagation = vi.fn();
-    await act(async () => tree!.root.findByProps({ accessibilityLabel: "Open your separate Elevation Bank" }).props.onPress({ stopPropagation }));
-    expect(bank).toHaveBeenCalledTimes(1);
+    const info = tree!.root.findAllByType("TouchableOpacity").find(n => n.props.accessibilityLabel === "About lifetime ascent")!;
+    await act(async () => info.props.onPress({ stopPropagation }));
+    expect(bank).not.toHaveBeenCalled();
+    expect(text()).toContain("Multi-summit outings count gain once");
     expect(open).not.toHaveBeenCalled();
     expect(stopPropagation).toHaveBeenCalledTimes(1);
   });
@@ -73,7 +75,7 @@ describe("actual approved Profile hero and Legacy card orchestration", () => {
     expect(text()).toContain("GPS 123 m · Manual 0 m · Estimated 0 m");
     expect(text()).toContain("987 m");
     expect(text()).toContain("Fixture peak");
-    expect(text()).toContain("App expeditions are separate from real summit visits.");
+    expect(text()).toContain("Personal history · separate from Elevation Bank");
     expect(text()).not.toContain("SAMPLE YEAR");
   });
   it("hides detailed provenance until accessible help is expanded", async () => {

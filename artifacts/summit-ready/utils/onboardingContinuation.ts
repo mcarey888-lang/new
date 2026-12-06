@@ -100,7 +100,7 @@ export async function continueFromOnboarding(
   }
 
   await dependencies.setShellMode(shellForIntent(intentId));
-  dependencies.navigateToDestination(collectLegacy ? "/mountain-legacy" : routeForIntent(intentId));
+  dependencies.navigateToDestination(collectLegacy ? "/mountain-legacy?action=quick" : routeForIntent(intentId));
 }
 
 export async function restorePendingOnboardingIntent(
@@ -114,7 +114,7 @@ export async function restorePendingOnboardingIntent(
   const pending = await consumePendingOnboardingIntent(storage, now);
   if (pending.status === "restored") {
     await dependencies.setShellMode(shellForIntent(pending.intentId));
-    dependencies.navigateToDestination(pending.collectLegacy ? "/mountain-legacy" : routeForIntent(pending.intentId));
+    dependencies.navigateToDestination(pending.collectLegacy ? "/mountain-legacy?action=quick" : routeForIntent(pending.intentId));
   }
   return pending;
 }

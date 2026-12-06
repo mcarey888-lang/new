@@ -13,8 +13,9 @@ vi.mock("react-native", async () => {
   // Nested native press targets are not nested HTML <button>s. Neutralize
   // static targets so the HTML parser cannot repair/reparent the SSR tree.
   // Real interaction and accessibility behaviour is tested separately.
-  const Target = ({ accessibilityRole, role, ...props }: any) =>
-    <web.View {...props} dataSet={{ fixtureRole: accessibilityRole ?? role }} />;
+  const Target = ({ accessibilityRole, role, style, ...props }: any) =>
+    <web.View {...props} style={typeof style === "function" ? style({ pressed: false, hovered: false, focused: false }) : style}
+      dataSet={{ fixtureRole: accessibilityRole ?? role }} />;
   return { ...web, TouchableOpacity: Target, Pressable: Target,
     useWindowDimensions: () => ({ width: f.width, height: 900, scale: 1, fontScale: 1 }),
     useColorScheme: () => f.scheme };
@@ -54,6 +55,9 @@ vi.mock("@workspace/api-client-react", () => ({
 }));
 vi.mock("@/lib/analytics", () => ({ useScreenView: vi.fn() }));
 vi.mock("@/hooks/useMountainLegacy", () => ({ useMountainLegacy: () => f.legacy }));
+vi.mock("@/hooks/useLegacyExitGuard", () => ({ useLegacyExitGuard: () => ({ requestLeave: (leave: () => void) => leave() }) }));
+vi.mock("@/context/AppContext", () => ({ useApp: () => ({ shellMode: "expedition", activeExpedition: null }) }));
+vi.mock("@/utils/navigationTargets", async () => import("../utils/navigationTargets"));
 vi.mock("@/utils/mountainImage", () => ({
   hasApprovedMountainImage: () => true, mountainImageUri: () => f.backdrop,
 }));
@@ -109,7 +113,7 @@ function render(name: string, component: React.ReactElement) {
   Gallery background is a synthetic contrast target, not summit photography.</aside>${body}</body></html>`;
   expect(html).not.toMatch(/<(script|iframe)\b/);
   expect(html).not.toMatch(/(?:src|href)="https?:/);
-  writeFileSync(new URL(`readiness2-${name}.html`, output), html);
+  writeFileSync(new URL(`ux-${name}.html`, output), html);
   return html;
 }
 describe("isolated static presentation exports (not live application tests)", () => {
@@ -132,11 +136,11 @@ describe("isolated static presentation exports (not live application tests)", ()
       f.width = width;
       const html = render(`legacy-gallery-${width}`, <MountainLegacyScreen />);
       expect(html).toContain("Synthetic bright-background summit");
-      expect(html).toContain("Lifetime ascent, combined");
+      expect(html).toContain("Lifetime ascent");
     }
     f.backdrop = ""; f.width = 390;
     expect(render("legacy-fallback", <MountainLegacyScreen />)).toContain("artwork not available");
     f.legacy = { ...f.legacy, stats: legacyProfile([], []).stats, outings: [] };
-    expect(render("legacy-empty", <MountainLegacyScreen />)).toContain("Every hill you have climbed belongs here");
+    expect(render("legacy-empty", <MountainLegacyScreen />)).toContain("Your mountain history starts here");
   });
 });

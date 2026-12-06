@@ -351,7 +351,7 @@ export default function OnboardingScreen() {
             <SREyebrow tone={BASECAMP.accent}>OPTIONAL · MOUNTAIN LEGACY</SREyebrow>
             <Text style={[styles.headline, { marginTop: SP.md }]} accessibilityRole="header">{"Your adventure didn\u2019t start today"}</Text>
             <Text style={styles.lede}>
-              Collect the summits you climbed before SummitReady. Dates and figures are optional, photos stay private on your device, and nothing is shared.
+              Collect the summits you climbed before SummitReady. Dates and figures are optional. Photos stay private to your account.
               {isSignedIn ? "" : " You can do this from You once you have an account."}
             </Text>
           </View>

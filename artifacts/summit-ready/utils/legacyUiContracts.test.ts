@@ -7,7 +7,8 @@ describe("Legacy presentation integration contracts (not physical layout accepta
     const screen = read("app/mountain-legacy.tsx");
     expect(screen).toContain('Math.max(67, insets.top + 8)');
     expect(screen).toContain('<View style={[s.headerBar, { paddingTop: topPad }]}>');
-    expect(screen).toMatch(/<Header title=\{title\}[\s\S]*?<\/View>\s*<ScrollView key=\{mode.kind\}/);
+    expect(screen).toContain('<ScrollView key={mode.kind}');
+    expect(screen).toContain('mode.kind === "quick" && isSignedIn && legacy.ready');
     expect(screen).toContain('contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}');
     expect(screen).toContain('paddingBottom: botPad');
     expect(screen).not.toMatch(/headerBar: \{[^}]*position: "absolute"/);
@@ -19,15 +20,17 @@ describe("Legacy presentation integration contracts (not physical layout accepta
     expect(parts).toContain("hasApprovedMountainImage(name)");
     expect(parts).toContain("onError={() => setFailed(true)}");
     expect(parts).toContain("colors={t.photoScrim}");
-    const screen = read("app/mountain-legacy.tsx");
+    const screen = read("components/legacy/LegacyDashboard.tsx");
     expect(screen).toContain("color: t.onPhoto");
     expect(screen).toContain("textShadowRadius");
   });
   it("retains privacy and all main view modes while making long help expandable", () => {
     const screen = read("app/mountain-legacy.tsx");
-    for (const mode of ["gallery", "map", "table", "timeline"]) expect(screen).toContain(`"${mode}"`);
+    const dashboard = read("components/legacy/LegacyDashboard.tsx");
+    for (const mode of ["gallery", "map", "list", "timeline"]) expect(dashboard).toContain(`"${mode}"`);
+    expect(dashboard).not.toContain('label: "Table"');
     expect(screen).toContain("<LegacyLeaderboard ownerId={userId}");
-    expect(screen).toContain('<Disclosure label="How gain is counted"');
+    expect(dashboard).toContain('<Disclosure label="About lifetime ascent"');
     const sync = read("components/legacy/LegacySync.tsx");
     expect(sync).toContain("Private to your account");
     expect(sync).toContain("<Disclosure");

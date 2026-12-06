@@ -16,6 +16,15 @@ separately. Never use fixture auth adapters in application routes or call a
 synthetic/static image signed-in or native acceptance. Web also lacks native text
 auto-fit, so distinguish a reproduced web truncation from a physical-device bug.
 
+Static press-target adapters must also evaluate a function-valued `style` with
+the unpressed state, rather than passing that function to a plain View.
+
+**Why:** Otherwise a real button's background disappears in SSR while its dark
+foreground remains, creating a false invisible-button finding.
+
+**How to apply:** Keep the adapter in QA only, disclose it, and verify the real
+handlers separately with mounted interaction tests.
+
 React Native's global URL declaration can differ from Node's expected URL type.
 
 **Why:** A Node-only QA config ran successfully but failed the native TypeScript

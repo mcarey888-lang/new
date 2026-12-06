@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { PrivatePhoto } from "./LegacySync";
-import { Award, GitMerge, Link2, Pencil, Share2, Trash2 } from "lucide-react-native";
+import { Award, Camera, GitMerge, Link2, Pencil, Share2, Trash2 } from "lucide-react-native";
 import {
   normalisePeakId, potentialLegacyDuplicates,
   type GpsLegacyOuting, type LegacyBadge, type LegacyOuting, type LegacyPeak,
@@ -16,8 +16,10 @@ function confirm(title: string, body: string, action: string, run: () => void, d
 }
 
 export function SummitDetail({
-  peak, outings, gps, onEdit, onRemove, onMerge, onLinkGps,
+  peak, outings, gps, onEdit, onRemove, onMerge, onLinkGps, outingId,
 }: {
+  /** When viewing one (possibly multi-peak) outing, show only that outing's visits. */
+  outingId?: string | null;
   peak: LegacyPeak & { ascents: number };
   outings: LegacyOuting[];
   gps: GpsLegacyOuting[];
@@ -29,7 +31,8 @@ export function SummitDetail({
   const t = useLegacyTheme();
   const d = useMemo(() => make_d(t), [t]);
   const pid = normalisePeakId(peak.id);
-  const visits = useMemo(() => ascentTimeline(outings, gps).filter(a => a.peaks.some(p => normalisePeakId(p.id) === pid)), [outings, gps, pid]);
+  const visits = useMemo(() => ascentTimeline(outings, gps).filter(a => a.peaks.some(p => normalisePeakId(p.id) === pid))
+    .filter(a => !outingId || a.outingId === outingId || a.linkedGpsId === outingId || a.key.endsWith(`:${outingId}`)), [outings, gps, pid, outingId]);
   const [error, setError] = useState<string | null>(null);
   const run = (fn: () => Promise<void>) => () => { setError(null); fn().catch(e => setError(e instanceof Error ? e.message : "That change could not be saved.")); };
   const byId = new Map(outings.map(o => [o.id, o]));
@@ -52,11 +55,12 @@ export function SummitDetail({
             <View style={d.card}>
               <View style={d.rowBetween}>
                 <Text style={d.date}>{formatLegacyDate(v.date)}</Text>
-                <Text style={d.source}>{v.source === "gps" ? (v.selfReportedPeaks ? "GPS DAY · SUMMIT SELF-REPORTED" : "GPS RECORDED") : v.source === "history" ? "HIKE HISTORY · NOT GPS" : "SELF-REPORTED"}</Text>
+                <Text style={d.source}>{v.source === "gps" ? "GPS hike" : v.source === "history" ? "Hike history" : "Self-reported"}</Text>
               </View>
               {v.route ? <Text style={d.body}>{v.route}</Text> : null}
               <Text style={d.metaSmall}>{v.gain}{outing?.distanceKm != null ? ` · ${outing.distanceKm} km` : ""}</Text>
-              {v.peaks.length > 1 ? <Text style={d.metaSmall}>With {v.peaks.filter(p => normalisePeakId(p.id) !== pid).map(p => p.name).join(", ")}</Text> : null}
+              {v.peaks.length > 1 ? <Text style={d.metaSmall}>Summits on this outing: {v.peaks.map(p => p.name).join(", ")}</Text> : null}
+              {v.source === "gps" && v.selfReportedPeaks ? <Text style={d.metaSmall}>The hike was GPS recorded. The summits are your own record, not verified by GPS.</Text> : null}
               {v.notes ? <Text style={d.notes}>{v.notes}</Text> : null}
               {v.photos.length ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
@@ -103,11 +107,20 @@ export function Celebration({
   const headline = peaks.length === 1 ? peaks[0].name : `${peaks.length} summits`;
   // Capture waits for the private photo to be visibly rendered; a failed photo
   // deterministically falls back to the branded peak art card.
-  const [photoState, setPhotoState] = useState<"pending" | "ready" | "fallback">(photo ? "pending" : "fallback");
-  useEffect(() => { setPhotoState(photo ? "pending" : "fallback"); }, [photo]);
+  // Default is branded artwork. A personal photo is only used after explicit confirmation.
+  const [includePhoto, setIncludePhoto] = useState(false);
+  const usePhoto = !!photo && includePhoto;
+  const [photoState, setPhotoState] = useState<"pending" | "ready" | "fallback">("fallback");
+  useEffect(() => { setPhotoState(usePhoto ? "pending" : "fallback"); }, [usePhoto, photo]);
+  function togglePhoto() {
+    if (includePhoto) { setIncludePhoto(false); return; }
+    const title = "Include your personal photo?", body = "Your private photo will appear in the image you share. You choose who receives it; nothing is posted.";
+    if (Platform.OS === "web") { if (window.confirm(`${title}\n\n${body}`)) setIncludePhoto(true); return; }
+    Alert.alert(title, body, [{ text: "Keep artwork", style: "cancel" }, { text: "Include photo", onPress: () => setIncludePhoto(true) }]);
+  }
 
   async function share() {
-    if (sharing || photoState === "pending") return;
+    if (sharing || (usePhoto && photoState === "pending")) return;
     setSharing(true); setShareError(null);
     try {
       if (Platform.OS === "web") throw new Error("Image sharing is available in the mobile app.");
@@ -124,7 +137,7 @@ export function Celebration({
   return (
     <View style={{ gap: SP.lg }} testID="legacy-celebration">
       <View ref={cardRef} collapsable={false} style={d.shareCard}>
-        {photo && photoState !== "fallback" ? <PrivatePhoto photoRef={photo} style={{ width: "100%", height: 230 }} label="Your private summit photo"
+        {usePhoto && photoState !== "fallback" ? <PrivatePhoto photoRef={photo} style={{ width: "100%", height: 230 }} label="Your private summit photo"
             onResolved={() => setPhotoState("ready")} onFailed={() => setPhotoState("fallback")} />
           : <PeakArt name={peaks[0]?.name ?? "Summit"} height={230} rounded={0} />}
         <View style={d.shareBody}>
@@ -144,8 +157,13 @@ export function Celebration({
           ))}
         </View>
       ) : null}
+      {photo ? (
+        <LButton compact variant="quiet" testID="legacy-celebration-photo-toggle"
+          label={includePhoto ? "Use branded artwork instead" : "Include my photo"} icon={<Camera size={13} color={t.textMuted} />} onPress={togglePhoto} />
+      ) : null}
+      {usePhoto && photoState === "fallback" ? <Text style={d.metaSmall}>Your photo could not be loaded, so the branded artwork will be shared.</Text> : null}
       {shareError ? <Notice tone="warn" text={shareError} /> : null}
-      <LButton label={sharing ? "Preparing image…" : photoState === "pending" ? "Loading photo…" : "Share image"} variant="secondary" icon={<Share2 size={15} color={t.textStrong} />} onPress={() => void share()} disabled={sharing || photoState === "pending"} />
+      <LButton testID="legacy-celebration-share" label={sharing ? "Preparing image…" : usePhoto && photoState === "pending" ? "Loading photo…" : "Share image"} variant="secondary" icon={<Share2 size={15} color={t.textStrong} />} onPress={() => void share()} disabled={sharing || (usePhoto && photoState === "pending")} />
       <Text style={d.metaSmall}>Sharing creates an image only you send. Nothing is posted to the community.</Text>
       <LButton label="Back to my legacy" onPress={onDone} />
     </View>

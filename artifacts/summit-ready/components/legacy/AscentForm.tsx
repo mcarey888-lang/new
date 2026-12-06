@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as Crypto from "expo-crypto";
-import { ImagePlus, X } from "lucide-react-native";
+import { ChevronDown, ImagePlus, X } from "lucide-react-native";
+import { HIT } from "@/constants/tokens";
+import { isFormDirty, type FormSnapshot } from "./legacyReviewHelpers";
 import {
   legacyOutingSchema, normalisePeakId, potentialLegacyDuplicates,
   type GpsLegacyOuting, type LegacyDate, type LegacyOuting, type LegacyPeak,
@@ -34,8 +36,10 @@ async function persistPhoto(uri: string, ownerId: string): Promise<string> {
 }
 
 export function AscentForm({
-  initial, initialPeaks = [], outings, gps, ownerId, collectedIds, onSave, onCancel, loadRoutes,
+  initial, initialPeaks = [], outings, gps, ownerId, collectedIds, onSave, onCancel, loadRoutes, onDirtyChange,
 }: {
+  /** Reports unsaved changes so the parent can guard header/system navigation. */
+  onDirtyChange?: (dirty: boolean) => void;
   loadRoutes?: (mountainId: string) => Promise<LegacyRouteEstimates>;
   initial?: LegacyOuting | null;
   initialPeaks?: LegacyPeak[];
@@ -51,7 +55,7 @@ export function AscentForm({
   const d = initial?.date;
   const parts = d && d.precision !== "unknown" ? d.value.split("-") : [];
   const [peaks, setPeaks] = useState<LegacyPeak[]>(initial?.peaks ?? initialPeaks);
-  const [precision, setPrecision] = useState<Precision>(d?.precision ?? "day");
+  const [precision, setPrecision] = useState<Precision>(d?.precision ?? "unknown");
   const [year, setYear] = useState(parts[0] ?? "");
   const [month, setMonth] = useState(parts[1] ?? "");
   const [day, setDay] = useState(parts[2] ?? "");
@@ -66,6 +70,15 @@ export function AscentForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [showDay, setShowDay] = useState(!!(initial && (initial.route || initial.distanceKm != null || initial.gain.source !== "unknown")));
+  const [showMemories, setShowMemories] = useState(!!(initial && (initial.notes || initial.photos.length)));
+  const snapshot: FormSnapshot = { peakIds: peaks.map(p => normalisePeakId(p.id)), precision, year, month, day, gainKnown, gain,
+    pickedRouteId: picked?.id ?? null, distance, route, notes, photos };
+  const baseline = useRef(snapshot);
+  const saved = useRef(false);
+  const dirty = !saved.current && isFormDirty(snapshot, baseline.current, !initial);
+  const dirtyCb = useRef(onDirtyChange); dirtyCb.current = onDirtyChange;
+  useEffect(() => { dirtyCb.current?.(dirty); }, [dirty]);
   /* Owner fence: a picker or save that resolves after this form is gone
      (owner switch, cancel) must not write state or attach photos. */
   const alive = useRef(true);
@@ -131,7 +144,7 @@ export function AscentForm({
 
   async function commit(outing: LegacyOuting) {
     setBusy(true);
-    try { await onSave(outing); }
+    try { await onSave(outing); saved.current = true; dirtyCb.current?.(false); }
     catch (e) { if (alive.current) setError(e instanceof Error ? e.message : "Could not save. Your entry is still here."); }
     finally { if (alive.current) setBusy(false); }
   }
@@ -147,6 +160,23 @@ export function AscentForm({
     Alert.alert("Possible duplicate", msg, [{ text: "Cancel", style: "cancel" }, { text: "Save separately", onPress: () => void commit(outing) }]);
   }
 
+  function cancel() {
+    if (!dirty) { onCancel(); return; }
+    const title = "Discard this entry?", body = "Your unsaved changes will be lost. Nothing already in your legacy is affected.";
+    if (Platform.OS === "web") { if (window.confirm(`${title}\n\n${body}`)) onCancel(); return; }
+    Alert.alert(title, body, [{ text: "Keep editing", style: "cancel" }, { text: "Discard", style: "destructive", onPress: onCancel }]);
+  }
+
+  const section = (label: string, open: boolean, set: (v: boolean) => void, summary: string, testID: string) => (
+    <Pressable onPress={() => set(!open)} style={f.sectionToggle} accessibilityRole="button" accessibilityState={{ expanded: open }}
+      accessibilityLabel={`${label}. ${summary}`} testID={testID}>
+      <View style={{ flex: 1 }}><Text style={f.step}>{label}</Text><Text style={f.helper}>{summary}</Text></View>
+      <ChevronDown size={16} color={t.accent} style={open ? { transform: [{ rotate: "180deg" }] } : undefined} />
+    </Pressable>
+  );
+  const daySummary = [route.trim() && "Route added", distance.trim() && "Distance added", gainKnown !== "unknown" && "Gain set"].filter(Boolean).join(" · ") || "Optional: route, distance and elevation gain";
+  const memSummary = [notes.trim() && "Notes added", photos.length && `${photos.length} ${photos.length === 1 ? "photo" : "photos"}`].filter(Boolean).join(" · ") || "Optional: notes and private photos";
+
   return (
     <View style={{ gap: SP.xl }} testID="legacy-ascent-form">
       <View style={{ gap: SP.sm }}>
@@ -154,7 +184,7 @@ export function AscentForm({
         {peaks.length ? (
           <View style={f.selected}>
             {peaks.map(p => (
-              <Pressable key={p.id} onPress={() => toggle(p)} style={f.tag} accessibilityRole="button" accessibilityLabel={`Remove ${p.name}`}>
+              <Pressable key={p.id} onPress={() => toggle(p)} style={f.tag} hitSlop={HIT.slop} accessibilityRole="button" accessibilityLabel={`Remove ${p.name}`}>
                 <Text style={f.tagText}>{p.name}</Text><X size={12} color={t.accentInk} />
               </Pressable>
             ))}
@@ -175,8 +205,8 @@ export function AscentForm({
         ) : <Text style={f.helper}>That is fine. Old memories rarely come with a date.</Text>}
       </View>
 
-      <View style={{ gap: SP.md }}>
-        <Text style={f.step}>THE DAY</Text>
+      {section("ROUTE AND ASCENT", showDay, setShowDay, daySummary, "legacy-form-day-toggle")}
+      {showDay ? <View style={{ gap: SP.md }}>
         <Field label="Route (optional)" value={route} onChangeText={setRoute} placeholder="e.g. Striding Edge from Glenridding" maxLength={500} testID="legacy-route" />
         <Field label="Distance in km (optional)" value={distance} onChangeText={setDistance} keyboardType="decimal-pad" placeholder="—" testID="legacy-distance" />
         <Text style={f.fieldLabel}>ELEVATION GAIN</Text>
@@ -201,17 +231,17 @@ export function AscentForm({
           <Field label="Gain in metres" value={gain} onChangeText={setGain} keyboardType="number-pad" maxLength={6} testID="legacy-gain"
             hint="Only a figure you actually recorded. It is labelled as self-reported." />
         ) : <Text style={f.helper}>Unknown gain is kept honestly as unknown — it never turns into a guess.</Text>}
-      </View>
+      </View> : null}
 
-      <View style={{ gap: SP.md }}>
-        <Text style={f.step}>MEMORIES</Text>
+      {section("PHOTOS AND MEMORIES", showMemories, setShowMemories, memSummary, "legacy-form-memories-toggle")}
+      {showMemories ? <View style={{ gap: SP.md }}>
         <Field label="Notes (optional)" value={notes} onChangeText={setNotes} multiline maxLength={10000} placeholder="Who you were with, the weather, what you saw." testID="legacy-notes" />
         <View style={f.photos}>
           {photos.map(uri => (
             <View key={uri} style={f.photo}>
-              <PrivatePhoto photoRef={uri} style={{ width: 78, height: 78 }} label="Memory photo" />
-              <Pressable onPress={() => setPhotos(cur => cur.filter(x => x !== uri))} style={f.photoX} accessibilityRole="button" accessibilityLabel="Remove photo">
-                <X size={12} color={t.text} />
+              <PrivatePhoto photoRef={uri} style={{ width: 88, height: 88 }} label="Memory photo" />
+              <Pressable onPress={() => setPhotos(cur => cur.filter(x => x !== uri))} style={f.photoX} accessibilityRole="button" accessibilityLabel="Remove photo" testID="legacy-remove-photo">
+                <View style={f.photoXDot}><X size={14} color={t.text} /></View>
               </Pressable>
             </View>
           ))}
@@ -223,12 +253,12 @@ export function AscentForm({
         </View>
         <Text style={f.helper}>Photos stay private to you.</Text>
         <Disclosure label="Photo details">Kept on this device and backed up only to your own account. JPEG, PNG or WebP, up to 5 MB each, 20 per outing. Removing a photo here never deletes it from other outings.</Disclosure>
-      </View>
+      </View> : null}
 
       {error ? <Notice tone="error" text={error} testID="legacy-form-error" /> : null}
       <View style={{ gap: SP.sm }}>
         <LButton label={busy ? "Saving…" : initial ? "Save changes" : "Add to my legacy"} onPress={submit} disabled={busy} />
-        <LButton label="Cancel" variant="quiet" onPress={onCancel} disabled={busy} />
+        <LButton label="Cancel" variant="quiet" onPress={cancel} disabled={busy} testID="legacy-form-cancel" />
       </View>
     </View>
   );
@@ -239,14 +269,16 @@ const make_f = (t: LegacyTheme) => StyleSheet.create({
   fieldLabel: { ...TYPE.eyebrow, color: t.textMuted },
   helper: { ...TYPE.caption, color: t.textDim, lineHeight: 16 },
   selected: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  tag: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, minHeight: 32, borderRadius: 16, backgroundColor: t.accent },
+  tag: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, minHeight: 44, borderRadius: 22, backgroundColor: t.accent },
   tagText: { ...TYPE.smallBold, color: t.accentInk },
   dateRow: { flexDirection: "row", gap: SP.sm },
   routeOption: { padding: SP.md, borderRadius: 8, borderWidth: 1, borderColor: t.border, backgroundColor: t.panelSub, gap: 4 },
   routeOn: { borderColor: t.accent },
   routeName: { ...TYPE.bodyBold, color: t.text },
   photos: { flexDirection: "row", flexWrap: "wrap", gap: SP.sm },
-  photo: { width: 78, height: 78, borderRadius: 8, overflow: "hidden", backgroundColor: t.panelSub },
+  photo: { width: 88, height: 88, borderRadius: 8, overflow: "hidden", backgroundColor: t.panelSub },
   addPhoto: { alignItems: "center", justifyContent: "center", borderWidth: 1, borderStyle: "dashed", borderColor: t.accentLine },
-  photoX: { position: "absolute", top: 4, right: 4, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(5,9,11,0.7)" },
+  photoX: { position: "absolute", top: 0, right: 0, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  photoXDot: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: t.photoLabelSurface },
+  sectionToggle: { flexDirection: "row", alignItems: "center", gap: SP.sm, minHeight: 52, paddingHorizontal: SP.md, borderRadius: 10, borderWidth: 1, borderColor: t.border, backgroundColor: t.panel },
 });

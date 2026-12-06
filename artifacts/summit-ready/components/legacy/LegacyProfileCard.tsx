@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Text } from "react-native";
 import { ElevationBankHero } from "@/components/elevation/ElevationBankHero";
 import { Disclosure } from "./LegacyParts";
@@ -7,7 +7,7 @@ import { BASECAMP } from "@/constants/tokens";
 
 /** The approved Profile composition, with personal history rather than credit
  * or samples. All identity and persistence authority stays with the caller. */
-export function LegacyProfileCard({ profile, completed, coverage, photoAsset, onPress, onBankPress }: {
+export function LegacyProfileCard({ profile, completed, coverage, photoAsset, onPress }: {
   profile: ReturnType<typeof legacyProfile> | null;
   completed: number | null;
   coverage: string;
@@ -16,6 +16,7 @@ export function LegacyProfileCard({ profile, completed, coverage, photoAsset, on
   onBankPress: () => void;
 }) {
   const stats = profile?.stats;
+  const [infoOpen, setInfoOpen] = useState(false);
   const metres = (n: number) => `${Math.round(n).toLocaleString("en-GB")} m`;
   return <>
     <ElevationBankHero
@@ -35,10 +36,10 @@ export function LegacyProfileCard({ profile, completed, coverage, photoAsset, on
       photoAsset={photoAsset}
       yearOnYearPercent={null}
       onPress={onPress}
-      onInfoPress={onBankPress}
+      onInfoPress={() => setInfoOpen(v => !v)}
       testID="profile-mountain-legacy"
     />
-    <Disclosure label="About lifetime ascent" testID="profile-legacy-info">
+    <Disclosure label="About lifetime ascent" testID="profile-legacy-info" open={infoOpen} onOpenChange={setInfoOpen}>
       <Text style={{ color: BASECAMP.textMuted, fontFamily: "Inter_400Regular", fontSize: 14, lineHeight: 21 }}>
         Personal lifetime ascent combines your owned outdoor GPS, manual and estimated history.
         It is not verified Elevation Bank credit. Multi-summit outings count gain once.

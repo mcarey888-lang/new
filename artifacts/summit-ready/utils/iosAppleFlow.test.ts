@@ -434,6 +434,14 @@ describe("Apple fixes remain preserved outside explicitly authorized measurement
         // exact equality for every pre-existing dependency/native setting.
         expect(actual.devDependencies["@workspace/mountain-legacy"]).toBe("workspace:*");
         delete actual.devDependencies["@workspace/mountain-legacy"];
+        // Unsaved Legacy forms use the navigator's supported removal guard.
+        // This declares the exact same JS package already shipped by Router;
+        // it must not upgrade or introduce a different navigation runtime.
+        const routerRequire = createRequire(require.resolve("expo-router/package.json"));
+        const shippedNavigation = routerRequire("@react-navigation/native/package.json");
+        expect(actual.dependencies["@react-navigation/native"]).toBe("7.2.2");
+        expect(shippedNavigation.version).toBe(actual.dependencies["@react-navigation/native"]);
+        delete actual.dependencies["@react-navigation/native"];
         expect(actual).toEqual(JSON.parse(preserved));
       } else expect(current).toBe(preserved);
     }

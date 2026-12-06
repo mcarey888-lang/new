@@ -41,7 +41,7 @@ describe("onboarding auth continuation", () => {
     expect(navigateToAuth).toHaveBeenCalledWith("/(auth)/sign-up");
     await restorePendingOnboardingIntent(storage, { setShellMode, navigateToDestination });
     expect(setShellMode).toHaveBeenCalledWith("expedition");
-    expect(navigateToDestination).toHaveBeenCalledWith("/mountain-legacy");
+    expect(navigateToDestination).toHaveBeenCalledWith("/mountain-legacy?action=quick");
     expect(await consumePendingOnboardingIntent(storage)).toEqual({ status: "missing" });
   });
   it("opens the optional Legacy step with one destination, not a replace then push race", async () => {
@@ -49,7 +49,7 @@ describe("onboarding auth continuation", () => {
       storage, setShellMode, navigateToAuth, navigateToDestination,
     }, true);
     expect(navigateToDestination).toHaveBeenCalledTimes(1);
-    expect(navigateToDestination).toHaveBeenCalledWith("/mountain-legacy");
+    expect(navigateToDestination).toHaveBeenCalledWith("/mountain-legacy?action=quick");
     expect(setShellMode).toHaveBeenCalledWith("training");
   });
 

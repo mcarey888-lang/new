@@ -111,10 +111,10 @@ export function LButton({ label, onPress, variant = "primary", icon, disabled, c
   return (
     <Pressable onPress={onPress} disabled={disabled} testID={testID} accessibilityRole="button" accessibilityLabel={label}
       accessibilityHint={accessibilityHint} accessibilityState={{ disabled: !!disabled }}
-      style={({ pressed }) => [base.button, compact && { minHeight: 40, paddingHorizontal: SP.md },
+      style={({ pressed }) => [base.button, compact && { minHeight: 44, paddingHorizontal: SP.md },
         { backgroundColor: v.bg, borderColor: v.bd, opacity: disabled ? 0.45 : pressed ? 0.85 : 1 }, style]}>
       {icon}
-      <Text style={[base.buttonText, compact && { fontSize: 12.5 }, { color: v.fg }]} numberOfLines={1}>{label}</Text>
+      <Text style={[base.buttonText, compact && { fontSize: 14 }, { color: v.fg }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -139,7 +139,7 @@ export function Segmented<V extends string>({ options, value, onChange, testID }
   );
 }
 
-export function Header({ title, onBack, backTestID }: { title: string; onBack: () => void; backTestID?: string }) {
+export function Header({ title, onBack, backTestID, action }: { title: string; onBack: () => void; backTestID?: string; action?: React.ReactNode }) {
   const t = useLegacyTheme();
   return (
     <View style={base.header}>
@@ -148,7 +148,7 @@ export function Header({ title, onBack, backTestID }: { title: string; onBack: (
         <ChevronLeft size={20} color={t.text} />
       </Pressable>
       <Text style={[base.headerTitle, { color: t.text }]} accessibilityRole="header" numberOfLines={1}>{title.toUpperCase()}</Text>
-      <View style={{ width: 44 }} />
+      {action ?? <View style={{ width: 44 }} />}
     </View>
   );
 }
@@ -176,12 +176,14 @@ export function Pill({ label, tone }: { label: string; tone: string }) {
 }
 
 /** Short label always visible; longer explanation behind an accessible toggle. */
-export function Disclosure({ label = "How this works", children, testID }: { label?: string; children: React.ReactNode; testID?: string }) {
+export function Disclosure({ label = "How this works", children, testID, open: controlledOpen, onOpenChange }: { label?: string; children: React.ReactNode; testID?: string; open?: boolean; onOpenChange?: (open: boolean) => void }) {
   const t = useLegacyTheme();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const toggle = () => { setInternalOpen(!open); onOpenChange?.(!open); };
   return (
     <View testID={testID}>
-      <Pressable onPress={() => setOpen(o => !o)} hitSlop={HIT.slop} accessibilityRole="button"
+      <Pressable onPress={toggle} hitSlop={HIT.slop} accessibilityRole="button"
         accessibilityLabel={label} accessibilityState={{ expanded: open }} testID={testID ? `${testID}-toggle` : undefined}
         style={base.discRow}>
         <Info size={14} color={t.accent} />

@@ -227,7 +227,7 @@ export function ElevationBankHero({
               style={s.infoButton}
               onPress={event => { event.stopPropagation(); onInfoPress?.(); }}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              accessibilityLabel={legacy ? "Open your separate Elevation Bank" : "What is the Elevation Bank?"}
+              accessibilityLabel={legacy ? "About lifetime ascent" : "What is the Elevation Bank?"}
               accessibilityRole="button"
               disabled={!onInfoPress}
             >
@@ -318,8 +318,7 @@ export function ElevationBankHero({
       </View>
       {legacy && <View style={s.legacyFoot}>
         {highestSummitName ? <Text style={s.breakdown}>Highest summit · {highestSummitName}</Text> : null}
-        <Text style={s.breakdown}>App expeditions are separate from real summit visits.</Text>
-        <Text style={s.breakdown}>Available personal history · not Bank credit</Text>
+        <Text style={s.breakdown}>Personal history · separate from Elevation Bank</Text>
         <Text style={s.legacyLink}>View Mountain Legacy →</Text>
       </View>}
     </>
