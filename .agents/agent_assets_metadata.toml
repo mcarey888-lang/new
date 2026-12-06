@@ -2034,3 +2034,17 @@ mtime_ms = 1796587221438
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/ef82e93d-0062-4064-85aa-2c6991fed3bd/ea2c66f9-efc3-4bce-abf7-742157ba02d0"
 storage_version_token = "1796588252492108"
 content_type = "image/png"
+
+[[outputs]]
+id = "msuZ3dx12LEK2cRDHMgQG"
+uri = "file://generated-artifacts/mountain-legacy/SummitReady-MountainLegacy-17156606-PRIVATE-BASELINE-EVIDENCE.zip"
+type = "unspecified"
+title = "Private Mountain Legacy isolated verification evidence"
+description = "Exact QA-only delta, before/after source, 51 previously skipped check identities and receipts, full-regression failures, typecheck and device acceptance prerequisites. No native build or production changes."
+logical_id = "6215e1d0-d3e3-4258-b55d-49980b04b81e"
+content_hash = "sha256:0f6013795bec3cc3fb1a9c8d68f9f4d4d55dcbc3dfa4951c7b91c610e27ca717"
+size = 277164
+mtime_ms = 1796593888005
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/6215e1d0-d3e3-4258-b55d-49980b04b81e/48ccbe2a-5b16-43ea-a4e0-390c7a4cdc02"
+storage_version_token = "1796593895480050"
+content_type = "application/octet-stream"
