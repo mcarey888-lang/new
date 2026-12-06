@@ -22,19 +22,29 @@ const EXPEDITION_PROFILE = code(read("app/(expedition)/profile.tsx"));
 
 // Missing verified data keeps the approved layout, without pretending the
 // recorded balance is zero.
-describe("Profile Elevation Bank hero", () => {
-  it("does not switch back to the legacy card when the API is unavailable", () => {
-    expect(ACCOUNT_CODE).toMatch(/<ElevationBankHero[\s\S]*?lifetimeAscentM=\{sampleYear \? sampleYear\.ascentM : bankPresentation\.kind/);
-    expect(ACCOUNT_CODE).toMatch(/bankPresentation\.data\.lifetimeAscentM : null/);
+describe("Profile lifetime hero with separate Elevation Bank", () => {
+  it("keeps the approved real-history composition independent of Bank availability", () => {
+    const card = code(read("components/legacy/LegacyProfileCard.tsx"));
+    expect(ACCOUNT_CODE).toContain("<LegacyProfileCard");
+    expect(ACCOUNT_CODE).toContain("profile={legacyAvailable ? personalLegacy : null}");
+    expect(ACCOUNT_CODE).toContain('onPress={() => router.push("/mountain-legacy" as never)}');
+    expect(ACCOUNT_CODE).toContain('onBankPress={() => router.push("/elevation-history")}');
+    expect(ACCOUNT_CODE.match(/<LegacyProfileCard/g)).toHaveLength(1);
+    expect(card).toContain('mode="legacy"');
+    expect(card).toContain("lifetimeAscentM={stats?.combinedM ?? null}");
+    expect(card).not.toContain("bankPresentation");
+    expect(card).not.toContain("sampleYear");
     expect(ACCOUNT_CODE).toMatch(/Recorded balance unavailable right now\./);
+    expect(ACCOUNT_CODE).toContain("verified credit · separate from personal history");
     expect(ACCOUNT_CODE).not.toMatch(/bankPresentation\.kind === "ready" \|\| bankPresentation\.kind === "empty" \? \([\s\S]*?<ElevationBankCard/);
   });
   it("uses the approved composition for a labelled fictional year without banking its ascent", () => {
     const hero = code(read("components/elevation/ElevationBankHero.tsx"));
-    expect(ACCOUNT_CODE).toMatch(/mode=\{sampleYear \? "sample" : "bank"\}/);
-    expect(ACCOUNT_CODE).toMatch(/hikes=\{sampleYear \? sampleYear\.hikes\.length/);
-    expect(ACCOUNT_CODE).toMatch(/monthly=\{sampleYear \? sampleMonthly/);
-    expect(ACCOUNT_CODE).toMatch(/Your real Elevation Bank/);
+    expect(ACCOUNT_CODE).toContain('label="Private fictional sample year"');
+    expect(ACCOUNT_CODE).toMatch(/<Disclosure[^>]*label="Private fictional sample year"[\s\S]*?mode="sample"[\s\S]*?<SavedDemoYearSummary/);
+    expect(ACCOUNT_CODE).toContain("hikes={sampleYear.hikes.length}");
+    expect(ACCOUNT_CODE).toContain("monthly={sampleMonthly}");
+    expect(ACCOUNT_CODE).toContain("View Elevation Bank");
     expect(hero).toMatch(/FICTIONAL ASCENT · NOT BANKED/);
     expect(hero).toMatch(/MONTHLY ASCENT · SAMPLE/);
     expect(hero).toMatch(/sample \? "Sample expeditions" : "Expeditions"/);

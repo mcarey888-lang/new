@@ -156,3 +156,36 @@ export const EXPLORE = {
   unverifiedDim: "rgba(233,185,73,0.10)",
   unverifiedLine: "rgba(233,185,73,0.45)",
 } as const;
+
+/* ──────────────────────────────────────────────────────────────────────────
+   LEGACY_PROFILE — the Profile Elevation Bank card palette, shared by Mountain
+   Legacy. Accent from EXPLORE, text from BASECAMP. Same in light and dark,
+   matching constants/colors where both schemes are the same dark palette.
+   ────────────────────────────────────────────────────────────────────────── */
+export const LEGACY_PROFILE = {
+  bg: "#060F18",
+  panel: "#0B1B2B",
+  panelSub: "#10243A",
+  border: "rgba(22,125,247,0.22)",
+  hairline: "rgba(255,255,255,0.08)",
+  gradient: ["#0B1B2B", "#081522", "#060F18"] as const,
+  scrim: ["rgba(6,15,24,0)", "rgba(6,15,24,0.85)"] as const,
+  photoScrim: ["rgba(6,15,24,0)", "rgba(6,15,24,0.45)", "rgba(6,15,24,0.9)"] as const,
+  text: BASECAMP.text,
+  textStrong: "#DCE6F0",
+  textMuted: "#A9BBCD",
+  textDim: "#93A8BE",
+  textFaint: "#7C93AB",
+  onPhoto: BASECAMP.text,
+  onPhotoMuted: "rgba(255,255,255,0.86)",
+  accent: EXPLORE.accent,
+  /** Small blue text on navy: T.blue gives 6.28:1 on panel (EXPLORE.accent only 4.40). */
+  accentText: T.blue,
+  /** Label ink on the blue accent fill: navy gives ~4.9:1 (white fails normal text). */
+  accentInk: "#060F18",
+  accentDim: EXPLORE.accentDim,
+  accentLine: EXPLORE.accentLine,
+  verified: EXPLORE.verified,
+  warning: EXPLORE.unverified,
+  danger: "#FF7A5A",
+} as const;

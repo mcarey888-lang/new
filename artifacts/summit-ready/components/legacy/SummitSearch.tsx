@@ -61,7 +61,7 @@ export function SummitSearch({
           <LButton label="Try again" variant="secondary" onPress={() => void search.refetch()} />
         </View>
       ) : peaks.length === 0 ? (
-        <Text style={s.helper} testID={`${testID}-empty`}>No catalogue summits match. Only verified peaks can be added, so a missing hill cannot be logged yet.</Text>
+        <Text style={s.helper} testID={`${testID}-empty`}>No catalogue summits match. Only verified peaks can be added for now.</Text>
       ) : (
         <View style={{ gap: 6 }}>
           <Text style={s.count}>{peaks.length}{search.data?.truncated ? "+" : ""} summits{selected.length ? ` · ${selected.length} selected` : ""}</Text>
@@ -104,7 +104,7 @@ const make_s = (t: LegacyTheme) => StyleSheet.create({
   rowOn: { borderColor: t.accentLine, backgroundColor: t.accentDim },
   name: { ...TYPE.bodyBold, color: t.text },
   meta: { ...TYPE.caption, color: t.textDim, marginTop: 2 },
-  have: { ...TYPE.eyebrow, fontSize: 9, color: t.accent },
+  have: { ...TYPE.eyebrow, fontSize: 9, color: t.accentText },
   box: { width: 24, height: 24, borderRadius: 6, borderWidth: 1.5, borderColor: t.textFaint, alignItems: "center", justifyContent: "center" },
   boxOn: { backgroundColor: t.accent, borderColor: t.accent },
   searchHint: { flexDirection: "row", alignItems: "center", gap: 6 },

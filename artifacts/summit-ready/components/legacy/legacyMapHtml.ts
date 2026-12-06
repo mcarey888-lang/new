@@ -15,7 +15,7 @@ export const scriptJson = (value: unknown) =>
 
 /** Self-contained Leaflet page. No geolocation calls; pins post their id back. */
 export function legacyMapHtml(pins: readonly MapPin[], accent: string): string {
-  const colour = /^#[0-9a-f]{3,8}$/i.test(accent) ? accent : "#4CAF74";
+  const colour = /^#[0-9a-f]{3,8}$/i.test(accent) ? accent : "#167DF7";
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

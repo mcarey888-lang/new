@@ -155,7 +155,7 @@ export function Celebration({
 const make_d = (t: LegacyTheme) => StyleSheet.create({
   name: { ...TYPE.hero, fontSize: 32, lineHeight: 36, color: t.text },
   meta: { ...TYPE.small, color: t.textMuted, marginTop: 4 },
-  count: { ...TYPE.eyebrow, color: t.accent, marginTop: SP.sm },
+  count: { ...TYPE.eyebrow, color: t.accentText, marginTop: SP.sm },
   card: { padding: SP.md, gap: 8 },
   rowBetween: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: SP.sm },
   date: { ...TYPE.bodyBold, color: t.text },
@@ -168,7 +168,7 @@ const make_d = (t: LegacyTheme) => StyleSheet.create({
   dupe: { gap: 6, paddingTop: SP.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.hairline },
   shareCard: { borderRadius: 14, overflow: "hidden", backgroundColor: t.bg, borderWidth: 1, borderColor: t.accentLine },
   shareBody: { padding: SP.lg, marginTop: -64 },
-  brand: { ...TYPE.eyebrow, color: t.accent, letterSpacing: 2 },
+  brand: { ...TYPE.eyebrow, color: t.accentText, letterSpacing: 2 },
   shareTitle: { ...TYPE.hero, fontSize: 36, lineHeight: 40, color: t.text, marginTop: 6 },
   shareSub: { ...TYPE.small, color: t.textMuted, marginTop: 4 },
   eyebrow: { ...TYPE.eyebrow, color: t.textMuted },

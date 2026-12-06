@@ -12,7 +12,7 @@ import { buildLegacyDate, formatMetres, type LegacyRoute, type LegacyRouteEstima
 import { PrivatePhoto } from "./LegacySync";
 import { LEGACY_PHOTO_MAX_BYTES, photoContentType } from "@/utils/mountainLegacyStore";
 import { legacyPhotoDir } from "./legacyPhotoStorage";
-import { Field, Notice, LButton, Segmented, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
+import { Disclosure, Field, Notice, LButton, Segmented, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
 import { SummitSearch } from "./SummitSearch";
 
 type Precision = LegacyDate["precision"];
@@ -221,7 +221,8 @@ export function AscentForm({
             </Pressable>
           ) : null}
         </View>
-        <Text style={f.helper}>Photos stay private: kept on this device and backed up only to your own account (JPEG, PNG or WebP, up to 5 MB each, 20 per outing). Removing a photo here never deletes it from other outings.</Text>
+        <Text style={f.helper}>Photos stay private to you.</Text>
+        <Disclosure label="Photo details">Kept on this device and backed up only to your own account. JPEG, PNG or WebP, up to 5 MB each, 20 per outing. Removing a photo here never deletes it from other outings.</Disclosure>
       </View>
 
       {error ? <Notice tone="error" text={error} testID="legacy-form-error" /> : null}
@@ -234,7 +235,7 @@ export function AscentForm({
 }
 
 const make_f = (t: LegacyTheme) => StyleSheet.create({
-  step: { ...TYPE.eyebrow, color: t.accent, letterSpacing: 1.6 },
+  step: { ...TYPE.eyebrow, color: t.accentText, letterSpacing: 1.6 },
   fieldLabel: { ...TYPE.eyebrow, color: t.textMuted },
   helper: { ...TYPE.caption, color: t.textDim, lineHeight: 16 },
   selected: { flexDirection: "row", flexWrap: "wrap", gap: 6 },

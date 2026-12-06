@@ -67,9 +67,13 @@ import { mergeActivityKinds } from "@/utils/activityReliability";
 import { discardActiveHike } from "@/utils/activeHikeSession";
 import { ElevationBankCard } from "@/components/ElevationBankCard";
 import { ElevationBankHero } from "@/components/elevation/ElevationBankHero";
-import { monthlyGain, movingHours } from "@/utils/elevationBankHero";
-import { calculateManualBankAscent } from "@/utils/manualBankAscent";
+import { monthlyGain } from "@/utils/elevationBankHero";
 import { useElevationBank } from "@/hooks/useElevationBank";
+import { useMountainLegacy } from "@/hooks/useMountainLegacy";
+import { useLegacyExpeditionCount } from "@/hooks/useLegacyExpeditionCount";
+import { legacyProfile } from "@/utils/legacyProfile";
+import { LegacyProfileCard } from "@/components/legacy/LegacyProfileCard";
+import { Disclosure } from "@/components/legacy/LegacyParts";
 import { RankExperience } from "@/components/RankExperience";
 import { evaluateRank } from "@/utils/rankEvaluator";
 import type { RankSignal } from "@/utils/rankDomain";
@@ -166,8 +170,11 @@ export default function AccountScreen() {
 export function PrimaryProfileScreen({ screenName = "account", community: suppliedCommunity }: { screenName?: string; community?: CommunityHubProps }) {
   useScreenView(screenName);
   const insets = useSafeAreaInsets();
-  const { summitGoal, sessions, shellMode, activeExpedition, exploreHikes, expeditions, trainingPlan, completedPlanSessions, resetAllData, unlockedAchievements, completedGoals, isLoading: localLoading } = useApp();
+  const { summitGoal, sessions, shellMode, activeExpedition, exploreHikes, expeditions, trainingPlan, completedPlanSessions, resetAllData, unlockedAchievements, completedGoals } = useApp();
   const { presentation: bankPresentation, refetch: refetchBank } = useElevationBank();
+  const legacy = useMountainLegacy();
+  const personalLegacy = useMemo(() => legacyProfile(legacy.outings, legacy.gps), [legacy.outings, legacy.gps]);
+  const completedExpeditionCount = useLegacyExpeditionCount(expeditions);
   const sampleProfile = useSavedDemoYear();
   const sampleYear = useMemo(
     () => sampleProfile.enabled && sampleProfile.createdAt ? savedDemoYear(sampleProfile.createdAt) : null,
@@ -187,7 +194,7 @@ export function PrimaryProfileScreen({ screenName = "account", community: suppli
   const stage8ConfirmedAwards = Object.values(stage8Projection.awards)
     .filter((award) => award.status === "confirmed");
   const { isSignedIn, getToken } = useAuth();
-  const manualBank = calculateManualBankAscent(sessions, exploreHikes);
+  const legacyAvailable = !!isSignedIn && legacy.ready;
   const { user } = useUser();
   const { signOut } = useClerk();
   const queryClient = useQueryClient();
@@ -558,19 +565,15 @@ export function PrimaryProfileScreen({ screenName = "account", community: suppli
             displayEmail={displayEmail}
             avatarInitial={avatarInitial}
             avatarImageUrl={user?.hasImage ? user.imageUrl : null}
-            demoAvatar={!!sampleYear && !user?.hasImage}
+            demoAvatar={false}
             isSignedIn={!!isSignedIn}
             rankName={rankResult.currentRank ?? "Unranked"}
             nextRankName={rankResult.nextRank}
             nextRankAscent={rankResult.nextRequirements.find(requirement => requirement.signal === "eligibleElevation")}
-            metrics={sampleYear ? [
-              { value: `${sampleYear.ascentM.toLocaleString("en-GB")} m`, label: "Sample ascent" },
-              { value: String(sampleYear.hikes.length), label: "Sample hikes" },
-              { value: String(sampleYear.expeditions.length), label: "Sample expeditions" },
-            ] : [
-              { value: `${Math.round(lifetimeElevation).toLocaleString()} m`, label: "Lifetime ascent" },
-              { value: String(lifetimeSessions), label: "Activities" },
-              { value: `${unlockedAchievements.length}/${ACHIEVEMENTS.length}`, label: "Achievements" },
+            metrics={[
+              { value: legacyAvailable ? `${Math.round(personalLegacy.stats.combinedM).toLocaleString("en-GB")} m` : "—", label: "Lifetime ascent" },
+              { value: legacyAvailable ? String(personalLegacy.stats.outingCount) : "—", label: "Outings" },
+              { value: legacyAvailable ? `${unlockedAchievements.length}/${ACHIEVEMENTS.length}` : "—", label: "Achievements" },
             ]}
             selectedTab={tab}
             onTabChange={changeTab}
@@ -597,48 +600,13 @@ export function PrimaryProfileScreen({ screenName = "account", community: suppli
           </View>
         )}
 
-        {tab === "profile" && !showSettings && isSignedIn && !sampleProfile.loading && !sampleYear && (
-          <TouchableOpacity
-            onPress={sampleProfile.add}
-            disabled={sampleProfile.busy}
-            accessibilityRole="button"
-            testID="add-saved-demo-year"
-            style={{ marginTop: 14, marginBottom: 14, padding: 16, borderRadius: 12, backgroundColor: BASECAMP.accentDim, borderWidth: 1, borderColor: BASECAMP.accentLine }}
-          >
-            <Text style={{ color: BASECAMP.accent, fontFamily: "Inter_700Bold" }}>
-              {sampleProfile.busy ? "Saving sample year…" : "Add a sample year to my profile"}
-            </Text>
-            <Text style={{ color: BASECAMP.textMuted, marginTop: 5, lineHeight: 18 }}>
-              Private example hikes, photo stories, ascent and three completed expeditions. Your real activity stays unchanged.
-            </Text>
+        {tab === "feed" && !showSettings && (
+          <TouchableOpacity onPress={() => router.push("/mountain-legacy" as never)}
+            testID="feed-mountain-legacy" accessibilityRole="button" accessibilityLabel="View Mountain Legacy"
+            style={{ minHeight: 44, justifyContent: "center", marginVertical: 8 }}>
+            <Text style={{ color: T.blue, fontFamily: "Inter_600SemiBold", fontSize: 14 }}>View Mountain Legacy →</Text>
           </TouchableOpacity>
         )}
-        {tab === "profile" && !!sampleProfile.error && isSignedIn && (
-          <Text style={{ color: BASECAMP.textMuted, marginBottom: 12 }} testID="saved-demo-year-error">
-            Sample profile unavailable: {sampleProfile.error}
-          </Text>
-        )}
-
-        {(tab === "profile" || tab === "feed") && !showSettings && (
-          <TouchableOpacity
-            onPress={() => router.push("/mountain-legacy" as never)}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel="Open Mountain Legacy, your lifetime summit register"
-            testID="profile-mountain-legacy"
-            style={{ marginTop: 14, marginBottom: 14, padding: 16, borderRadius: 12, backgroundColor: BASECAMP.panelSub, borderWidth: 1, borderColor: BASECAMP.accentLine, flexDirection: "row", alignItems: "center", gap: 12 }}
-          >
-            <Mountain size={22} color={BASECAMP.accent} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: BASECAMP.text, fontFamily: "Inter_700Bold", fontSize: 15 }}>Mountain Legacy</Text>
-              <Text style={{ color: BASECAMP.textMuted, marginTop: 3, lineHeight: 18, fontFamily: "Inter_400Regular", fontSize: 12.5 }}>
-                {isSignedIn ? "Every summit of a lifetime, including the ones from before SummitReady." : "Sign in to collect the summits of a lifetime."}
-              </Text>
-            </View>
-            <ChevronRight size={18} color={BASECAMP.textDim} />
-          </TouchableOpacity>
-        )}
-
         {tab === "feed" && !showSettings && (
           community ? (
             <View style={[styles.feedPaper, { paddingBottom: botPad }]} onLayout={event => { communityY.current = event.nativeEvent.layout.y; }}>
@@ -681,34 +649,33 @@ export function PrimaryProfileScreen({ screenName = "account", community: suppli
         )}
 
         {tab === "profile" && !showSettings && (<>
-        {/* The approved composition presents either recorded credit or an
-            explicitly fictional sample layer. Only the API supplies real credit. */}
+        {/* One real-data entry, using the approved card composition. Bank credit
+            and optional fictional samples remain separate, never additive. */}
         <Animated.View entering={FadeInDown.delay(30).duration(400)} style={{ marginBottom: 16 }}>
-          <ElevationBankHero
-            mode={sampleYear ? "sample" : "bank"}
-            lifetimeAscentM={sampleYear ? sampleYear.ascentM : bankPresentation.kind === "ready" || bankPresentation.kind === "empty" ? bankPresentation.data.lifetimeAscentM : null}
-            hikes={sampleYear ? sampleYear.hikes.length : bankPresentation.kind === "ready" || bankPresentation.kind === "empty" ? bankPresentation.data.creditedActivities : null}
-            mountains={sampleYear ? new Set(sampleYear.hikes.map(hike => hike.name)).size : null}
-            expeditions={sampleYear ? sampleYear.expeditions.length : expeditions.length}
-            movingHours={sampleYear ? null : movingHours(exploreHikes.reduce((total, hike) => total + hike.timeTaken * 60, 0))}
-            sampleMonths={sampleYear ? 12 : undefined}
-            monthly={sampleYear ? sampleMonthly : bankPresentation.kind === "ready" || bankPresentation.kind === "empty"
-              ? monthlyGain(bankPresentation.data.recentCredits.map(c => ({
-                  effectiveAt: c.effectiveAt,
-                  ascentM: c.creditedAscentM,
-                })), 9)
-              : []}
+          <LegacyProfileCard
+            profile={legacyAvailable ? personalLegacy : null}
+            completed={completedExpeditionCount}
+            coverage={legacy.gpsCoverage}
             photoAsset={require("@/assets/images/hero-base-camp.png")}
-            yearOnYearPercent={null}
-            onPress={sampleYear ? undefined : () => router.push("/elevation-history")}
-            onInfoPress={sampleYear ? undefined : () => router.push("/elevation-history")}
+            onPress={() => router.push("/mountain-legacy" as never)}
+            onBankPress={() => router.push("/elevation-history")}
           />
-          {!sampleYear && bankPresentation.kind === "loading" && (
+          <TouchableOpacity onPress={() => router.push("/elevation-history")} accessibilityRole="button"
+            accessibilityLabel="View your separate Elevation Bank" testID="profile-elevation-bank"
+            style={{ minHeight: 48, justifyContent: "center", marginTop: 8 }}>
+            <Text style={{ color: EXPLORE.accent, fontFamily: "Inter_600SemiBold", fontSize: 14 }}>View Elevation Bank →</Text>
+            {(bankPresentation.kind === "ready" || bankPresentation.kind === "empty") && (
+              <Text style={{ color: BASECAMP.textMuted, fontSize: 12, lineHeight: 19 }}>
+                {bankPresentation.data.lifetimeAscentM.toLocaleString("en-GB")} m verified credit · separate from personal history
+              </Text>
+            )}
+          </TouchableOpacity>
+          {bankPresentation.kind === "loading" && (
             <Text style={{ color: BASECAMP.textDim, marginTop: 10, marginHorizontal: 4 }} testID="elevation-bank-loading">
               Loading your recorded ascent…
             </Text>
           )}
-          {!sampleYear && bankPresentation.kind === "unavailable" && (
+          {bankPresentation.kind === "unavailable" && (
             <View style={{ marginTop: 10, marginHorizontal: 4 }} testID="elevation-bank-unavailable">
               <Text style={{ color: BASECAMP.textDim }}>
                 {isSignedIn ? "Recorded balance unavailable right now." : "Sign in to see your recorded ascent."}
@@ -720,42 +687,21 @@ export function PrimaryProfileScreen({ screenName = "account", community: suppli
               )}
             </View>
           )}
-          {!sampleYear && isSignedIn && !localLoading && manualBank.status === "available" && manualBank.activities > 0 && (
+          {bankPresentation.kind === "empty" && (
             <Text style={{ color: BASECAMP.textDim, marginTop: 10, marginHorizontal: 4 }}>
-              + {manualBank.lifetimeM.toLocaleString("en-GB")} m self-reported on this device · not verified credit
-            </Text>
-          )}
-          {!sampleYear && bankPresentation.kind === "empty" && (
-            <Text style={{ color: BASECAMP.textDim, marginTop: 10, marginHorizontal: 4 }}>
-              No recorded ascent yet. Your next tracked hike is a great place to start.
+              No verified credit yet. Personal history above is counted separately.
             </Text>
           )}
         </Animated.View>
-        {sampleYear && (
-          <>
-            <View style={{ backgroundColor: BASECAMP.panelSub, borderColor: BASECAMP.panelBorder, borderWidth: 1, borderRadius: 12, padding: 14, marginBottom: 16 }}>
-              <TouchableOpacity onPress={() => router.push("/elevation-history")} accessibilityRole="button" accessibilityLabel="View your real Elevation Bank" style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ color: BASECAMP.text, fontFamily: "Inter_600SemiBold", fontSize: 13 }}>Your real Elevation Bank</Text>
-                  <Text style={{ color: BASECAMP.textMuted, marginTop: 4, fontSize: 12 }}>
-                    {bankPresentation.kind === "ready" || bankPresentation.kind === "empty"
-                      ? `${bankPresentation.data.lifetimeAscentM.toLocaleString("en-GB")} m recorded · ${bankPresentation.data.creditedActivities} credited hikes`
-                      : bankPresentation.kind === "loading" ? "Loading recorded activity…" : "Recorded balance unavailable"}
-                  </Text>
-                </View>
-                <ChevronRight size={17} color={BASECAMP.accent} />
-              </TouchableOpacity>
-              {bankPresentation.kind === "unavailable" && isSignedIn && (
-                <TouchableOpacity onPress={refetchBank} accessibilityRole="button" testID="elevation-bank-retry" style={{ marginTop: 10 }}>
-                  <Text style={{ color: BASECAMP.accent }}>Try again</Text>
-                </TouchableOpacity>
-              )}
-              {isSignedIn && !localLoading && manualBank.status === "available" && manualBank.activities > 0 && (
-                <Text style={{ color: BASECAMP.textDim, marginTop: 9, fontSize: 11 }}>
-                  + {manualBank.lifetimeM.toLocaleString("en-GB")} m self-reported on this device · not verified credit
-                </Text>
-              )}
-            </View>
+        {isSignedIn && !sampleProfile.loading && (
+          <Disclosure key={user?.id} label="Private fictional sample year" testID="profile-private-sample">
+            {sampleYear ? <>
+            <ElevationBankHero
+              mode="sample" lifetimeAscentM={sampleYear.ascentM}
+              hikes={sampleYear.hikes.length} mountains={new Set(sampleYear.hikes.map(h => h.name)).size}
+              expeditions={sampleYear.expeditions.length} movingHours={null} sampleMonths={12}
+              monthly={sampleMonthly} photoAsset={require("@/assets/images/hero-base-camp.png")}
+            />
             <SavedDemoYearSummary
               year={sampleYear}
               onRemove={sampleProfile.remove}
@@ -763,7 +709,21 @@ export function PrimaryProfileScreen({ screenName = "account", community: suppli
               onOpenActivity={() => { setAchievementsSection("activity"); setTab("achievements"); scrollRef.current?.scrollTo({ y: 0, animated: true }); }}
               onOpenPhotos={() => { setTab("photos"); scrollRef.current?.scrollTo({ y: 0, animated: true }); }}
             />
-          </>
+            </> : <TouchableOpacity
+              onPress={sampleProfile.add} disabled={sampleProfile.busy} accessibilityRole="button"
+              testID="add-saved-demo-year"
+              style={{ minHeight: 48, padding: 16, borderRadius: 12, backgroundColor: BASECAMP.panelSub }}>
+              <Text style={{ color: T.blue, fontFamily: "Inter_700Bold", fontSize: 14 }}>
+                {sampleProfile.busy ? "Saving sample year…" : "Add a private sample year"}
+              </Text>
+              <Text style={{ color: BASECAMP.textMuted, marginTop: 5, lineHeight: 20, fontSize: 14 }}>
+                Fictional hikes, photo stories and expeditions. Never mixed into your real totals or published.
+              </Text>
+            </TouchableOpacity>}
+            {!!sampleProfile.error && <Text style={{ color: BASECAMP.textMuted, lineHeight: 20 }} testID="saved-demo-year-error">
+              Sample profile unavailable: {sampleProfile.error}
+            </Text>}
+          </Disclosure>
         )}
         <TouchableOpacity
           style={styles.communityEntry}

@@ -1,13 +1,13 @@
 ---
 name: Elevation Bank hero contract
-description: Approved profile hero is a presentation-only component imported unchanged from its source branch.
+description: Approved navy Profile composition, personal Legacy totals versus separate Bank credit, and fixed reviewed artwork.
 ---
 
-Keep the approved Elevation Bank hero and its icon artwork as the Profile's persistent layout. Wire its credit figures with actual API data; do not invent distinct-summit or year-on-year statistics. Show a confirmed zero only for a successful empty API result; show unknown credit figures as dashes when the API is unavailable. The existing Bank card may still serve other screens.
+Keep the approved navy hero composition and icon artwork as Profile's primary Mountain Legacy entrance. Its real figures are owner-scoped personal lifetime history, with GPS/manual/estimated breakdown; Bank credit stays a separate link/balance, never added to that same activity again. Unknown values stay dashes, and no year-on-year figure is invented. The existing Bank mode still uses actual API credit on other surfaces.
 
-**Why:** The user explicitly approved a rendered and tested component and asked for data wiring rather than reconstruction. The API does not supply all the mockup figures; guesses would misrepresent account progress. The user clarified that a confirmed zero deserves a motivational empty state, and corrected the earlier fallback: showing the old card during an API failure made it look as though the approved hero was never imported.
+**Why:** The user approved the original composition, then explicitly repurposed it for real Mountain Legacy instead of fictional sample figures. A Bank API failure must not replace the approved composition or turn unknown credit into zero. Personal claims and verified credit have different authority.
 
-**How to apply:** For future Bank changes, adjust the call site and available data sources first. Preserve the reviewed SVG icons and figure semantics unless the user explicitly requests a new design or changes the credit contract. Protected queries must wait for the Clerk bearer getter to be installed, but do not turn authentication failure into a zero balance.
+**How to apply:** Preserve the composition, existing artwork and appropriate reviewed SVG marks. Keep samples in a separate optional private section, not the real identity/hero metrics. Label chart periods; unknown/year-only dates contribute eligible lifetime gain but are never assigned to invented months. Legacy must match the existing dark navy/blue brand, not a standalone sage theme. Protected queries must wait for the Clerk bearer getter; authentication failure is never a zero balance.
 
 The Bank hero's scene is a fixed reviewed composition: a hiker overlooking a sunlit mountain range. It must not change to the current goal mountain's photo. Older generic Bank panoramas are not fallback artwork for this surface.
 

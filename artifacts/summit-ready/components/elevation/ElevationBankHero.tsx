@@ -4,6 +4,8 @@
  * PRESENTATION ONLY. Every figure arrives as a prop: this component computes
  * nothing, reads no query and estimates nothing. In bank mode, credit rules,
  * qualification and the lifetime total stay behind the Elevation Bank API.
+ * Legacy mode reuses this composition for separately labelled personal history,
+ * never relabelling manual/estimated metres as verified credit.
  * The explicit sample mode reuses this approved composition for account-private
  * fictional figures and labels them as unbanked throughout.
  *
@@ -33,7 +35,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 
-import { BASECAMP, EXPLORE } from "@/constants/tokens";
+import { BASECAMP, EXPLORE, LEGACY_PROFILE } from "@/constants/tokens";
 import {
   ExpeditionFlagIcon,
   HikerIcon,
@@ -52,18 +54,23 @@ const PLOT_HEIGHT = 86;
 const LABEL_HEIGHT = 18;
 
 export interface ElevationBankHeroProps {
-  /** Recorded ascent in bank mode; fictional ascent in clearly labelled sample mode. */
+  /** Bank credit, personal Legacy history, or explicitly fictional sample ascent. */
   lifetimeAscentM: number | null;
-  /** Credited activities in bank mode; fictional hikes in sample mode. */
+  /** Credited activities, real personal outings, or explicitly fictional hikes. */
   hikes: number | null;
   /** Distinct summits. Null when the caller cannot establish it. */
   mountains: number | null;
-  /** Saved expeditions. Null when unknown. */
+  /** Caller-scoped expedition count; completed app challenges in Legacy mode. */
   expeditions: number | null;
   /** Whole hours of moving time. Null when unknown. */
   movingHours: number | null;
   /** The sample year can reuse the approved composition without claiming bank credit. */
-  mode?: "bank" | "sample";
+  mode?: "bank" | "sample" | "legacy";
+  /** Personal history only; never presented as Bank credit. */
+  highestSummitM?: number | null;
+  highestSummitName?: string | null;
+  sourceBreakdown?: string;
+  chartPeriod?: string;
   sampleMonths?: number;
   /** Consecutive months of recorded or explicitly fictional ascent, oldest first. */
   monthly: readonly MonthlyGain[];
@@ -116,12 +123,13 @@ function Stat({
 
 /** The monthly bars. Scaled to the tallest month, so a quiet year still reads. */
 function MonthlyChart({
-  series, yearOnYear, wide, sample,
+  series, yearOnYear, wide, sample, period,
 }: {
   series: readonly MonthlyGain[];
   yearOnYear?: number | null;
   wide: boolean;
   sample?: boolean;
+  period?: string;
 }) {
   const fractions = barFractions(series);
   return (
@@ -130,6 +138,7 @@ function MonthlyChart({
         <Text style={s.chartTitle}>{sample ? "MONTHLY ASCENT · SAMPLE" : "MONTHLY ELEVATION GAIN"}</Text>
         {typeof yearOnYear === "number" ? <YearOnYear percent={yearOnYear} compact /> : null}
       </View>
+      {period ? <Text style={s.chartPeriod}>{period} · dated ascent</Text> : null}
 
       <View style={s.chartPlot}>
         {/* Gridlines sit behind the bars and carry no values of their own —
@@ -140,7 +149,8 @@ function MonthlyChart({
 
         <View style={s.bars}>
           {series.map((month, i) => (
-            <View key={`${month.monthIndex}-${i}`} style={s.barColumn}>
+            <View key={`${month.monthIndex}-${i}`} style={s.barColumn} accessible
+              accessibilityLabel={`${month.label}, ${formatBankMetres(month.ascentM)} metres`}>
               <View style={s.barTrack}>
                 <View
                   style={[
@@ -166,6 +176,10 @@ export function ElevationBankHero({
   expeditions,
   movingHours,
   mode = "bank",
+  highestSummitM,
+  highestSummitName,
+  sourceBreakdown,
+  chartPeriod,
   sampleMonths,
   monthly,
   yearOnYearPercent,
@@ -178,8 +192,11 @@ export function ElevationBankHero({
   const { width } = useWindowDimensions();
   const wide = width >= WIDE_BREAKPOINT;
   const sample = mode === "sample";
+  const legacy = mode === "legacy";
 
-  const label = sample
+  const label = legacy
+    ? `View Mountain Legacy, ${lifetimeAscentM === null ? "personal history not loaded" : `${formatBankMetres(lifetimeAscentM)} metres combined lifetime ascent`}. ${hikes ?? "Unknown"} outings, ${mountains ?? "unknown"} unique summits, ${expeditions ?? "unknown"} completed app expeditions. Highest real summit ${highestSummitM == null ? "unknown" : `${highestSummitName ?? ""} ${formatBankMetres(highestSummitM)} metres`}. ${sourceBreakdown ?? ""}`
+    : sample
     ? `Fictional sample year, ${lifetimeAscentM === null ? "ascent unavailable" : `${formatBankMetres(lifetimeAscentM)} metres of sample ascent`}, not banked`
     : lifetimeAscentM === null
     ? "Elevation bank, recorded balance unavailable"
@@ -190,7 +207,7 @@ export function ElevationBankHero({
       {/* The card's own surface. Drawn rather than a flat colour so the blue
           lift in the mockup survives on both platforms. */}
       <LinearGradient
-        colors={["#0B1B2B", "#081522", "#060F18"]}
+        colors={LEGACY_PROFILE.gradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={StyleSheet.absoluteFill}
@@ -203,11 +220,12 @@ export function ElevationBankHero({
             <View style={s.mark}>
               <Mountain size={wide ? 30 : 22} color={EXPLORE.accent} />
             </View>
-            <Text style={s.title}>{sample ? "SAMPLE YEAR · PRIVATE" : "ELEVATION BANK"}</Text>
+            <Text style={s.title}>{legacy ? "MOUNTAIN LEGACY" : sample ? "SAMPLE YEAR · PRIVATE" : "ELEVATION BANK"}</Text>
             {!sample && <TouchableOpacity
-              onPress={onInfoPress}
+              style={s.infoButton}
+              onPress={event => { event.stopPropagation(); onInfoPress?.(); }}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-              accessibilityLabel="What is the Elevation Bank?"
+              accessibilityLabel={legacy ? "Open your separate Elevation Bank" : "What is the Elevation Bank?"}
               accessibilityRole="button"
               disabled={!onInfoPress}
             >
@@ -227,6 +245,8 @@ export function ElevationBankHero({
             {lifetimeAscentM !== null && <Text style={[s.figureUnit, wide && s.figureUnitWide]}>m</Text>}
           </View>
           {sample && <Text style={s.sampleCaption}>FICTIONAL ASCENT · NOT BANKED</Text>}
+          {legacy && <Text style={s.legacyCaption}>COMBINED LIFETIME ASCENT</Text>}
+          {legacy && sourceBreakdown ? <Text style={s.breakdown}>{sourceBreakdown}</Text> : null}
 
           {typeof yearOnYearPercent === "number"
             ? <YearOnYear percent={yearOnYearPercent} />
@@ -265,35 +285,41 @@ export function ElevationBankHero({
           <Stat
             icon={<HikerIcon size={22} color={EXPLORE.accent} />}
             value={hikes === null ? "—" : String(hikes)}
-            label={sample ? "Sample hikes" : "Hikes"}
+            label={legacy ? "Outings" : sample ? "Sample hikes" : "Hikes"}
           />
           <View style={s.statDivider} />
           <Stat
             icon={<SummitIcon size={22} color={EXPLORE.accent} />}
             value={mountains === null ? "—" : String(mountains)}
-            label={sample ? "Sample peaks" : "Mountains"}
+            label={legacy ? "Unique summits" : sample ? "Sample peaks" : "Mountains"}
           />
           <View style={s.statDivider} />
           <Stat
             icon={<ExpeditionFlagIcon size={22} color={EXPLORE.accent} />}
             value={expeditions === null ? "—" : String(expeditions)}
-            label={sample ? "Sample expeditions" : "Expeditions"}
+            label={legacy ? "Completed expeditions" : sample ? "Sample expeditions" : "Expeditions"}
           />
           <View style={s.statDivider} />
           <Stat
-            icon={<MovingTimeIcon size={22} color={EXPLORE.accent} />}
-            value={sample ? (sampleMonths === undefined ? "—" : String(sampleMonths)) : (movingHours === null ? "—" : `${movingHours} h`)}
-            label={sample ? "Sample months" : "Moving Time"}
+            icon={legacy ? <SummitIcon size={22} color={EXPLORE.accent} /> : <MovingTimeIcon size={22} color={EXPLORE.accent} />}
+            value={legacy ? (highestSummitM == null ? "—" : `${formatBankMetres(highestSummitM)} m`) : sample ? (sampleMonths === undefined ? "—" : String(sampleMonths)) : (movingHours === null ? "—" : `${movingHours} h`)}
+            label={legacy ? "Highest real summit" : sample ? "Sample months" : "Moving Time"}
           />
         </View>
 
         {monthly.length > 0 ? (
           <>
             {wide ? <View style={s.statDivider} /> : null}
-            <MonthlyChart series={monthly} yearOnYear={yearOnYearPercent} wide={wide} sample={sample} />
+            <MonthlyChart series={monthly} yearOnYear={yearOnYearPercent} wide={wide} sample={sample} period={chartPeriod} />
           </>
         ) : null}
       </View>
+      {legacy && <View style={s.legacyFoot}>
+        {highestSummitName ? <Text style={s.breakdown}>Highest summit · {highestSummitName}</Text> : null}
+        <Text style={s.breakdown}>App expeditions are separate from real summit visits.</Text>
+        <Text style={s.breakdown}>Available personal history · not Bank credit</Text>
+        <Text style={s.legacyLink}>View Mountain Legacy →</Text>
+      </View>}
     </>
   );
 
@@ -307,6 +333,7 @@ export function ElevationBankHero({
         activeOpacity={0.9}
         accessibilityRole="button"
         accessibilityLabel={label}
+        accessibilityHint={legacy ? "Opens your private lifetime history" : undefined}
         testID={testID}
       >
         {body}
@@ -324,6 +351,12 @@ export function ElevationBankHero({
 const HAIRLINE = "rgba(255,255,255,0.08)";
 
 const s = StyleSheet.create({
+  legacyCaption: { marginTop: 4, color: BASECAMP.textStrong, fontFamily: "Inter_600SemiBold", fontSize: 12, lineHeight: 18 },
+  breakdown: { color: BASECAMP.textMuted, fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 19, marginTop: 5 },
+  chartPeriod: { color: BASECAMP.textMuted, fontFamily: "Inter_400Regular", fontSize: 12, lineHeight: 18, marginBottom: 8 },
+  legacyFoot: { paddingHorizontal: 20, paddingBottom: 20, gap: 4 },
+  legacyLink: { color: LEGACY_PROFILE.accentText, fontFamily: "Inter_700Bold", fontSize: 15, lineHeight: 22, paddingTop: 8 },
+  infoButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   card: {
     borderRadius: 22,
     overflow: "hidden",

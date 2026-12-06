@@ -6,14 +6,18 @@ const root = join(__dirname, "..");
 const read = (file: string) => readFileSync(join(root, file), "utf8");
 
 describe("Track artwork and personal route access", () => {
-  it("keeps the real private route library available in You", () => {
+  it("keeps completed hikes in You and private planned routes in Track", () => {
     const profile = read("components/profile/PrimaryProfilePresentation.tsx");
     const account = read("app/(tabs)/account.tsx");
     const section = read("components/track/SavedRoutesSection.tsx");
+    const track = read("components/SharedTrackScreen.tsx");
+    const saved = account.slice(account.indexOf('{tab === "saved"'), account.indexOf('{tab === "achievements"'));
     expect(profile).toContain('{ value: "saved", label: "Saved hikes" }');
-    expect(account).toMatch(/tab === "saved" && !showSettings && \([\s\S]*?<SavedRoutesSection/);
-    expect(account).toContain('testID="you-saved-hikes"');
-    expect(account).toContain("Only you can see this library.");
+    expect(saved).toContain("<CompletedHikesSection />");
+    expect(saved).not.toContain("SavedRoutesSection");
+    expect(track).toContain("Your saved routes");
+    expect(track).toContain("listRoutes(getToken)");
+    expect(track).toContain('testID="track-route-row"');
     expect(section).toContain('title = "Saved routes"');
     expect(section).toContain('testID = "track-saved-routes"');
     expect(section).toContain("listRoutes(() => tokenGetter.current())");

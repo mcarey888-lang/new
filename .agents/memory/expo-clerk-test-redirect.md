@@ -28,3 +28,14 @@ change authentication policy to accommodate a test tool.
 **How to apply:** Verify the generated origin before retrying. Stop when the
 supported helper cannot target the app; report signed-in flows unverified.
 Never pass sign-in tokens through chat, logs or files.
+
+Owner approval of browser takeover does not guarantee that the browser-view
+handoff is available: it can time out or return `browser_view_unavailable` while
+the testing browser itself loads the ordinary sign-in form.
+
+**Why:** This tooling limitation prevented authorized UI screenshots despite an
+explicitly approved development-account handoff; no app auth defect was proved.
+
+**How to apply:** Confirm an actual signed-in session before claiming acceptance.
+Report the capability blocker; use owner-provided development screenshots or a
+later supported takeover, never an auth bypass or invented before/after images.

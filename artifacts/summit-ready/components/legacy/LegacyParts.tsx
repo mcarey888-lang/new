@@ -5,40 +5,29 @@ import {
 } from "react-native";
 import { Image as ExpoImage } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { Check, ChevronLeft } from "lucide-react-native";
-import { HIT, SP, TYPE } from "@/constants/tokens";
+import { Check, ChevronDown, ChevronLeft, Info } from "lucide-react-native";
+import { HIT, LEGACY_PROFILE, SP, TYPE } from "@/constants/tokens";
 import { hasApprovedMountainImage, mountainImageUri } from "@/utils/mountainImage";
-import { useColors } from "@/hooks/useColors";
-import { LEGACY_DAYLIGHT } from "@/constants/colors";
 
-/** Semantic Mountain Legacy palette derived from useColors, so the feature
- *  follows the app's light and dark schemes instead of fixed dark surfaces. */
+/** Mountain Legacy tokens, matching the Profile Elevation Bank card: navy/black
+ *  surfaces, blue ascent accent, Inter. The app's light and dark palettes in
+ *  constants/colors are identical dark palettes, so Legacy follows them with one
+ *  scheme rather than inventing a separate daylight theme. Status colours come
+ *  from LEGACY_PROFILE in constants/tokens. */
 export function useLegacyTheme() {
-  const existing = useColors();
   const scheme = useColorScheme();
-  const c = scheme === "dark" ? existing : { ...existing, ...LEGACY_DAYLIGHT };
-  return useMemo(() => ({
-    scheme: scheme === "dark" ? "dark" as const : "light" as const,
-    bg: c.background,
-    panel: c.card,
-    panelSub: c.secondary,
-    border: c.border,
-    text: c.foreground,
-    textStrong: c.secondaryForeground,
-    textMuted: c.mutedForeground,
-    textDim: c.mutedForeground,
-    textFaint: `${c.mutedForeground}88`,
-    accent: c.primary,
-    accentInk: c.primaryForeground,
-    accentDim: `${c.primary}22`,
-    accentLine: `${c.primary}66`,
-    hairline: c.border,
-    warning: c.warning,
-    danger: c.danger,
-    panelGradient: [c.card, c.secondary, c.background] as const,
-    scrim: [`${c.background}00`, `${c.background}C8`] as const,
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [scheme]);
+  return useMemo(() => {
+    const L = LEGACY_PROFILE;
+    return {
+      scheme: scheme === "light" ? "light" as const : "dark" as const,
+      bg: L.bg, panel: L.panel, panelSub: L.panelSub, border: L.border, hairline: L.hairline,
+      text: L.text, textStrong: L.textStrong, textMuted: L.textMuted, textDim: L.textDim, textFaint: L.textFaint,
+      accent: L.accent, accentText: L.accentText, accentInk: L.accentInk, accentDim: L.accentDim, accentLine: L.accentLine,
+      warning: L.warning, danger: L.danger, verified: L.verified,
+      panelGradient: L.gradient, scrim: L.scrim, photoScrim: L.photoScrim,
+      onPhoto: L.onPhoto, onPhotoMuted: L.onPhotoMuted,
+    };
+  }, [scheme]);
 }
 export type LegacyTheme = ReturnType<typeof useLegacyTheme>;
 
@@ -60,7 +49,7 @@ export function PeakArt({ name, height = 120, style, rounded = 10 }: { name: str
           <View style={[ridge, { left: "38%", bottom: -height * 1.05, width: height * 1.5, height: height * 1.5, backgroundColor: t.accentDim }]} />
         </View>
       )}
-      <LinearGradient colors={["rgba(5,9,11,0)", "rgba(5,9,11,0.72)"]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={t.photoScrim} locations={[0.25, 0.6, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
     </View>
   );
 }
@@ -158,7 +147,7 @@ export function Header({ title, onBack, backTestID }: { title: string; onBack: (
         <ChevronLeft size={20} color={t.text} />
       </Pressable>
       <Text style={[base.headerTitle, { color: t.text }]} accessibilityRole="header" numberOfLines={1}>{title.toUpperCase()}</Text>
-      <View style={{ width: 40 }} />
+      <View style={{ width: 44 }} />
     </View>
   );
 }
@@ -185,13 +174,35 @@ export function Pill({ label, tone }: { label: string; tone: string }) {
   );
 }
 
+/** Short label always visible; longer explanation behind an accessible toggle. */
+export function Disclosure({ label = "How this works", children, testID }: { label?: string; children: React.ReactNode; testID?: string }) {
+  const t = useLegacyTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View testID={testID}>
+      <Pressable onPress={() => setOpen(o => !o)} hitSlop={HIT.slop} accessibilityRole="button"
+        accessibilityLabel={label} accessibilityState={{ expanded: open }} testID={testID ? `${testID}-toggle` : undefined}
+        style={base.discRow}>
+        <Info size={14} color={t.accent} />
+        <Text style={[base.discLabel, { color: t.accentText }]}>{label}</Text>
+        <ChevronDown size={14} color={t.accent} style={open ? { transform: [{ rotate: "180deg" }] } : undefined} />
+      </Pressable>
+      {open ? (
+        <View style={[base.discBody, { borderLeftColor: t.accentLine }]}>
+          {typeof children === "string" ? <Text style={[base.discText, { color: t.textMuted }]}>{children}</Text> : children}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export function Spinner() {
   const t = useLegacyTheme();
   return <ActivityIndicator color={t.accent} />;
 }
 
 export const base = StyleSheet.create({
-  chip: { minHeight: 36, paddingHorizontal: 12, borderRadius: 18, flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1 },
+  chip: { minHeight: 40, paddingHorizontal: 12, borderRadius: 18, flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1 },
   chipText: { ...TYPE.smallBold },
   eyebrow: { ...TYPE.eyebrow },
   caption: { ...TYPE.caption, lineHeight: 16 },
@@ -201,14 +212,18 @@ export const base = StyleSheet.create({
   button: { minHeight: 50, borderRadius: 10, borderWidth: 1, paddingHorizontal: SP.lg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   buttonText: { fontFamily: "Inter_700Bold", fontSize: 15 },
   seg: { flexDirection: "row", borderRadius: 10, borderWidth: 1, padding: 3, gap: 3 },
-  segItem: { flex: 1, minHeight: 38, borderRadius: 7, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
+  segItem: { flex: 1, minHeight: 42, borderRadius: 7, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   segText: { fontFamily: "Inter_600SemiBold", fontSize: 12.5 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, minHeight: 48 },
-  headerBack: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, minHeight: 56, paddingVertical: 6 },
+  headerBack: { width: 44, height: 44, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   headerTitle: { ...TYPE.eyebrow, letterSpacing: 2, flex: 1, textAlign: "center" },
   empty: { alignItems: "center", gap: SP.sm, paddingVertical: SP.xxl, paddingHorizontal: SP.lg },
   emptyTitle: { fontFamily: "Inter_700Bold", fontSize: 17, textAlign: "center" },
   emptyBody: { fontFamily: "Inter_400Regular", fontSize: 13.5, lineHeight: 20, textAlign: "center", marginBottom: SP.sm },
   pill: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4 },
-  pillText: { ...TYPE.eyebrow, fontSize: 9.5 },
+  discRow: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: HIT.minTarget, alignSelf: "flex-start" },
+  discLabel: { fontFamily: "Inter_600SemiBold", fontSize: 13 },
+  discBody: { borderLeftWidth: 2, paddingLeft: SP.md, gap: 6, marginBottom: SP.xs },
+  discText: { fontFamily: "Inter_400Regular", fontSize: 13, lineHeight: 19 },
+  pillText: { ...TYPE.eyebrow, fontSize: 10 },
 });

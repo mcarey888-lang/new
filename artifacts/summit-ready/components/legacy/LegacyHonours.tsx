@@ -19,7 +19,7 @@ export function LegacyHonoursSection() {
       <Text style={s.label}>MOUNTAIN LEGACY · {legacy.ready ? badges.length : "…"}</Text>
       {legacy.error && !legacy.ready ? <Text style={s.body}>Legacy honours are unavailable right now. Open Mountain Legacy to retry.</Text>
         : !legacy.ready ? <Text style={s.body}>Loading legacy honours…</Text>
-        : badges.length === 0 ? <Text style={s.body}>Add the summits you climbed before SummitReady to earn lifetime honours. Training awards are counted separately.</Text>
+        : badges.length === 0 ? <Text style={s.body}>Add summits you climbed before SummitReady to earn lifetime honours.</Text>
         : badges.map(b => (
           <View key={b.id} style={s.row} testID={`account-legacy-badge-${b.id}`}>
             <Award size={18} color={t.accent} />
@@ -40,5 +40,5 @@ const make = (t: LegacyTheme) => StyleSheet.create({
   title: { ...TYPE.bodyBold, color: t.text },
   body: { ...TYPE.caption, color: t.textMuted, lineHeight: 16 },
   link: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 40 },
-  linkText: { ...TYPE.smallBold, color: t.accent },
+  linkText: { ...TYPE.smallBold, color: t.accentText },
 });

@@ -11,7 +11,7 @@ import { legacyOutingSchema, normalisePeakId, type LegacyOuting, type LegacyPeak
 import { SP, TYPE } from "@/constants/tokens";
 import { openMapPin } from "@/utils/openMaps";
 import { COARSE_REGIONS, formatMetres, legacyLeaderboardKey, parseBoardPrefs, type CoarseRegion, type LeaderboardScope } from "./legacyModel";
-import { Chip, Field, LButton, Notice, Panel, Segmented, SkeletonBlock, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
+import { Chip, Disclosure, Field, LButton, Notice, Panel, Segmented, SkeletonBlock, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
 import { SummitSearch } from "./SummitSearch";
 import { legacyMapHtml, mappablePeaks } from "./legacyMapHtml";
 
@@ -50,7 +50,8 @@ export function QuickAdd({
   }
   return (
     <View style={{ gap: SP.lg }} testID="legacy-quick-add">
-      <Text style={q.lede}>Tick every summit you have stood on. Each is saved as its own ascent with the date and gain left as unknown — add detail any time.</Text>
+      <Text style={q.lede}>Tick every summit you have stood on.</Text>
+      <Disclosure label="How quick add saves">Each summit is saved as its own ascent with the date and gain left as unknown. Add detail any time.</Disclosure>
       <SummitSearch selected={selected} onToggle={toggle} collectedIds={collectedIds} initialQuery={initialQuery} testID="legacy-quick-search" />
       {error ? <Notice tone="error" text={error} /> : null}
       <View style={{ gap: SP.sm }}>
@@ -159,8 +160,8 @@ export function LegacyLeaderboard({ ownerId, defaultName }: { ownerId: string; d
 
   return (
     <View style={{ gap: SP.md }} testID="legacy-leaderboard">
-      <Text style={q.lede}>A friendly table of validated GPS days — no prizes, no streaks. Self-reported memories, manual entries and indoor or virtual activity never count here. Periods use UTC.</Text>
-      <Notice text="Eligibility is prospective: only GPS hikes recorded after you opt in, and that pass SummitReady's software checks of the track, can count. This is not device attestation and does not prove a physical sensor." />
+      <Text style={q.lede}>A friendly table of validated GPS days. Only GPS hikes recorded after you opt in count.</Text>
+      <Disclosure label="What counts">{"No prizes, no streaks. Self-reported memories, manual entries and indoor or virtual activity never count. Only GPS hikes recorded after you opt in, and that pass SummitReady's software checks of the track, can count. This is not device attestation and does not prove a physical sensor. Periods use UTC."}</Disclosure>
       <Segmented testID="legacy-lb-scope" options={[{ value: "global", label: "Everyone" }, { value: "following", label: "Following" }, { value: "mutual", label: "Mutual" }, { value: "local", label: "Local" }]} value={scope} onChange={setScope} />
       <Text style={q.helper} testID="legacy-lb-scope-help">{SCOPE_DEPENDENCY[scope]}</Text>
       <Segmented testID="legacy-lb-period" options={[{ value: "week", label: "Week" }, { value: "month", label: "Month" }, { value: "all", label: "All time" }]} value={period} onChange={setPeriod} />
@@ -216,7 +217,7 @@ const makeQ = (t: LegacyTheme) => StyleSheet.create({
   rowBetween: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SP.md },
   lbRow: { flexDirection: "row", alignItems: "center", gap: SP.md, minHeight: 48, paddingHorizontal: SP.md, borderRadius: 8, backgroundColor: t.panelSub },
   lbMe: { backgroundColor: t.accentDim, borderWidth: 1, borderColor: t.accentLine },
-  rank: { width: 28, fontFamily: "Inter_700Bold", fontSize: 15, color: t.accent },
+  rank: { width: 28, fontFamily: "Inter_700Bold", fontSize: 15, color: t.accentText },
   value: { fontFamily: "Inter_600SemiBold", fontSize: 14, color: t.textStrong },
   mapFrame: { height: 340, borderRadius: 12, overflow: "hidden", borderWidth: 1 },
   pinRow: { flexDirection: "row", alignItems: "center", minHeight: 44, borderBottomWidth: StyleSheet.hairlineWidth, gap: SP.sm },

@@ -10,7 +10,7 @@ import type { GpsLegacyOuting, LegacyOuting } from "@workspace/mountain-legacy";
 import { SP, TYPE } from "@/constants/tokens";
 import { canKeepBoth, canKeepLocal, type LegacyConflict, type LegacyConflictChoice } from "@/utils/mountainLegacyStore";
 import { formatLegacyDate, formatMetres, gpsSourceLabel, type LegacyInventory, type LegacyVerification } from "./legacyModel";
-import { LButton, Notice, Panel, Pill, SkeletonBlock, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
+import { Disclosure, LButton, Notice, Panel, Pill, SkeletonBlock, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
 
 /* ── Private photo resolver ────────────────────────────────────────────── */
 const PhotoResolverContext = createContext<((ref: string) => Promise<string>) | null>(null);
@@ -132,7 +132,7 @@ export function RecordingChecks({ gps, onVerify }: { gps: GpsLegacyOuting[]; onV
               </View>
               {r && r !== "busy" ? ("error" in r ? <Notice tone="warn" text={r.error} /> : (
                 <View testID={`legacy-verify-result-${g.id}`} style={{ gap: 4 }}>
-                  <Pill label={r.eligible ? "Eligible from now on tables" : `Not eligible (${r.status.replace(/_/g, " ")})`} tone={r.eligible ? t.accent : t.warning} />
+                  <Pill label={r.eligible ? "Eligible from now on tables" : `Not eligible (${r.status.replace(/_/g, " ")})`} tone={r.eligible ? t.accentText : t.warning} />
                   <Text style={s.line}>Software check of the recorded track only. Not sensor-attested.</Text>
                   {r.reasons.map((reason, i) => <Text key={i} style={s.line}>{reason}</Text>)}
                 </View>
@@ -170,8 +170,9 @@ export function PhotoStorage({ load, onDelete, backlog, pending = [], onDiscardP
   const unused = inv?.photos.filter(p => !p.referenced) ?? [];
   return (
     <View style={{ gap: SP.sm }} testID="legacy-photo-storage">
-      <Text style={s.title}>Private photo backup</Text>
-      <Text style={s.helper}>Photos back up privately to your account (5 MB each, 20 per outing). Originals stay on this device until the backup and its outing are confirmed.{backlog ? ` ${backlog} waiting to back up.` : ""}</Text>
+      <Text style={s.title}>Photo backup</Text>
+      <Text style={s.helper}>Private to your account.{backlog ? ` ${backlog} waiting to back up.` : ""}</Text>
+      <Disclosure label="Backup details">Photos back up privately to your account, up to 5 MB each and 20 per outing. Originals stay on this device until the backup and its outing are confirmed.</Disclosure>
       {state === "error" ? <Notice tone="warn" text="Photo storage could not be loaded." /> : null}
       {inv ? (
         <Panel><View style={{ padding: SP.md, gap: SP.sm }}>
@@ -190,7 +191,7 @@ export function PhotoStorage({ load, onDelete, backlog, pending = [], onDiscardP
       {pending.length && onDiscardPending ? (
         <Panel><View style={{ padding: SP.md, gap: SP.sm }} testID="legacy-pending-uploads">
           <Text style={s.strong}>Waiting to back up</Text>
-          <Text style={s.line}>Cancelling an upload clears its server reservation only. The photo stays on this device and in its outing, and will back up again on the next sync.</Text>
+          <Disclosure label="What cancelling does">Cancelling stops this upload only. The photo stays on this device and in its outing, and will try to back up again on the next sync.</Disclosure>
           {pending.map(p => (
             <View key={p.photoId} style={s.rowBetween}>
               <Text style={s.line}>Pending upload · {p.sizeBytes ? `${(p.sizeBytes / 1048576).toFixed(1)} MB · ` : ""}{p.state}</Text>
@@ -209,7 +210,7 @@ export function PhotoStorage({ load, onDelete, backlog, pending = [], onDiscardP
 const make = (t: LegacyTheme) => StyleSheet.create({
   title: { ...TYPE.heading, color: t.text },
   helper: { ...TYPE.caption, color: t.textDim, lineHeight: 16 },
-  eyebrow: { ...TYPE.eyebrow, color: t.accent, fontSize: 10 },
+  eyebrow: { ...TYPE.eyebrow, color: t.accentText, fontSize: 10 },
   strong: { ...TYPE.bodyBold, color: t.text },
   line: { ...TYPE.caption, color: t.textMuted, lineHeight: 16 },
   compare: { flexDirection: "row", gap: SP.sm },

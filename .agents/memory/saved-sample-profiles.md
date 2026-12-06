@@ -9,8 +9,8 @@ The user chose a saved sample year rather than a temporary preview. Treat it as 
 
 **How to apply:** Keep the sample layer separate from canonical activity, verified credits, rank evidence, and public member feeds. Do not use destructive development preset loaders on a signed-in account. Preserve the user's real data and make sample figures explicitly distinguishable on every screen where shown.
 
-The sample ascent, hikes, expeditions, and monthly history belong in the approved Profile hero composition, not in a newly designed card placed above it. Show an explicit fictional/not-banked mode in that composition and the real Bank balance separately.
+Keep the sample year as a separate, optional collapsed private section beneath the real Mountain Legacy entry. Reuse the approved hero composition inside that explicitly fictional section; never substitute sample ascent, hikes, expeditions, monthly history or illustrative avatar for the real Profile identity/metrics.
 
-**Why:** The user rejected a new sample card that displaced the just-approved visual, then explicitly clarified that the sample data should appear in the new design. The real Bank remains authoritative for credit, but separation should not discard the approved presentation.
+**Why:** The user's later explicit instruction repurposed the primary approved card for actual owner-scoped Legacy data while preserving the private sample feature. This supersedes the earlier request to put samples in the primary hero.
 
-**How to apply:** Keep the approved hero's layout, image, icons, and chart when displaying sample figures; distinguish every sample figure from recorded credit. Do not route sample-card taps to real Bank history or turn sample data into ledger rows.
+**How to apply:** Distinguish all sample figures from personal history and verified credit. Never route sample-card taps to real Bank history or turn sample data into ledger rows. Preserve the real Elevation Bank separately; no extra competing primary entry cards.
