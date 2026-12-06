@@ -15,6 +15,26 @@ tags:
   - name: community
     description: Authenticated SummitReady member sharing
 paths:
+  /admin/controlled-measurement/closeout:
+    post:
+      operationId: closeoutControlledTrial
+      tags: [measurement]
+      summary: Trusted operator retires only the exact named test and verifies its replay tombstone
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ControlledTrialCloseoutRequest" }
+      responses:
+        "200":
+          description: Committed closeout status, never a provider recall or event receipt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ControlledTrialResult" }
+        "400": { description: Invalid run }
+        "401": { description: Existing administrator credential required }
+        "404": { description: Trial service disabled }
+        "503": { description: "Closeout unavailable; retry and verify before signoff" }
   /admin/controlled-measurement/install:
     get:
       operationId: inspectControlledTrialInstall
@@ -1499,6 +1519,14 @@ paths:
 
 components:
   schemas:
+    ControlledTrialCloseoutRequest:
+      type: object
+      additionalProperties: false
+      required: [run]
+      properties:
+        run:
+          type: string
+          pattern: "^[a-f0-9]{32}$"
     ControlledInstallConfirmation:
       type: object
       required: [run, build, sdkIdCommitment, mediaSource, installSeenInAppsFlyer, attributionSeenInAppsFlyer]

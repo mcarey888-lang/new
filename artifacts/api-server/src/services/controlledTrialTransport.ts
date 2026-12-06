@@ -6,12 +6,21 @@ import { partnerBlockList } from "./appsFlyerS2S";
  */
 export function createControlledTrialTransport(d: {
   now(): number;
-  config(): { reviewed: boolean; integrations: string[]; inventoryExpiresAt: number; allowanceExpiresAt: number };
+  config(): { reviewed: boolean; integrations: string[]; inventoryExpiresAt: number; allowanceExpiresAt: number;
+    allowedBuild?: string; allowedPartners?: Partner[] };
   key(): string | undefined;
   post(url: string, init: RequestInit): Promise<{ status: number }>;
 }) {
   return async (t: Trial, e: Trial["events"][number], partner: Partner, signal: AbortSignal) => {
     const c = d.config();
+    if (c.allowedBuild && t.build !== c.allowedBuild ||
+        c.allowedPartners && !c.allowedPartners.includes(partner))
+      throw new Error("Trial scope unavailable");
+    if (c.allowedBuild && (t.revoked || d.now() < t.issuedAt || d.now() >= t.expiresAt ||
+        !t.choices?.[partner] || !t.partners.includes(partner) ||
+        !e.partners.includes(partner) || e.at < t.choices.at ||
+        !["registration", "sandbox_purchase"].includes(e.name)))
+      throw new Error("Trial permission unavailable");
     const blocked = partnerBlockList(partner, { ...c, enabled: c.reviewed,
       app: "uk.summitready.app" }, d.now());
     if (!c.reviewed || !blocked || !t.uid || !t.os || signal.aborted)

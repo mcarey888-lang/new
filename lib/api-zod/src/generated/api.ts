@@ -8,6 +8,32 @@
 import * as zod from "zod";
 
 /**
+ * @summary Trusted operator retires only the exact named test and verifies its replay tombstone
+ */
+export const closeoutControlledTrialBodyRunRegExp = new RegExp(
+  "^[a-f0-9]{32}$",
+);
+
+export const CloseoutControlledTrialBody = zod.object({
+  run: zod.string().regex(closeoutControlledTrialBodyRunRegExp),
+});
+
+export const CloseoutControlledTrialResponse = zod.object({
+  status: zod.string(),
+  run: zod.string().optional(),
+  expiresAt: zod.number().optional(),
+  serverNow: zod.number().optional(),
+  build: zod.string().optional(),
+  sdkIdCommitment: zod.string().optional(),
+  sendNotBeforeAt: zod.number().optional(),
+  installConfirmedAt: zod.number().optional(),
+  installMediaSource: zod.string().optional(),
+  partners: zod.array(zod.enum(["openai", "reddit"])).optional(),
+  devKey: zod.string().optional(),
+  blockedPartners: zod.array(zod.string()).optional(),
+});
+
+/**
  * @summary Trusted operator inspects the pending install commitment, never an attribution assertion
  */
 export const InspectControlledTrialInstallResponse = zod.object({

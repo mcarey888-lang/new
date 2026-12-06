@@ -38,6 +38,7 @@ import type {
   ConfirmRedditMeasurement200,
   ControlledInstallConfirmation,
   ControlledTrialApproval,
+  ControlledTrialCloseoutRequest,
   ControlledTrialInput,
   ControlledTrialResult,
   CreateCommunityComment201,
@@ -117,6 +118,93 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Trusted operator retires only the exact named test and verifies its replay tombstone
+ */
+export const getCloseoutControlledTrialUrl = () => {
+  return `/api/admin/controlled-measurement/closeout`;
+};
+
+export const closeoutControlledTrial = async (
+  controlledTrialCloseoutRequest: ControlledTrialCloseoutRequest,
+  options?: RequestInit,
+): Promise<ControlledTrialResult> => {
+  return customFetch<ControlledTrialResult>(getCloseoutControlledTrialUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(controlledTrialCloseoutRequest),
+  });
+};
+
+export const getCloseoutControlledTrialMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof closeoutControlledTrial>>,
+    TError,
+    { data: BodyType<ControlledTrialCloseoutRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof closeoutControlledTrial>>,
+  TError,
+  { data: BodyType<ControlledTrialCloseoutRequest> },
+  TContext
+> => {
+  const mutationKey = ["closeoutControlledTrial"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof closeoutControlledTrial>>,
+    { data: BodyType<ControlledTrialCloseoutRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return closeoutControlledTrial(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CloseoutControlledTrialMutationResult = NonNullable<
+  Awaited<ReturnType<typeof closeoutControlledTrial>>
+>;
+export type CloseoutControlledTrialMutationBody =
+  BodyType<ControlledTrialCloseoutRequest>;
+export type CloseoutControlledTrialMutationError = ErrorType<void>;
+
+/**
+ * @summary Trusted operator retires only the exact named test and verifies its replay tombstone
+ */
+export const useCloseoutControlledTrial = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof closeoutControlledTrial>>,
+    TError,
+    { data: BodyType<ControlledTrialCloseoutRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof closeoutControlledTrial>>,
+  TError,
+  { data: BodyType<ControlledTrialCloseoutRequest> },
+  TContext
+> => {
+  return useMutation(getCloseoutControlledTrialMutationOptions(options));
+};
 
 /**
  * @summary Trusted operator inspects the pending install commitment, never an attribution assertion

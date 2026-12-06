@@ -5,6 +5,11 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+export interface ControlledTrialCloseoutRequest {
+  /** @pattern ^[a-f0-9]{32}$ */
+  run: string;
+}
+
 export type ControlledInstallConfirmationMediaSource =
   (typeof ControlledInstallConfirmationMediaSource)[keyof typeof ControlledInstallConfirmationMediaSource];
 

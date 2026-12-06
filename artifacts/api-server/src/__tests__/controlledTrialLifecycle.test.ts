@@ -140,6 +140,25 @@ describe.skipIf(process.env.PRIVACY_DISPOSABLE_DB_TEST !== "1")("controlled eras
     expect(send).toHaveBeenCalledTimes(1);
     expect((await box()).trial!.events[0].attempted).toEqual(["openai"]);
   });
+  it("commits exact-run closeout without sweeping ordinary records or permitting replay", async () => {
+    const t = trial(); await seed(t);
+    await pool.query("INSERT INTO openai_measurement(owner_user_id,state) VALUES($1,$2)",
+      ["user_synthetic_unrelated", JSON.stringify({ sentinel: "unchanged", installedAt: 1 })]);
+    const before = (await pool.query("SELECT state,updated_at FROM openai_measurement WHERE owner_user_id=$1",
+      ["user_synthetic_unrelated"])).rows[0];
+    expect(await service().closeout("c".repeat(32))).toEqual({ status: "different_trial_not_changed" });
+    expect((await box()).trial!.id).toBe(t.id);
+    expect(await service().closeout(t.id)).toEqual({ status: "closed_verified" });
+    expect((await box()).trial).toBeUndefined();
+    expect((await box()).retiredRuns).toContain(trialRunCommitment(t.id));
+    expect(await service().closeout(t.id)).toEqual({ status: "closed_verified" });
+    expect((await pool.query("SELECT state,updated_at FROM openai_measurement WHERE owner_user_id=$1",
+      ["user_synthetic_unrelated"])).rows[0]).toEqual(before);
+    expect((await service().approve({ id: t.id, device: t.device, build: "105",
+      minutes: 30, partners: ["openai"] })).status).toBe("trial_run_already_consumed");
+    await service().operate(context, "flush");
+    expect(send).not.toHaveBeenCalled();
+  });
   it("skips a locked expired record and removes it on the next sweep", async () => {
     const t = trial(); t.expiresAt = now; await seed(t);
     const lock = await pool.connect();

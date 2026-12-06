@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { cleanupControlledTrial, MAX_RETIRED_TRIALS, trialRunCommitment,
+import { cleanupControlledTrial, retireControlledTrial, MAX_RETIRED_TRIALS, trialRunCommitment,
   CONTROLLED_TRIAL_ROW, type ControlledTrialBox } from "./controlledTrialLifecycle";
+import { SUPERVISED_ENROLLMENT_FRESH_MS } from "./controlledChatGPTPolicy";
 
 export const CONTROLLED_PROVIDER_ROUTE_REVIEWED = false;
 // A settling minimum is not install receipt or attribution proof.
@@ -29,7 +30,8 @@ export type InstallConfirmation = { run: string; build: string; sdkIdCommitment:
   installSeenInAppsFlyer: boolean; attributionSeenInAppsFlyer: boolean };
 type Context = { deviceProof: string; build: string; owner: string | null; session: string | null };
 type Configuration = { reviewed: boolean; integrations: string[]; inventoryExpiresAt: number;
-  allowanceExpiresAt: number; devKey?: string };
+  allowanceExpiresAt: number; devKey?: string; allowedBuild?: string;
+  allowedPartners?: Partner[]; enrollmentReviewedAt?: number; reviewRequired?: boolean };
 export const deviceCommitment = (proof: string) =>
   createHash("sha256").update(`summitready:controlled-device-v2:${proof}`).digest("hex");
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -63,7 +65,9 @@ export function createControlledTrial(d: {
   const partners = (t: Trial) => t.partners.filter(p => t.choices?.[p] === true);
   function route(t: Trial) {
     const c = d.config();
-    if (!c.reviewed || !c.devKey || c.inventoryExpiresAt <= d.now() ||
+    if (c.allowedBuild && t.build !== c.allowedBuild ||
+        c.allowedPartners && t.partners.some(p => !c.allowedPartners!.includes(p)) ||
+        !c.reviewed || !c.devKey || c.inventoryExpiresAt <= d.now() ||
         c.allowanceExpiresAt <= d.now() || !c.integrations.length ||
         new Set(c.integrations).size !== c.integrations.length ||
         c.integrations.some(x => !/^[a-zA-Z0-9_ -]{1,100}$/.test(x) || x === "all") ||
@@ -86,6 +90,22 @@ export function createControlledTrial(d: {
     return null;
   }
   return {
+    /** Exact-run admin closeout. Deliberately bypasses the general pre/post
+     * cleanup wrapper: a wrong run must not modify even an expired other test.
+     * Resolves only after store COMMIT. No ordinary attribution rows are swept.
+     */
+    async closeout(run: string): Promise<TrialResult> {
+      if (!/^[a-f0-9]{32}$/.test(run)) return { status: "invalid_run" };
+      return d.store(async box => {
+        if (box.trial && box.trial.id !== run) return { status: "different_trial_not_changed" };
+        if (box.trial) {
+          box.trial.revoked = true;
+          retireControlledTrial(box);
+        }
+        return { status: box.retiredRuns?.includes(trialRunCommitment(run))
+          ? "closed_verified" : "run_not_found" };
+      });
+    },
     // Existing admin authorization is mandatory at the route. Do not expose the
     // SDK ID, account/session, proof, dev key or enrollment commitment here.
     async inspectInstall(): Promise<TrialResult> {
@@ -130,6 +150,15 @@ export function createControlledTrial(d: {
           input.minutes < 1 || input.minutes > 60 || !input.partners.length ||
           new Set(input.partners).size !== input.partners.length ||
           input.partners.some(p => p !== "reddit" && p !== "openai")) throw new Error("Invalid trial");
+      const policy = d.config();
+      if (policy.allowedBuild && input.build !== policy.allowedBuild ||
+          policy.allowedPartners && input.partners.some(p => !policy.allowedPartners!.includes(p)))
+        return { status: "trial_scope_rejected" };
+      if (policy.reviewRequired && (!policy.reviewed || !policy.enrollmentReviewedAt ||
+          policy.enrollmentReviewedAt > d.now() ||
+          d.now() - policy.enrollmentReviewedAt > SUPERVISED_ENROLLMENT_FRESH_MS ||
+          d.now() + input.minutes * 60_000 > Math.min(policy.inventoryExpiresAt, policy.allowanceExpiresAt)))
+        return { status: "fresh_review_required" };
       return store(async box => {
         if (box.retiredRuns?.includes(trialRunCommitment(input.id)))
           return { status: "trial_run_already_consumed" };

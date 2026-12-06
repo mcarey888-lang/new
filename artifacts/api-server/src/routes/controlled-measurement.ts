@@ -4,13 +4,15 @@ import { getAuth, clerkClient } from "@clerk/express";
 import rateLimit from "express-rate-limit";
 import pg from "pg";
 import { z } from "zod";
-import { OperateControlledTrialBody, ApproveControlledTrialBody, ConfirmControlledTrialInstallBody } from "@workspace/api-zod";
+import { OperateControlledTrialBody, ApproveControlledTrialBody, ConfirmControlledTrialInstallBody,
+  CloseoutControlledTrialBody } from "@workspace/api-zod";
 import { requireAdminKey } from "../middlewares/requireAdminKey";
 import { receiptSchema } from "./openai-measurement";
 import { controlledTrialStore } from "../services/controlledTrialStore";
-import { createControlledTrial, CONTROLLED_PROVIDER_ROUTE_REVIEWED,
+import { createControlledTrial,
   type TrialStore } from "../services/controlledMeasurementTrial";
 import { createControlledTrialTransport } from "../services/controlledTrialTransport";
+import { supervisedChatGPTConfiguration } from "../services/controlledChatGPTPolicy";
 
 type Service = ReturnType<typeof createControlledTrial>;
 const inputSchema = OperateControlledTrialBody.strict();
@@ -32,6 +34,12 @@ export function createControlledTrialRouter(d: {
     if (!d.enabled()) { res.sendStatus(404); return; }
     next();
   };
+  router.post("/admin/controlled-measurement/closeout", available, d.admin, async (req, res) => {
+    const parsed = CloseoutControlledTrialBody.strict().safeParse(req.body);
+    if (!parsed.success) { res.sendStatus(400); return; }
+    try { res.json(await d.service.closeout(parsed.data.run)); }
+    catch { res.status(503).json({ status: "trial_unavailable" }); }
+  });
   router.post("/admin/controlled-measurement/trial", available, d.admin, async (req, res) => {
     const parsed = approvalSchema.safeParse(req.body);
     if (!parsed.success) { res.sendStatus(400); return; }
@@ -92,13 +100,7 @@ const store: TrialStore = run => {
     options: "-c statement_timeout=8000 -c search_path=public" });
   return controlledTrialStore(pool)(run);
 };
-const config = () => ({
-  reviewed: CONTROLLED_PROVIDER_ROUTE_REVIEWED,
-  // Intentionally unapproved: these must come from a reviewed integration and
-  // allowance inventory, NOT guessed from the two intended partner names.
-  integrations: [] as string[], inventoryExpiresAt: 0, allowanceExpiresAt: 0,
-  devKey: CONTROLLED_PROVIDER_ROUTE_REVIEWED ? process.env.APPSFLYER_DEV_KEY : undefined,
-});
+const config = () => supervisedChatGPTConfiguration(process.env, Date.now());
 const service = createControlledTrial({
   now: Date.now, store, config,
   accountCreatedAt: async owner => (await clerkClient.users.getUser(owner)).createdAt,

@@ -67,6 +67,7 @@ export * from "./controlledInstallConfirmation";
 export * from "./controlledInstallConfirmationMediaSource";
 export * from "./controlledTrialApproval";
 export * from "./controlledTrialApprovalPartnersItem";
+export * from "./controlledTrialCloseoutRequest";
 export * from "./controlledTrialInput";
 export * from "./controlledTrialInputAction";
 export * from "./controlledTrialResult";
