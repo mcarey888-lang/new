@@ -2048,3 +2048,31 @@ mtime_ms = 1796593888005
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/6215e1d0-d3e3-4258-b55d-49980b04b81e/48ccbe2a-5b16-43ea-a4e0-390c7a4cdc02"
 storage_version_token = "1796593895480050"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "_UnmJQ4yF20itgxRU2idE"
+uri = "file://generated-artifacts/mountain-legacy/SummitReady-525b5812-Mountain-Legacy-UX-Review.zip"
+type = "unspecified"
+title = "Mountain Legacy UX review — 525b5812"
+description = "Exact before/after source, 64 hashed payloads, regression receipts and remaining signed-in/device checklist. No deployment or store build."
+logical_id = "64062d37-b575-4534-8a49-8153ce4a680f"
+content_hash = "sha256:5f1ed36bd6afc8d38bba9f6833cdd44e000e79ae385c8574061a2fe979e21ccb"
+size = 7530643
+mtime_ms = 1796596873908
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/64062d37-b575-4534-8a49-8153ce4a680f/84e8b8e0-1c67-48ff-b5df-c62414260c73"
+storage_version_token = "1796596916472712"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "kvAOPIGRy9dXBFePlOxkN"
+uri = "file://generated-artifacts/mountain-legacy/ux-before-after-review.html"
+type = "html"
+title = "Before / after — isolated synthetic renders"
+description = "Profile card and simplified Mountain Legacy. Actual presentation components with labelled synthetic data; not signed-in or native acceptance."
+logical_id = "1bb436dd-713c-487f-aaf3-e586b07fdfad"
+content_hash = "sha256:37ef44e6821cdfaba4cfa696df9c97804e2cb986ea412d7db4d401d12e58670a"
+size = 570905
+mtime_ms = 1796596870013
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/1bb436dd-713c-487f-aaf3-e586b07fdfad/04ddc172-d1f0-43a8-aece-be20e6abf357"
+storage_version_token = "1796596917029824"
+content_type = "text/html"
