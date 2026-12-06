@@ -21,6 +21,7 @@ const qa = vi.hoisted(() => ({
   identityDeletes: vi.fn(async (_owner: string) => {}),
   receiptDeletes: vi.fn(async (_owner: string) => {}),
   database: null as any, pool: null as any, locks: null as any,
+  summitPoint: false,
 }));
 vi.mock("@clerk/express", () => ({
   getAuth: (req: any) => {
@@ -43,7 +44,7 @@ vi.mock("@workspace/db", async original => ({
   executeEngineReadOnlyQuery: vi.fn(async () => [{
     id: "11111111-1111-4111-8111-111111111111", name: "Synthetic readiness peak",
     elevationM: 1000, country: null, region: null,
-    latitude: null, longitude: null, classificationCodes: [],
+    latitude: qa.summitPoint ? 57 : null, longitude: qa.summitPoint ? -5 : null, classificationCodes: [],
   }]),
 }));
 import { db } from "@workspace/db";
@@ -58,7 +59,8 @@ import { runAccountDeletion } from "../services/accountDeletion";
 const owner = `legacy-readiness-${randomUUID()}`;
 const other = `legacy-readiness-${randomUUID()}`;
 const quotaOwner = `legacy-readiness-${randomUUID()}`;
-for (const id of [owner, other, quotaOwner]) qa.owners.add(id);
+const rankingOwner = `legacy-readiness-${randomUUID()}`;
+for (const id of [owner, other, quotaOwner, rankingOwner]) qa.owners.add(id);
 const photoId = randomUUID();
 let server: Server | undefined, origin = "", image: Buffer;
 let clusterDir = "", clusterStarted = false;
@@ -135,6 +137,7 @@ beforeAll(async () => {
       hill_id text,completion_type text,completed_at timestamptz,created_at timestamptz,
       recorded_elevation_gain_m double precision,estimated_total_gain_m double precision,recorded_distance_km double precision);
     CREATE TABLE community_posts(owner_user_id text,photo_path text);
+     CREATE TABLE activity_follows(follower text,followed text);
     CREATE TABLE activity_preferences(owner text,cover_path text);
     CREATE TABLE privacy_deletion_jobs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),owner_user_id text UNIQUE,
       state jsonb,updated_at timestamptz DEFAULT now());
@@ -248,6 +251,70 @@ describe.sequential("real private App Storage: synthetic owner-isolated developm
     expect((await request(`/photos/${photoId}`, owner, "DELETE")).status).toBe(200);
     expect((await secureOperation(() => objectAt(picturePath(owner, photoId), owner).exists()))[0]).toBe(false);
     expect((await secureOperation(() => listOwnedLegacyMedia(other))).length).toBe(1);
+  });
+  it("ranks only prospective software-qualified synthetic GPS once in real SQL, with revocable coarse sharing", async () => {
+    // Entirely synthetic prior consent and recorder data in the disposable
+    // cluster. Never changes a real account's consent/date or backfills a claim.
+    const start = Date.now() - 1_200_000;
+    const fixes = Array.from({ length: 61 }, (_, i) => ({
+      lat: 57 + Math.max(0, i - 10) * .0001, lon: -5, alt: 1000,
+      ts: start + i * 15000, acc: 5, altAcc: 5, acceptedForTrace: true, source: "foreground",
+    }));
+    const snapshot = { rawGPSFixes: fixes,
+      recordingEvents: [{ type: "start", ts: start }, { type: "finish", ts: fixes.at(-1)!.ts }],
+      elevationGain: 99999, distance: 99999 };
+    await qa.pool.query(`INSERT INTO mountain_legacy_preferences(owner_user_id,opt_in,display_name,eligible_after)
+      VALUES($1,true,'Synthetic ranking fixture',$2)`, [rankingOwner, new Date(start - 60000)]);
+    const add = async (id: string, value: unknown) => qa.pool.query(
+      `INSERT INTO recorded_hike_backups(owner_user_id,hike_id,revision,snapshot)
+       VALUES($1,$2,'fixture-v1',$3::jsonb)`, [rankingOwner, id, JSON.stringify(value)]);
+    const verify = async (id: string, who = rankingOwner) =>
+      (await request(`/verify/${id}`, who, "POST")).json() as Promise<any>;
+    qa.summitPoint = true;
+    try {
+      await add("a-gps", snapshot);
+      expect(await verify("a-gps", other)).toMatchObject({ status: "ineligible" });
+      const proof = await verify("a-gps");
+      expect(proof).toMatchObject({ status: "eligible", ascentM: 0, sensorAttested: false });
+      expect(proof.summitIds).toHaveLength(1);
+      expect(proof.distanceKm).toBeGreaterThan(.25);
+      expect(proof.distanceKm).toBeLessThan(1);
+      await verify("a-gps"); // stable-source retry is an UPSERT, not extra credit
+      const board = await (await request("/leaderboard?period=all&metric=summits", rankingOwner)).json() as any;
+      expect(board.status).toBe("ready");
+      expect(board.rows).toHaveLength(1);
+      expect(board.rows[0].value).toBe(1);
+      expect(board.myRank).toBe(1);
+      await add("b-duplicate", snapshot);
+      expect(await verify("b-duplicate")).toMatchObject({ status: "eligible" });
+      const duplicate = await (await request("/leaderboard?period=all&metric=summits", rankingOwner)).json() as any;
+      // Existing conservative anti-replay policy quarantines every copy of an
+      // identical fingerprint; it does not arbitrarily award the first one.
+      expect(duplicate).toMatchObject({ status: "ready", rows: [] });
+      for (const [id, extra] of [["manual", { manualEntryId: "synthetic" }],
+        ["virtual", { primaryContext: "virtual", activityKind: "virtual" }]] as const) {
+        await add(id, { ...snapshot, ...extra });
+        expect(await verify(id)).toMatchObject({ status: "ineligible" });
+      }
+      const older = { ...snapshot, rawGPSFixes: fixes.map(p => ({ ...p, ts: p.ts - 7_200_000 })),
+        recordingEvents: snapshot.recordingEvents.map(e => ({ ...e, ts: e.ts - 7_200_000 })) };
+      await add("before-consent", older);
+      expect((await verify("before-consent")).reasons).toContain("before_competition_consent_no_backfill");
+      const local = await (await request("/leaderboard?scope=local", rankingOwner)).json() as any;
+      expect(local).toMatchObject({ status: "unavailable", rows: [], coarseRegion: null });
+      expect((await request("/leaderboard", rankingOwner, "PUT", {
+        optIn: true, displayName: "Synthetic ranking fixture", localOptIn: true, coarseRegion: "GB-SCT",
+      })).status).toBe(200);
+      const changed = await (await request("/leaderboard?period=all&scope=local", rankingOwner)).json() as any;
+      expect(changed).toMatchObject({ rows: [], coarseRegion: "GB-SCT", localOptIn: true });
+      expect(new Date(changed.eligibleAfter).getTime()).toBeGreaterThan(start);
+      expect((await request("/leaderboard", rankingOwner, "PUT", {
+        optIn: false, displayName: "Synthetic ranking fixture",
+      })).status).toBe(200);
+      expect(await verify("a-gps")).toMatchObject({ status: "ineligible" });
+      const withdrawn = await (await request("/leaderboard?period=all", rankingOwner)).json() as any;
+      expect(withdrawn.rows).toEqual([]);
+    } finally { qa.summitPoint = false; }
   });
   it("account erasure inventories actual orphan/staging objects and preserves another owner's inventory", async () => {
     const orphan = `${legacyMediaRoot(owner)}orphan-fixture.webp`;

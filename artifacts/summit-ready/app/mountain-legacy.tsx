@@ -309,7 +309,8 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
 function Stat({ s, value, label, testID }: { s: ReturnType<typeof makeStyles>; value: string; label: string; testID?: string }) {
   return (
     <View style={{ flex: 1, minWidth: 0 }} testID={testID}>
-      <Text style={s.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{value}</Text>
+      <Text style={[s.statValue, Platform.OS === "web" && value.length > 5 && { fontSize: 16 }]}
+        numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{value}</Text>
       <Text style={s.statLabel} numberOfLines={2}>{label}</Text>
     </View>
   );
@@ -365,7 +366,7 @@ const makeStyles = (t: LegacyTheme) => StyleSheet.create({
   ctaText: { ...TYPE.bodyBold, color: t.text },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: SP.sm },
   cell: { width: "48.5%", borderRadius: 10, overflow: "hidden" },
-  cellText: { position: "absolute", left: 10, right: 10, bottom: 9 },
+  cellText: { position: "absolute", left: 6, right: 6, bottom: 6, backgroundColor: t.photoLabelSurface, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 4 },
   cellName: { ...TYPE.bodyBold, color: t.text },
   cellMeta: { ...TYPE.small, color: t.textMuted, marginTop: 2 },
   tlRow: { flexDirection: "row", gap: SP.md },

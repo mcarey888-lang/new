@@ -171,6 +171,8 @@ export const LEGACY_PROFILE = {
   gradient: ["#0B1B2B", "#081522", "#060F18"] as const,
   scrim: ["rgba(6,15,24,0)", "rgba(6,15,24,0.85)"] as const,
   photoScrim: ["rgba(6,15,24,0)", "rgba(6,15,24,0.45)", "rgba(6,15,24,0.9)"] as const,
+  /** Uniform beneath wrapping labels: contrast cannot depend on photo/gradient position. */
+  photoLabelSurface: "rgba(6,15,24,0.78)",
   text: BASECAMP.text,
   textStrong: "#DCE6F0",
   textMuted: "#A9BBCD",

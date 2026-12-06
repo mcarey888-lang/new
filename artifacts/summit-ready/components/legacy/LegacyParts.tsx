@@ -26,6 +26,7 @@ export function useLegacyTheme() {
       warning: L.warning, danger: L.danger, verified: L.verified,
       panelGradient: L.gradient, scrim: L.scrim, photoScrim: L.photoScrim,
       onPhoto: L.onPhoto, onPhotoMuted: L.onPhotoMuted,
+      photoLabelSurface: L.photoLabelSurface,
     };
   }, [scheme]);
 }

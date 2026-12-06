@@ -76,6 +76,7 @@
 - [Saved sample profiles](saved-sample-profiles.md) — fictional year stays account-scoped and private; never turn demo hikes/posts into verified activity or public member content.
 - [Publish composite foreign keys](publish-composite-foreign-keys.md) — publish diffs can omit redundant-looking unique indexes and order prerequisite constraints after FKs; inspect the generated SQL.
 - [Expo Clerk test redirects](expo-clerk-test-redirect.md) — programmatic test login can reject the shared-host redirect even when local Expo renders; distinguish helper failure from app failure.
+- [Isolated native render evidence](isolated-native-rendering.md) — SSR press-target repair and missing web auto-fit can mislead; fixture images never prove signed-in/native acceptance.
 - [Personal route following](personal-route-following.md) — saved plans are recording targets, but planned geometry is navigation-only; actual GPS and expedition evidence remain separate.
 - [Embedded map touch layout](embedded-map-touch-layout.md) — reserve space below the recorder header; host overlays can block working iframe/WebView controls.
 - [Planner globe intent](planner-globe-intent.md) — global browsing belongs in 3D; keep 2D flat and preserve route state when changing the view.

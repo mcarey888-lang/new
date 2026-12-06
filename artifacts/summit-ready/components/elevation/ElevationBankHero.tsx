@@ -28,6 +28,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Info, Mountain, TrendingUp } from "lucide-react-native";
 import React from "react";
 import {
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -113,7 +114,8 @@ function Stat({
   return (
     <View style={s.stat}>
       <View style={s.statIcon}>{icon}</View>
-      <Text style={s.statValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+      <Text style={[s.statValue, Platform.OS === "web" && value.length > 5 && { fontSize: 16 }]}
+        numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
         {value}
       </Text>
       <Text style={s.statLabel} numberOfLines={2}>{label}</Text>

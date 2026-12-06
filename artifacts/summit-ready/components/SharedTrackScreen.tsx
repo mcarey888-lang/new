@@ -91,6 +91,8 @@ function SharedTrackScreenBody() {
   const [routesOpen, setRoutesOpen] = useState(false);
   const [routes, setRoutes] = useState<PlannedRoute[] | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
+  const routesRequest = useRef(0);
+  useEffect(() => () => { routesRequest.current += 1; }, []);
   const [logOpen, setLogOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const startedRef = useRef(false);
@@ -274,10 +276,14 @@ function SharedTrackScreenBody() {
   }, [context, hydrated, userId]);
 
   const openRoutes = useCallback(async () => {
+    const request = ++routesRequest.current;
     setRoutesOpen(true);
     setRoutes(null);
     setRouteError(null);
     const result = await listRoutes(getToken);
+    // Rapid reopen/retry must not replace the newer inventory with an older
+    // response. The keyed owner boundary also invalidates this on unmount.
+    if (request !== routesRequest.current) return;
     if (result.ok) setRoutes(result.value);
     else { setRoutes([]); setRouteError("Saved routes could not be loaded. Check your connection and sign-in, then retry."); }
   }, [getToken]);

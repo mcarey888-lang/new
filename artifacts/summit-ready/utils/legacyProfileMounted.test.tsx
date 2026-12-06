@@ -85,6 +85,15 @@ describe("actual approved Profile hero and Legacy card orchestration", () => {
     expect(text()).toContain("Only synthetic test history");
     expect(text()).toContain("not assigned to a month");
   });
+  it("keeps a long highest-summit value legible in narrow web renders that lack native auto-shrink", async () => {
+    f.width = 320;
+    await mount(legacyProfile([], [{ id: "gps", date: "2026-09-01", ascentM: 123, distanceKm: 2, validated: false,
+      peaks: [{ id: "summit", name: "Fixture peak", elevationM: 1234, country: null, region: null,
+        latitude: null, longitude: null, classificationCodes: [] }] }]));
+    const value = tree!.root.findAllByType("Text").find(n => n.props.children === "1,234 m")!;
+    expect(value).toBeDefined();
+    expect(value.props.style.some((s: any) => s?.fontSize === 16)).toBe(true);
+  });
   it.each(["light", "dark"])("uses the existing dark navy brand in system %s without a sage override", async scheme => {
     f.scheme = scheme;
     let value: ReturnType<typeof useLegacyTheme> | undefined;

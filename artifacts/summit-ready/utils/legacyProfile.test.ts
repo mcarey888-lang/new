@@ -72,6 +72,27 @@ describe("honest real-profile lifetime and dated chart projection", () => {
     expect(legacyProfile([outing("edit")], [], now).stats.combinedM).toBe(100);
     expect(legacyProfile([outing("edit", { gain: { source: "manual", metres: 42 } })], [], now).monthly.at(-1)?.ascentM).toBe(42);
   });
+  it("keeps exact twelve-month/calendar boundaries across a year without dropping lifetime history", () => {
+    const dates = ["2025-09-30", "2025-10-01", "2025-12-31", "2026-01-01", "2026-09-30", "2026-10-01"];
+    const p = legacyProfile(dates.map((value, i) => outing(`boundary-${i}`, {
+      date: { precision: "day", value }, gain: { source: "manual", metres: 10 },
+    })), [], now);
+    expect(p.stats.combinedM).toBe(60);
+    expect(p.monthly.reduce((n, m) => n + m.ascentM, 0)).toBe(40);
+    expect(p.monthly[0].ascentM).toBe(10);
+    expect(p.monthly[2].ascentM).toBe(10);
+    expect(p.monthly[3].ascentM).toBe(10);
+    expect(p.monthly[11].ascentM).toBe(10);
+  });
+  it("preserves source calendar days and leap-day/month-only precision without inventing dates", () => {
+    const p = legacyProfile([outing("leap", { date: { precision: "day", value: "2024-02-29" } }),
+      outing("month", { date: { precision: "month", value: "2024-02" } }),
+      outing("year", { date: { precision: "year", value: "2024" } })], [],
+      new Date(2024, 2, 1));
+    expect(p.stats.combinedM).toBe(300);
+    expect(p.monthly[10].ascentM).toBe(200);
+    expect(p.monthly[11].ascentM).toBe(0);
+  });
 });
 describe("separate completed app expedition metric", () => {
   it("counts only complete library identities, not active/saved/repeated rows", () => {
