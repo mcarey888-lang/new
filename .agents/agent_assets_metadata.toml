@@ -1950,3 +1950,17 @@ mtime_ms = 1796575316011
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/201164e4-8fc6-47e9-ac7f-66b8ac5079f2/95e608bf-41d8-4be2-beae-6d0f038ee690"
 storage_version_token = "1796575344166699"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "i-sJ3BfUqSuaSypBFWqZb"
+uri = "file://generated-artifacts/mountain-legacy/SummitReady-dbdad155-PRIVATE-MOUNTAIN-LEGACY-COMPLETION-REVIEW.zip"
+type = "unspecified"
+title = "Mountain Legacy — private completion review"
+description = "Exact dbdad155 candidate, unified diff, before/after files, 91 hashed payloads, test receipts, additive development SQL and remaining phone checks. Not a store build."
+logical_id = "034fac1f-ee3f-4e47-b640-8ed225f0b64f"
+content_hash = "sha256:4c283f917319c91666e2433581a5e8011e9c1baa1daf0563e6ea22b49c703079"
+size = 515491
+mtime_ms = 1796578717297
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/034fac1f-ee3f-4e47-b640-8ed225f0b64f/b10b47e0-8905-436b-9d0d-795a3b839650"
+storage_version_token = "1796578752818047"
+content_type = "application/octet-stream"
