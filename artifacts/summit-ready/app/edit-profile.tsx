@@ -84,6 +84,7 @@ export default function EditProfile(){
     <Text style={{color:BASECAMP.textMuted}}>Your name and photo are visible to members.</Text>
     <TextInput accessibilityLabel="Profile display name" placeholder="Display name" value={name} onChangeText={setName} maxLength={80}
       style={{minHeight:48,padding:14,color:BASECAMP.textStrong,borderWidth:1,borderColor:BASECAMP.panelBorder}}/>
+    <Text style={{color:BASECAMP.textMuted,fontSize:12}}>Only enter an email address here if you want other members to see it.</Text>
     <Text style={{color:BASECAMP.textStrong}}>Profile photo{requestedImage==="avatar"?" · selected":""}</Text>
     {avatar||user?.hasImage?<Image source={{uri:avatar?.uri??user!.imageUrl}} style={{width:100,height:100,borderRadius:50}}/>:null}
     {button("Change profile photo",()=>void pick("avatar"))}

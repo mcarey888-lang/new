@@ -10,6 +10,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { hillSessionSelection } from "./hillSessionPrescription";
 
 const ROOT = join(__dirname, "..");
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
@@ -146,10 +147,18 @@ describe("Training Session keeps its behaviour", () => {
   });
 
   it("calculates full hill repetitions without inflating the session's ascent target", () => {
-    expect(src).toMatch(/\? session\.targetElevation : hill\.elevation/);
-    expect(src).toMatch(/Math\.ceil\(sessionTarget \/ Math\.max\(1, hill\.elevation\)\)/);
-    expect(src).toMatch(/targetElevation: sessionTarget, description/);
-    expect(src).toMatch(/repeats: adjustedReps, totalElevation: adjustedReps \* hill\.elevation/);
+    expect(src).toContain("const selection = hillSessionSelection(session, hill)");
+    expect(src).toContain("selection.updates");
+    expect(src).toContain("selection.hill");
+    const selection = hillSessionSelection(
+      { targetElevation: 500, type: "hill", label: "Hill session" } as any,
+      { name: "Synthetic hill", elevation: 180 } as any,
+    );
+    expect(selection.updates.targetElevation).toBe(500);
+    expect(selection.hill.repeats).toBe(3);
+    expect(selection.hill.totalElevation).toBe(540);
+    expect(selection.updates.description).toContain("500m");
+    expect(selection.updates.description).toContain("540m");
   });
 
   it("keeps every route out of the screen", () => {

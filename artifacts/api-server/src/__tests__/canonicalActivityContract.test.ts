@@ -107,7 +107,13 @@ describe("canonical activity Phase 0 contract", () => {
     expect(userRouteSource).toMatch(/deleteAccountHandler/);
     const deletionSource = readFileSync(new URL("../services/accountDeletion.ts", import.meta.url), "utf8");
     expect(deletionSource).toContain('["canonical_activities", ["owner_user_id"]]');
-    expect(deletionSource).toContain("WHERE user_id=${owner} OR canonical_activity_id IN");
+    // Optional legacy columns are inventoried before building the same owner OR
+    // lineage predicate. Keep both privacy boundaries, not one old SQL layout.
+    expect(deletionSource).toContain("gpsPredicates.push(sql`user_id=${owner}`)");
+    expect(deletionSource).toMatch(/gpsPredicates\.push\(sql`canonical_activity_id IN\s*\(SELECT id FROM canonical_activities WHERE owner_user_id=\$\{owner\}\)`\)/);
+    expect(deletionSource).toContain("WHERE ${sql.join(gpsPredicates, sql` OR `)}");
+    expect(deletionSource.indexOf("DELETE FROM tracked_hill_sessions"))
+      .toBeLessThan(deletionSource.indexOf("for (const [table, candidates] of OWNER_DELETIONS)"));
   });
 });
 

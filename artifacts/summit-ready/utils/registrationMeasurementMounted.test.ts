@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const f = vi.hoisted(() => ({
   platform: "android", saved: { analytics: false } as any, draft: null as any,
   save: vi.fn(async (_allowed: boolean) => {}), choose: vi.fn(), clear: vi.fn(),
+  trial: null as null | { revoke: ReturnType<typeof vi.fn> },
 }));
+vi.mock("../components/ControlledTrialControls", () => ({ ControlledTrialControls: () => null }));
+vi.mock("../lib/controlledTrialRuntime", () => ({ existingControlledTrial: () => f.trial }));
 vi.mock("react-native", () => ({
   View: "View", Text: "Text", Pressable: "Pressable", Switch: "Switch",
   Platform: { get OS() { return f.platform; } }, StyleSheet: { create: (x: unknown) => x },
@@ -29,6 +32,7 @@ const toggle = async (label: string, value: boolean) => act(async () => {
 beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks(); f.saved = { analytics: false }; f.draft = null; f.platform = "android";
+  f.trial = null;
   f.save.mockReset().mockResolvedValue(undefined);
   vi.stubGlobal("fetch", vi.fn(() => { throw new Error("No events"); }));
 });
@@ -60,6 +64,15 @@ describe("mounted optional registration choice: synthetic native UI and storage"
     await press("registration-measurement-save");
     expect(f.save).toHaveBeenCalledExactlyOnceWith(true);
     expect(f.choose).toHaveBeenCalledExactlyOnceWith(false, false);
+  });
+  it("revokes an existing controlled trial when a draft partner choice is edited", async () => {
+    const revoke = vi.fn(async () => {});
+    f.trial = { revoke };
+    await mount(); await press("registration-measurement-expand");
+    await toggle("Allow ChatGPT measurement before registration", true);
+    expect(f.clear).toHaveBeenCalled();
+    expect(revoke).toHaveBeenCalledExactlyOnceWith("registration_choice_edited");
+    expect(f.choose).not.toHaveBeenCalled();
   });
   it("decline has equal button treatment and explicitly narrows every purpose", async () => {
     f.saved = { analytics: true };

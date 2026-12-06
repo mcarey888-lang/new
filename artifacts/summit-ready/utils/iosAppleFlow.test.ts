@@ -424,9 +424,18 @@ describe("Apple fixes remain preserved outside explicitly authorized measurement
     for (const file of ["eas.json", "package.json", "react-native.config.js"]) {
       // Preserve the current reviewed build102 configuration, including its
       // later internal-only selectors; do not demand the older iOS repair's EAS.
-      expect(readFileSync(join(app, file), "utf8")).toBe(execFileSync("git", [
+      const current = readFileSync(join(app, file), "utf8");
+      const preserved = execFileSync("git", [
         "show", `b08bc4c3fcd0f80faf7d427225c94dc47f21c3ce:artifacts/summit-ready/${file}`,
-      ], { encoding: "utf8" }));
+      ], { encoding: "utf8" });
+      if (file === "package.json") {
+        const actual = JSON.parse(current);
+        // The approved Legacy workspace library is JS-only. Continue asserting
+        // exact equality for every pre-existing dependency/native setting.
+        expect(actual.devDependencies["@workspace/mountain-legacy"]).toBe("workspace:*");
+        delete actual.devDependencies["@workspace/mountain-legacy"];
+        expect(actual).toEqual(JSON.parse(preserved));
+      } else expect(current).toBe(preserved);
     }
     expect(execFileSync("git", ["rev-parse", "review/android-native-68d2fc00"], { encoding: "utf8" }).trim())
       .toBe("de508f6a051494dacb7a55cf89426bbb2c285bce");

@@ -83,6 +83,40 @@ async function mount() { await act(async () => { tree = create(<Harness />); });
 const stored = (owner = "alice") => JSON.parse(f.storage.get(legacyStorageKey(owner))!);
 
 describe("409 conflict orchestration", () => {
+  it("retains an offline outing across unmount/relaunch and retries the same identity once", async () => {
+    f.offline = true; f.getFails = true;
+    await mount();
+    await act(async () => { await current.save({ ...base, notes: "offline before relaunch" }); }); await settle();
+    expect(stored().pending).toEqual(["o1"]);
+    await act(async () => tree!.unmount()); tree = undefined;
+    // New mounted client, same durable bytes; no in-memory hook state survives.
+    f.offline = false; f.getFails = false;
+    await mount();
+    expect(stored().pending).toEqual([]);
+    expect(f.remote.get("alice")).toEqual([expect.objectContaining({ id: "o1", notes: "offline before relaunch" })]);
+    const delivered = f.handoffs.length;
+    await act(async () => { await current.refresh(); }); await settle();
+    expect(f.handoffs).toHaveLength(delivered);
+    expect(stored().outings).toHaveLength(1);
+  });
+  it("persists an explicit keep-mine decision offline and archives both versions through relaunch", async () => {
+    f.remote.set("alice", [{ ...base, revision: 2, notes: "server version" }]);
+    f.storage.set(legacyStorageKey("alice"), JSON.stringify({ version: 1,
+      outings: [{ ...base, revision: 2, notes: "pending local version" }], acknowledged: { o1: 1 }, pending: ["o1"] }));
+    f.conflict = true; await mount();
+    f.offline = true;
+    await act(async () => { await current.resolveConflict("o1", "local"); }); await settle();
+    expect(stored().pending).toContain("o1");
+    expect(stored().resolutions).toHaveLength(1);
+    await act(async () => tree!.unmount()); tree = undefined;
+    f.offline = false; f.conflict = false;
+    await mount();
+    expect(stored().pending).toEqual([]);
+    expect(f.remote.get("alice")?.find(o => o.id === "o1")?.notes).toBe("pending local version");
+    const archive = JSON.stringify(stored().resolutions);
+    expect(archive).toContain("server version");
+    expect(archive).toContain("pending local version");
+  });
   it("fetches server history on 409, exposes the conflict and keeps pending work", async () => {
     f.remote.set("alice", [{ ...base, revision: 2, notes: "edited elsewhere" }]);
     f.storage.set(legacyStorageKey("alice"), JSON.stringify({ version: 1, outings: [{ ...base, revision: 2, notes: "mine" }], acknowledged: { o1: 1 }, pending: ["o1"] }));

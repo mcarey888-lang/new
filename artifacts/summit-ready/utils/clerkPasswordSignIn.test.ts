@@ -21,6 +21,7 @@ function handler(name: "handleSignIn" | "handleVerify", context: object) {
 function fixture(nextStatus = "complete") {
   const signIn = {
     status: "needs_identifier",
+    createdSessionId: "synthetic-session",
     password: vi.fn(async (_input: unknown) => {
       signIn.status = nextStatus;
       return { error: null as unknown };
@@ -41,6 +42,12 @@ function fixture(nextStatus = "complete") {
     authUnavailableMessage: () => "Authentication is still loading.",
     withTimeout: (promise: Promise<unknown>) => promise,
     setLoading: vi.fn(), setError: vi.fn(), setNeedsMFA: vi.fn(),
+    // The real handlers capture consent/account identity before finalize.
+    // Omitting this dependency throws before Clerk is called, unlike the app.
+    completeUsage: vi.fn(async () => {}),
+    prepareAuthenticationUsage: vi.fn(function (this: unknown) {
+      return async () => {};
+    }),
     logLogin: vi.fn(), finishAuthentication: vi.fn(),
   };
 }
@@ -65,8 +72,13 @@ describe("password sign-in continuation", () => {
 
   it("finishes an ordinary successful password sign-in", async () => {
     const ctx = fixture();
+    ctx.prepareAuthenticationUsage.mockReturnValueOnce(ctx.completeUsage);
     await handler("handleSignIn", ctx)();
     expect(ctx.signIn.finalize).toHaveBeenCalledOnce();
+    expect(ctx.prepareAuthenticationUsage).toHaveBeenCalledWith(ctx.signIn.createdSessionId);
+    expect(ctx.completeUsage).toHaveBeenCalledExactlyOnceWith("login", "email");
+    expect(ctx.prepareAuthenticationUsage.mock.invocationCallOrder[0])
+      .toBeLessThan(ctx.signIn.finalize.mock.invocationCallOrder[0]);
     expect(ctx.finishAuthentication).toHaveBeenCalledOnce();
     expect(ctx.signIn.mfa.sendEmailCode).not.toHaveBeenCalled();
   });
@@ -104,19 +116,23 @@ describe("password sign-in continuation", () => {
 
   it("does not continue when finalization fails", async () => {
     const ctx = fixture();
+    ctx.prepareAuthenticationUsage.mockReturnValueOnce(ctx.completeUsage);
     ctx.signIn.finalize.mockResolvedValueOnce({ error: { message: "Session could not be activated." } });
     await handler("handleSignIn", ctx)();
     expect(ctx.setError).toHaveBeenCalledWith("Session could not be activated.");
     expect(ctx.finishAuthentication).not.toHaveBeenCalled();
+    expect(ctx.completeUsage).not.toHaveBeenCalled();
   });
 
   it("finalizes only after a new-device verification code succeeds", async () => {
     const ctx = fixture("needs_client_trust");
+    ctx.prepareAuthenticationUsage.mockReturnValueOnce(ctx.completeUsage);
     await handler("handleSignIn", ctx)();
     expect(ctx.finishAuthentication).not.toHaveBeenCalled();
     await handler("handleVerify", ctx)();
     expect(ctx.signIn.mfa.verifyEmailCode).toHaveBeenCalledWith({ code: "424242" });
     expect(ctx.signIn.finalize).toHaveBeenCalledOnce();
+    expect(ctx.completeUsage).toHaveBeenCalledExactlyOnceWith("login", "email_mfa");
     expect(ctx.finishAuthentication).toHaveBeenCalledOnce();
   });
 

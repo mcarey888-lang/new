@@ -127,7 +127,8 @@ describe("Mountain Detail", () => {
     expect(body).toMatch(/SelectedRoute/);
     /* Selecting a route stays inline; separate explicit actions may launch the shared tracker/planner/library. */
     const pushes = body.match(/pathname: "\/[a-z-]+"/g) ?? [];
-    expect(pushes.every(p => /hike-tracking|route-planner|trails-saved/.test(p))).toBe(true);
+    expect(pushes.every(p => /hike-tracking|route-planner|trails-saved|mountain-legacy/.test(p))).toBe(true);
+    expect(body).toMatch(/pathname: "\/mountain-legacy"[\s\S]*?summitId: canonicalMountainId/);
     expect(body).not.toMatch(/route-detail/);
   });
 

@@ -15,11 +15,16 @@ describe("inert Android-only installation/configuration preparation", () => {
     const app = JSON.parse(readFileSync(new URL("../app.json", import.meta.url), "utf8"));
     const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
     const originalApp = clone(app), originalPkg = clone(pkg);
-    const plan = configurationPlan(pkg, app);
+    // The reviewed overlay is already registered in today's source. The
+    // unapplied preparation tool must reject applying it twice.
+    expect(() => configurationPlan(pkg, app)).toThrow("Review existing AppsFlyer plugin configuration");
+    const fresh = clone(app);
+    fresh.expo.plugins = fresh.expo.plugins.filter((entry: unknown) => entry !== "./plugins/withAppsFlyerAndroid.js");
+    const plan = configurationPlan(pkg, fresh);
     expect(app).toEqual(originalApp); expect(pkg).toEqual(originalPkg);
     expect(plan.afterApp.expo.ios).toEqual(app.expo.ios);
     expect(plan.afterApp.expo.android).toEqual(app.expo.android);
-    expect(plan.afterApp.expo.plugins.slice(1)).toEqual(app.expo.plugins);
+    expect(plan.afterApp.expo.plugins.slice(1)).toEqual(fresh.expo.plugins);
     expect(plan.afterApp.expo.plugins[0]).toBe("./plugins/withAppsFlyerAndroid.js");
     const context: any = { module: { exports: {} } };
     // Execute only the tiny generated CJS settings, not a native module.
@@ -38,7 +43,13 @@ describe("inert Android-only installation/configuration preparation", () => {
     expect(attrs["tools:replace"]).toContain("android:theme");
     const permissions = output.manifest["uses-permission"];
     expect(permissions.find((p: any) => p.$["android:name"] === "android.permission.ACCESS_FINE_LOCATION")).toBeDefined();
-    expect(permissions.filter((p: any) => p.$["tools:node"] === "remove")).toHaveLength(3);
+    expect(permissions.filter((p: any) => p.$["tools:node"] === "remove")
+      .map((p: any) => p.$["android:name"]).sort()).toEqual([
+      "android.permission.ACCESS_ADSERVICES_AD_ID",
+      "android.permission.ACCESS_ADSERVICES_ATTRIBUTION",
+      "com.google.android.gms.permission.AD_ID",
+      "com.samsung.android.mapsagent.permission.READ_APP_INFO",
+    ]);
     const gradle = plugin.applyGradleProperties([{ type: "property", key: "appsflyer.enable_purchase_connector", value: "true" },
       { type: "property", key: "other", value: "kept" }]);
     expect(gradle).toEqual([{ type: "property", key: "other", value: "kept" },

@@ -179,7 +179,8 @@ describe("the offline-first architecture is intact", () => {
     expect(TRACK_CODE).toMatch(/if \(canonicalRouteIntent\) return;[\s\S]*?\/tracked-routes\/\$\{encodeURIComponent\(routeId\)\}/);
     expect(TRACK_CODE).toMatch(/communityOwner/);
     expect(TRACK_CODE).toMatch(/if \(canonicalRouteIntent\) return;[\s\S]*?tracked-routes\/nearby/);
-    expect(TRACK_CODE).toMatch(/\{!canonicalRouteIntent \? \([\s\S]*?Pick a nearby route/);
+    // Local/offline mode adds stricter exclusions, not a canonical-intent bypass.
+    expect(TRACK_CODE).toMatch(/\{!canonicalRouteIntent && !localRecording && !isOffline \? \([\s\S]*?Pick a nearby route/);
     expect(TRACK_CODE).toMatch(/visible=\{nearbyPickerOpen && !canonicalRouteIntent\}/);
     expect(TRACK_CODE).toMatch(/if \(canonicalRouteIntent\) return;[\s\S]*?const rid = params\.referenceRouteId/);
     // Recorded GPS belongs in the private library; recording must not silently

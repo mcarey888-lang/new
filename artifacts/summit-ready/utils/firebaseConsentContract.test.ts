@@ -1,4 +1,5 @@
-vi.mock("expo-router", () => ({ useFocusEffect: vi.fn() }));
+vi.mock("expo-router", () => ({ useFocusEffect: (callback: () => () => void) => { wire.focus = callback; } }));
+vi.mock("react", () => ({ useCallback: (callback: unknown) => callback }));
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
@@ -8,12 +9,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const wire = vi.hoisted(() => ({
   store: new Map<string, string>(), sent: [] as Record<string, unknown>[],
+  focus: null as null | (() => () => void),
+  state: null as null | ((state: string) => void),
   sdk: { setAnalyticsCollectionEnabled: vi.fn(async (_value: boolean) => {}),
     setConsent: vi.fn(async (_value: unknown) => {}), resetAnalyticsData: vi.fn(async () => {}),
     logEvent: vi.fn(async (_name: string, _params: unknown) => {}),
     logScreenView: vi.fn(async (_params: unknown) => {}) },
 }));
-vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
+vi.mock("react-native", () => ({ Platform: { OS: "android" }, AppState: {
+  currentState: "active",
+  addEventListener: (_event: string, callback: (state: string) => void) => {
+    wire.state = callback; return { remove: vi.fn() };
+  },
+} }));
 vi.mock("expo-constants", () => ({ default: { executionEnvironment: "standalone", appOwnership: null } }));
 vi.mock("expo-crypto", () => ({ randomUUID: () => "synthetic-generation" }));
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: {
@@ -56,6 +64,7 @@ function installedSDKSetConsent() {
 }
 beforeEach(() => {
   vi.resetModules(); vi.clearAllMocks(); wire.store.clear(); wire.sent = [];
+  wire.focus = null; wire.state = null;
   wire.sdk.setConsent.mockImplementation(installedSDKSetConsent());
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("No external traffic is permitted"); }));
 });
@@ -129,35 +138,51 @@ describe("Firebase25.1.0 actual JS consent method and source-derived Android bri
   it.each([
     ["subscription.tsx", "membership_options_viewed"],
     ["paywall.tsx", "paywall_viewed"],
-  ])("executes the actual %s mount event only on a new post-consent visit", async (screen, eventName) => {
+  ])("executes the actual %s event only on a new post-consent visit", async (screen, eventName) => {
     const file = ts.createSourceFile(screen, readFileSync(join(app, "app", screen), "utf8"),
       ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     let callback = "";
+    let focusCall = "";
     function visit(node: ts.Node) {
       if (ts.isCallExpression(node) && node.expression.getText(file) === "useEffect" &&
           node.arguments[0]?.getText(file).includes(`logAnalyticsEvent("${eventName}"`))
         callback = node.arguments[0].getText(file);
+      if (ts.isCallExpression(node) && node.expression.getText(file) === "useUsageVisit" &&
+          ts.isStringLiteral(node.arguments[0]) && node.arguments[0].text === eventName)
+        focusCall = node.getText(file);
       ts.forEachChild(node, visit);
     }
-    visit(file); expect(callback).not.toBe("");
+    visit(file); expect(callback || focusCall).not.toBe("");
     const privacy = await import("../lib/privacy"); await privacy.privacyReady;
     const analytics = await import("../lib/analytics");
     const calls: Promise<void>[] = [];
-    const compiled = ts.transpileModule(`const visit = ${callback}; visit`, {
+    const compiled = ts.transpileModule(focusCall
+      ? `${focusCall};` : `const visit = ${callback}; visit`, {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None },
     }).outputText;
-    const mounted = runInNewContext(compiled, { tier: "pro", trigger: "synthetic",
+    const actualVisit = runInNewContext(compiled, { tier: "pro", trigger: "synthetic",
+      useUsageVisit: analytics.useUsageVisit,
       logAnalyticsEvent: (...args: Parameters<typeof analytics.logAnalyticsEvent>) => {
         const pending = analytics.logAnalyticsEvent(...args); calls.push(pending); return pending;
       } });
-    mounted(); await Promise.all(calls); calls.length = 0;
+    // Execute the real focus hook, not a rewritten approximation of its event.
+    let cleanup: (() => void) | undefined;
+    const mounted = focusCall ? () => { cleanup?.(); cleanup = wire.focus!(); } : actualVisit;
+    mounted(); await Promise.all(calls); await new Promise(resolve => setTimeout(resolve, 0)); calls.length = 0;
     expect(wire.sdk.logEvent).not.toHaveBeenCalled();
     await privacy.saveUsagePrivacyChoice(true);
     expect(wire.sdk.logEvent).not.toHaveBeenCalled(); // No retroactive replay.
     mounted(); await Promise.all(calls);
-    expect(wire.sdk.logEvent).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(wire.sdk.logEvent).toHaveBeenCalledTimes(1));
     expect(wire.sdk.logEvent.mock.calls[0][0]).toBe(eventName);
     expect(nativeConsentRead(wire.sent.at(-1)!).analytics_storage).toBe(true);
+    if (focusCall) {
+      wire.state!("background"); expect(wire.sdk.logEvent).toHaveBeenCalledTimes(1);
+      wire.state!("active");
+      await vi.waitFor(() => expect(wire.sdk.logEvent).toHaveBeenCalledTimes(2));
+      wire.state!("active"); expect(wire.sdk.logEvent).toHaveBeenCalledTimes(2);
+      cleanup?.();
+    }
     expect(fetch).not.toHaveBeenCalled();
   });
 });

@@ -2,6 +2,9 @@ import React from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const f = vi.hoisted(() => ({ platform: "android" }));
+// Isolate the unrelated enrollment UI/native device adapter. Its real behavior
+// has its own controlled-trial tests; this suite exercises the actual panel.
+vi.mock("../components/ControlledTrialControls", () => ({ ControlledTrialControls: () => null }));
 vi.mock("react-native", () => ({ View: "View", Text: "Text", Pressable: "Pressable",
   StyleSheet: { create: (value: unknown) => value }, Platform: { get OS() { return f.platform; } } }));
 vi.mock("expo-application", () => ({ nativeApplicationVersion: "synthetic-version", nativeBuildVersion: "synthetic-build" }));

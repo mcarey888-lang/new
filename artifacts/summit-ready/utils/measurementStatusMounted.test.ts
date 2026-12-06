@@ -2,8 +2,9 @@ import React, { act } from "react";
 import { create } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
 const f = vi.hoisted(() => ({ installed: true, native: vi.fn() }));
+vi.mock("../components/ControlledTrialControls", () => ({ ControlledTrialControls: () => null }));
 vi.mock("react-native", () => ({ View: "View", Text: "Text", Pressable: "Pressable",
-  StyleSheet: { create: (x: unknown) => x } }));
+  Platform: { OS: "android" }, StyleSheet: { create: (x: unknown) => x } }));
 vi.mock("expo-application", () => ({ nativeApplicationVersion: "9.9.9-synthetic", nativeBuildVersion: "99001" }));
 vi.mock("expo-constants", () => ({ default: { expoConfig: { version: "0.0.0-preview" } } }));
 vi.mock("@/constants/theme", () => ({ T: { text: "text", textMuted: "muted", border: "border" } }));

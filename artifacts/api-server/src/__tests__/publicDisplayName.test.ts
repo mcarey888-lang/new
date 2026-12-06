@@ -17,12 +17,18 @@ describe("server public identity boundary", () => {
     } })).toBe("chosen@example.test");
   });
   it("guards both member stories and shared hike authors at the API serialization boundary", () => {
-    for (const path of ["../routes/community.ts", "../routes/activity-community.ts"]) {
+    // Stories share an author resolver; hike authors still resolve in-route.
+    const stories = readFileSync(new URL("../routes/community.ts", import.meta.url), "utf8");
+    expect(stories).toContain('import { getAuthor } from "../services/communityAuthors"');
+    expect(stories).toContain("authorName: author.name");
+    expect(stories).toContain("resolveUniqueCommunityAuthors(posts.map((post) => post.ownerUserId), getAuthor)");
+    for (const path of ["../services/communityAuthors.ts", "../routes/activity-community.ts"]) {
       const source = readFileSync(new URL(path, import.meta.url), "utf8");
       expect(source).toContain("publicDisplayName(user)");
       expect(source).not.toContain("|| user.username");
       expect(source).not.toContain("emailAddress");
     }
+    expect(stories).not.toContain("emailAddress");
   });
   it("keeps the standalone native and server implementations identical", () => {
     // Separate runtime roots avoid pulling native dependencies into the server or vice versa.
