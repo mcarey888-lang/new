@@ -1908,3 +1908,17 @@ mtime_ms = 1796465546007
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/d9cb8943-333a-468a-b3c3-92e00f10e4c5/6fab0630-ba89-4d13-86b8-b6bbe610daa9"
 storage_version_token = "1796479060431821"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "toD03IfUnYcmuCsojMJBI"
+uri = "file://generated-artifacts/first-party-funnel/SummitReady-c45d328f-PRIVATE-FIRST-PARTY-FUNNEL-REVIEW.zip"
+type = "unspecified"
+title = "Private first-party funnel review — c45d328f"
+description = "Exact before/after source and diffs, preserved-editor comparison, 79 hashed payloads, 215 passing focused tests and aggregate-only provider capability receipts. No native build or publication."
+logical_id = "0f3af5ee-98c3-4a52-b469-bffe0bc3419b"
+content_hash = "sha256:51a7e617d4ca0d6a64dd3eb177be9b9b460448c0312906420bfeaaeadb5e9629"
+size = 374730
+mtime_ms = 1796557669270
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/0f3af5ee-98c3-4a52-b469-bffe0bc3419b/d03c422b-5cd3-4bd9-9bb6-017ed668fbec"
+storage_version_token = "1796557740485941"
+content_type = "application/octet-stream"
