@@ -2146,3 +2146,73 @@ mtime_ms = 1796673210682
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/8cd4be7d-2044-4723-a470-02d2f0e5844d/c9ad553d-096a-4b44-8f23-b71d604ec4b7"
 storage_version_token = "1796673258072588"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "nZS0h6jhkFVAfAnSMhsNp"
+uri = "file://generated-artifacts/preauth-summits/SummitReady-Preaccount-Journey-Review.html"
+type = "html"
+title = "SummitReady — select summits before signup"
+description = "Current live development link, actual 390px/360px browser evidence, and clearly stated native/signed-in acceptance limits."
+logical_id = "9d196523-2aef-4d9b-9c64-aa8d4208c16b"
+content_hash = "sha256:ccf4a3e6a60a26d2e8a6f96f2f5a528599e00008b67bfaecf31e5f400dec757a"
+size = 499752
+mtime_ms = 1796677422607
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/9d196523-2aef-4d9b-9c64-aa8d4208c16b/d85ae14d-52cf-4fad-a54a-d0ee653cba92"
+storage_version_token = "1796677444437497"
+content_type = "text/html"
+
+[[outputs]]
+id = "Z-pFAt5OUfbAavbn1TRHX"
+uri = "file://generated-artifacts/preauth-summits/SummitReady-Preaccount-500946ed-Private-Review.zip"
+type = "unspecified"
+title = "Private summit-entry review — 500946ed"
+description = "Exact 24-file candidate delta/source, 45 verified manifest payloads, test receipts, actual screenshots and device checklist. No build or deployment."
+logical_id = "1793cf7e-efab-4153-8b05-4071a44bc858"
+content_hash = "sha256:c975263b3489c4f4396119c3c2701687356f63312437574b39f6fed4dd862001"
+size = 992571
+mtime_ms = 1796677422849
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/1793cf7e-efab-4153-8b05-4071a44bc858/459053ef-4bb3-4234-a8f6-948715f783af"
+storage_version_token = "1796677445068254"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "5cor7FNwwye-MDz-QDNae"
+uri = "file://generated-artifacts/onboarding-polish/SummitReady-Polished-Journey-Review.html"
+type = "html"
+title = "Updated onboarding review — plan clarity"
+description = "Same interactive development journey, now with purpose-specific signup and actual mobile browser screenshots."
+logical_id = "4d30b460-9ed6-4db8-8de5-cc4fb0c79120"
+content_hash = "sha256:d7b70f9ae6cdc6a09227b4981969434da5fba27a000838ea37f1c625dcf33851"
+size = 542770
+mtime_ms = 1796678999964
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/4d30b460-9ed6-4db8-8de5-cc4fb0c79120/2b535531-c153-43b2-b22e-73dac83beb69"
+storage_version_token = "1796679025166835"
+content_type = "text/html"
+
+[[outputs]]
+id = "rCNrKXMyfzIqHra-3T5LS"
+uri = "file://generated-artifacts/onboarding-polish/SummitReady-Onboarding-Polish-4bee44f2-Review.zip"
+type = "unspecified"
+title = "Onboarding polish review — 4bee44f2"
+description = "Exact 11-file delta/source, 27 verified manifest payloads, test receipts and browser evidence. Development only."
+logical_id = "815bb9e2-e25b-42d9-a8ee-71565427903d"
+content_hash = "sha256:108e31ea6235a260fe6336fc0a1b44f8ff118c78daab7af8b987294c86f1dcaa"
+size = 602898
+mtime_ms = 1796678540913
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/815bb9e2-e25b-42d9-a8ee-71565427903d/518f0dab-f150-4ad8-952d-946c0cc2811e"
+storage_version_token = "1796678566020801"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "0wuEV91v4GgXjwrcGfB5I"
+uri = "file://generated-artifacts/onboarding-polish/SummitReady-Purpose-Pricing-ef1f69d4-Review.zip"
+type = "unspecified"
+title = "Small pricing-clarity delta — ef1f69d4"
+description = "Exact source delta, full 2,682-check receipt and anonymous browser verification. No build or publication."
+logical_id = "f54de264-0092-4fdb-a5f8-0072a96499e8"
+content_hash = "sha256:b86ce9e40a381a3e232d7fe6f494e1d19548daa5ca2329507cbd19f3e238a2e9"
+size = 640796
+mtime_ms = 1796678998152
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/f54de264-0092-4fdb-a5f8-0072a96499e8/7a5575a4-71d5-4776-946a-37a01776ac98"
+storage_version_token = "1796679025963793"
+content_type = "application/octet-stream"
