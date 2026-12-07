@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { T } from "@/constants/theme";
 import { withTimeout } from "@/utils/withTimeout";
 import { usePaywallAuthReturn } from "@/utils/paywallAuthReturn";
+import { PendingSummitNotice } from "@/components/legacy/PendingSummitNotice";
 import { prepareAuthenticationUsage, useScreenView } from "@/lib/analytics";
 import { completedSSOOutcome } from "@/utils/socialAuthOutcome";
 import { prepareRegistrationMeasurement } from "@/lib/registrationMeasurement";
@@ -387,7 +388,8 @@ export default function SignInScreen() {
           </View>
 
           <Text style={s.title}>Welcome back</Text>
-          <Text style={s.subtitle}>Sign in to continue your training</Text>
+          <Text style={s.subtitle}>Sign in to your mountains and saved adventures</Text>
+          <PendingSummitNotice />
           <RegistrationMeasurementChoices busy={loading || googleLoading || appleLoading} />
 
           {Platform.OS === "ios" && (

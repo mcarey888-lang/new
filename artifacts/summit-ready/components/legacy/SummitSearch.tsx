@@ -55,7 +55,7 @@ export function SummitSearch({
     <View style={{ gap: SP.md }} testID={testID}>
       <Field label="Find a summit" value={text} onChangeText={setText} placeholder="Name, e.g. Helvellyn"
         autoCorrect={false} returnKeyType="search" testID={`${testID}-input`} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: SP.sm }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator accessibilityLabel="Summit collections. Scroll horizontally for more collections." contentContainerStyle={{ gap: SP.sm, paddingBottom: 6 }}>
         {COLLECTIONS.map(c => (
           <Chip key={c.code} label={c.label} on={collection === c.code} testID={`${testID}-collection-${c.code}`}
             onPress={() => setCollection(v => v === c.code ? null : c.code)} />
@@ -79,7 +79,7 @@ export function SummitSearch({
         <Text style={s.helper} testID={`${testID}-empty`}>No summits found. Try another name or region.</Text>
       ) : (
         <View style={{ gap: 6 }}>
-          <Text style={s.count}>{peaks.length}{search.data?.truncated ? "+" : ""} summits{selected.length ? ` · ${selected.length} selected` : ""}</Text>
+          <Text style={s.count}>{peaks.length}{search.data?.truncated ? "+" : ""} {peaks.length === 1 && !search.data?.truncated ? "summit" : "summits"}{selected.length ? ` · ${selected.length} selected` : ""}</Text>
           {peaks.map(p => {
             const id = normalisePeakId(p.id);
             const on = selectedIds.has(id);
@@ -89,7 +89,7 @@ export function SummitSearch({
               <View key={id} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
               <Pressable onPress={() => { if (!disabled) onToggle(p); }} disabled={disabled} testID={`${testID}-peak-${id}`}
                 accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled }}
-                accessibilityLabel={`${p.name}${p.elevationM !== null ? `, ${Math.round(p.elevationM)} metres` : ""}${have ? ", already in your legacy" : ""}`}
+                accessibilityLabel={`${p.name}${p.region ? `, ${p.region}` : ""}${p.country ? `, ${p.country}` : ""}${p.elevationM !== null ? `, ${Math.round(p.elevationM)} metres` : ""}${have ? ", already in your legacy" : ""}`}
                 style={[s.row, on && s.rowOn, { flex: 1 }]}>
                 <MountainThumbnail name={p.name} imageUri={legacyMountainImageUri(p)} />
                 <View style={{ flex: 1, minWidth: 0 }}>

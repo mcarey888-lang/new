@@ -9,8 +9,8 @@ Keep each new onboarding workflow as a dedicated, clearly named prototype with i
 
 **How to apply:** Build future onboarding work in a dedicated prototype location, retain versioned directions during iteration, and only graduate a copy into the production app after approval.
 
-The owner's current review direction retains the existing six-page tour and app design; improve the free/paid explanation within those pages rather than replacing them with a shortened editorial flow.
+The owner's current review direction retains the existing app design and useful tour explanations, but makes the lessons optional rather than a prerequisite to choosing a purpose or trying past-summit selection.
 
-**Why:** The owner liked clearer free-entry wording but explicitly asked to keep the familiar design and full feature tour.
+**Why:** On 2026-12-07 the owner walked the signed-out journey and could not add a past summit. They explicitly requested a real searchable pre-account selection and earlier purpose choices, without losing familiar photography or explanations.
 
-**How to apply:** Preserve the earlier concept as a reference. On 2026-12-07 the owner explicitly authorized integrating signup/onboarding improvements into the original app for development review, retaining its design and Mountain Legacy work. This is not approval to publish, create native builds, or submit to stores.
+**How to apply:** Preserve earlier concepts as references. Keep first-use discovery distinct from saving private history: no account needed to try canonical summit selection, but normal authentication and explicit owner-bound confirmation are required to save. The owner authorized integration into the original app for development review, not publication, native builds or store submission.

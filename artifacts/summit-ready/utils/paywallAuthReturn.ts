@@ -38,11 +38,13 @@ export function usePaywallAuthReturn() {
   const { returnTo: next, ...rest } = paywallParams;
   const authParams: Record<string, string> = isPaywall
     ? { returnTo: "paywall", ...rest, ...(next && { next }) }
-    : {};
+    : params.returnTo === "summit-selection" ? { returnTo: "summit-selection" } : {};
 
   function finishAuthentication(outcome?: "login" | "sign_up" | null) {
     if (isPaywall) {
       router.replace({ pathname: "/paywall", params: paywallParams });
+    } else if (params.returnTo === "summit-selection") {
+      router.replace("/add-summits?review=1");
     } else if (outcome === "sign_up") {
       // Only a completed NEW registration gets the optional personal-history
       // invitation. A restored session/returning login is never a signup.

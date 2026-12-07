@@ -45,12 +45,15 @@ describe("commerce data minimisation", () => {
 });
 describe("actual screen wiring (static, NOT native navigation evidence)", () => {
   const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
-  it("keeps optional equal-weight choices on welcome and never blocks continuation on them", () => {
+  it("uses one optional root privacy prompt, no duplicate intro choice and never blocks continuation", () => {
     const source = read("app/onboarding.tsx");
-    expect(source).toContain("Allow usage analytics");
-    expect(source).toContain("No thanks");
-    expect(source).toContain("await saveUsagePrivacyChoice(allowed)");
-    expect(source).toContain('visibleStep.current === "welcome"');
+    expect(source).not.toContain("Allow usage analytics");
+    expect(source).not.toContain("saveUsagePrivacyChoice");
+    expect(read("app/_layout.tsx")).toContain("<PrivacyChoices compact />");
+    const privacy = read("components/PrivacyChoices.tsx");
+    expect(privacy).toContain("Not now");
+    expect(privacy).toContain("Privacy choices");
+    expect(privacy).toContain("Optional analytics is off until you choose.");
     const finish = source.slice(source.indexOf('async function finish('), source.indexOf('function next('));
     expect(finish).not.toContain("privacy");
     expect(finish).not.toContain("savingUsage");

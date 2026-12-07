@@ -168,9 +168,9 @@ afterAll(async () => {
   await new Promise<void>(resolve => server.close(() => resolve()));
 });
 describe("Mountain Legacy authenticated development routes", () => {
-  it("denies anonymous history, writes, catalogue and preferences even in development", async () => {
+  it("denies anonymous private history, writes and preferences even in development", async () => {
     for (const [path, body] of [
-      ["", undefined], ["", { outings: [outing("anonymous")] }], ["/catalogue", undefined],
+      ["", undefined], ["", { outings: [outing("anonymous")] }],
       ["/leaderboard", { optIn: true, displayName: "Anonymous" }],
     ] as const) expect((await request(path, "", body)).status).toBe(401);
   });

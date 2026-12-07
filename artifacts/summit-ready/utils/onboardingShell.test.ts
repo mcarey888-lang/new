@@ -22,9 +22,9 @@ describe("the flow is six screens", () => {
   it("reveals the welcome artwork through the middle while preserving other steps", () => {
     const body = code(read("app/onboarding.tsx"));
     expect(body).toContain('colors={first');
-    expect(body).toContain('"rgba(5,9,11,0.08)"');
+    expect(body).toContain('"rgba(5,9,11,0.50)"');
     expect(body).toContain('locations={first ? [0, 0.52, 1] : [0, 0.46, 0.92]}');
-    expect(body).toContain('? ["rgba(5,9,11,0.62)", "rgba(5,9,11,0.08)", "rgba(5,9,11,0.72)"]');
+    expect(body).toContain('? ["rgba(5,9,11,0.85)", "rgba(5,9,11,0.50)", "rgba(5,9,11,0.72)"]');
     expect(body).toContain('"rgba(5,9,11,0.86)", BASECAMP.ink');
   });
   it("bounds the original background artwork instead of using its intrinsic width", () => {
@@ -162,10 +162,15 @@ describe("the subscription architecture is untouched", () => {
 });
 
 describe("the landing screen opens the flow", () => {
-  it("Get started goes to onboarding, Sign in still goes to auth", () => {
+  it("offers summit selection before auth, immediate purpose choices and ordinary sign-in", () => {
     const body = code(read("app/index.tsx"));
-    expect(body).toMatch(/router\.push\("\/onboarding" as any\)/);
+    expect(body).toContain('router.push("/add-summits" as any)');
+    expect(body).toContain('start: "intent"');
     expect(body).toMatch(/\(auth\)\/sign-in/);
+    const intro = code(read("app/onboarding.tsx"));
+    expect(intro).toContain('router.push("/add-summits" as any)');
+    expect(intro).toContain("About these features");
+    expect(intro).not.toContain("saveUsagePrivacyChoice");
   });
 
   it("the route is registered", () => {

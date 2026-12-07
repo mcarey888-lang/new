@@ -205,7 +205,7 @@ export function Spinner() {
 }
 
 export const base = StyleSheet.create({
-  chip: { minHeight: 40, paddingHorizontal: 12, borderRadius: 18, flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1 },
+  chip: { minHeight: 44, paddingHorizontal: 12, borderRadius: 18, flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1 },
   chipText: { ...TYPE.smallBold },
   eyebrow: { ...TYPE.eyebrow },
   caption: { ...TYPE.caption, lineHeight: 16 },

@@ -17,6 +17,13 @@ describe("paywall sign-in return", () => {
     replace.mockReset();
     getParams.mockReset();
   });
+  it.each(["login", "sign_up", null, undefined] as const)("returns explicit summit selection through %s without auto-saving", outcome => {
+    getParams.mockReturnValue({ returnTo: "summit-selection" });
+    const auth = usePaywallAuthReturn();
+    expect(auth.authParams).toEqual({ returnTo: "summit-selection" });
+    auth.finishAuthentication(outcome);
+    expect(replace).toHaveBeenLastCalledWith("/add-summits?review=1");
+  });
   it("invites only a confirmed new account, never login/restoration/ambiguous auth", () => {
     getParams.mockReturnValue({});
     usePaywallAuthReturn().finishAuthentication("sign_up");

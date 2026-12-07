@@ -600,13 +600,18 @@ export function PrimaryProfileScreen({ screenName = "account", community: suppli
           </View>
         )}
 
-        {tab === "feed" && !showSettings && (
+        {tab === "feed" && !showSettings && (<>
+          <TouchableOpacity onPress={() => router.push("/add-summits" as never)}
+            testID="feed-add-summit" accessibilityRole="button" accessibilityLabel="Add a summit I've climbed"
+            style={{ minHeight: 44, justifyContent: "center", marginVertical: 4 }}>
+            <Text style={{ color: T.blue, fontFamily: "Inter_600SemiBold", fontSize: 14 }}>Add a summit I've climbed</Text>
+          </TouchableOpacity>
           <TouchableOpacity onPress={() => router.push("/mountain-legacy" as never)}
             testID="feed-mountain-legacy" accessibilityRole="button" accessibilityLabel="View Mountain Legacy"
             style={{ minHeight: 44, justifyContent: "center", marginVertical: 8 }}>
             <Text style={{ color: T.blue, fontFamily: "Inter_600SemiBold", fontSize: 14 }}>View Mountain Legacy →</Text>
           </TouchableOpacity>
-        )}
+        </>)}
         {tab === "feed" && !showSettings && (
           community ? (
             <View style={[styles.feedPaper, { paddingBottom: botPad }]} onLayout={event => { communityY.current = event.nativeEvent.layout.y; }}>
@@ -649,6 +654,11 @@ export function PrimaryProfileScreen({ screenName = "account", community: suppli
         )}
 
         {tab === "profile" && !showSettings && (<>
+          <TouchableOpacity onPress={() => router.push("/add-summits" as never)}
+            testID="profile-add-summit" accessibilityRole="button" accessibilityLabel="Add a summit I've climbed"
+            style={{ minHeight: 44, justifyContent: "center", marginVertical: 4 }}>
+            <Text style={{ color: T.blue, fontFamily: "Inter_600SemiBold", fontSize: 14 }}>Add a summit I've climbed</Text>
+          </TouchableOpacity>
         {/* One real-data entry, using the approved card composition. Bank credit
             and optional fictional samples remain separate, never additive. */}
         <Animated.View entering={FadeInDown.delay(30).duration(400)} style={{ marginBottom: 16 }}>

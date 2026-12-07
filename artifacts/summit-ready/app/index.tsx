@@ -1,11 +1,11 @@
 import { useAuth } from "@clerk/expo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Compass, MapPin, TrendingUp, Activity, Loader } from "lucide-react-native";
+import { Compass, Plus, MapPin, TrendingUp, Activity, Loader } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { Image, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeInUp } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "@/context/AppContext";
@@ -162,8 +162,9 @@ export default function LandingScreen() {
         <LinearGradient colors={["transparent", T.green + "08"]} style={styles.mountainGlow} />
       </View>
 
-      <View
-        style={[
+      <ScrollView
+        style={{ flex: 1, minHeight: 0 }}
+        contentContainerStyle={[
           styles.inner,
           {
             paddingTop: Platform.OS === "web" ? 60 : insets.top + 24,
@@ -192,10 +193,10 @@ export default function LandingScreen() {
               straight to the existing auth flow. */}
           <TouchableOpacity
             style={styles.ctaBtn}
-            onPress={() => router.push("/onboarding" as any)}
+            onPress={() => router.push("/add-summits" as any)}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Get started"
+            accessibilityLabel="Add a summit I've climbed. Free, no account needed to choose."
           >
             <LinearGradient
               colors={[BASECAMP.accent, "#15C486"]}
@@ -203,14 +204,27 @@ export default function LandingScreen() {
               end={{ x: 1, y: 1 }}
               style={styles.ctaBtnGrad}
             >
-              <Compass size={19} color={BASECAMP.accentInk} />
-              <Text style={styles.ctaBtnText}>Get started — it's free</Text>
+              <Plus size={19} color={BASECAMP.accentInk} />
+              <Text style={styles.ctaBtnText}>Add a summit I've climbed</Text>
             </LinearGradient>
           </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => router.push({ pathname: "/onboarding", params: { start: "intent" } } as any)}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Choose where to start"
+            style={styles.chooseBtn}
+          >
+            <Compass size={18} color={BASECAMP.accent} />
+            <Text style={styles.chooseBtnText}>Choose where to start</Text>
+          </TouchableOpacity>
+          <Text style={styles.signInLink}>Free. No dates, location or account needed to choose.</Text>
           <TouchableOpacity
             onPress={() => router.push("/(auth)/sign-in" as any)}
             activeOpacity={0.7}
             style={styles.signInBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Sign in"
           >
             <Text style={styles.signInBtnText}>Sign in</Text>
           </TouchableOpacity>
@@ -230,7 +244,7 @@ export default function LandingScreen() {
             );
           })}
         </Animated.View>
-      </View>
+      </ScrollView>
 
       {__DEV__ && (
         <DevToolsModal
@@ -245,7 +259,7 @@ export default function LandingScreen() {
 const styles = StyleSheet.create({
   mountainDeco: { position: "absolute", bottom: 0, left: 0, right: 0, height: 300, overflow: "hidden" },
   mountainGlow: { flex: 1 },
-  inner: { flex: 1, paddingHorizontal: 28, justifyContent: "space-evenly" },
+  inner: { flexGrow: 1, paddingHorizontal: 28, gap: 20, justifyContent: "space-evenly" },
   hero: { alignItems: "center", gap: 12 },
   logo: { width: 390, height: 156 },
   tagline: {
@@ -270,7 +284,12 @@ const styles = StyleSheet.create({
   },
   ctaBtnGrad: { height: 58, width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "center" },
   ctaBtnText: { fontSize: 17, fontFamily: "Inter_700Bold", color: BASECAMP.accentInk, marginLeft: 10, flexShrink: 0 },
-  signInLink: { fontSize: 13, fontFamily: "Inter_400Regular", color: T.textMuted },
+  chooseBtn: {
+    width: "100%", minHeight: 54, borderRadius: 9, borderWidth: 1, borderColor: BASECAMP.accentLine,
+    backgroundColor: BASECAMP.accentDim, flexDirection: "row", gap: 10, alignItems: "center", justifyContent: "center",
+  },
+  chooseBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: T.text },
+  signInLink: { fontSize: 13, fontFamily: "Inter_400Regular", color: T.textMuted, textAlign: "center" },
   signInBtn: {
     width: "100%", height: 50, borderRadius: 9, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)",
     backgroundColor: "rgba(255,255,255,0.05)", alignItems: "center", justifyContent: "center",

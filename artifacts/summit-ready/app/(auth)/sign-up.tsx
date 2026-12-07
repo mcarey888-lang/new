@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { T } from "@/constants/theme";
 import { withTimeout } from "@/utils/withTimeout";
 import { usePaywallAuthReturn } from "@/utils/paywallAuthReturn";
+import { PendingSummitNotice } from "@/components/legacy/PendingSummitNotice";
 import { logAnalyticsEvent, prepareAuthenticationUsage, useScreenView } from "@/lib/analytics";
 import { completedSSOOutcome } from "@/utils/socialAuthOutcome";
 import { prepareRegistrationMeasurement } from "@/lib/registrationMeasurement";
@@ -423,6 +424,7 @@ export default function SignUpScreen() {
 
           <Text style={s.title}>Create your account</Text>
           <Text style={s.subtitle}>One account for your mountains. Explore and record for free—no payment details required.</Text>
+          <PendingSummitNotice />
           <RegistrationMeasurementChoices busy={loading || googleLoading || appleLoading} />
 
           {Platform.OS === "ios" && (

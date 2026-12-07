@@ -25,25 +25,24 @@
  * This flow sells nothing and unlocks nothing. Pro is reached through the
  * existing paywall, with the existing subscription architecture untouched.
  */
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
-  Alert, AppState, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View,
+  Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View,
 } from "react-native";
 import { Image as ExpoImage } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeInDown, useReducedMotion } from "react-native-reanimated";
 import {
-  Check, ChevronLeft, ChevronRight, Compass, Flag, Mountain as MountainIcon,
+  Check, ChevronLeft, ChevronRight, Compass, Flag, Mountain as MountainIcon, Plus,
   Sparkles, Target, TrendingUp,
 } from "lucide-react-native";
 import { BASECAMP, HIT, SP, TYPE } from "@/constants/tokens";
 import { SREyebrow, SRPanel, SRSubPanel } from "@/components/ui";
 import { useApp } from "@/context/AppContext";
 import { logUsageMilestone, prepareUsageAction, useUsageVisit, useScreenView } from "@/lib/analytics";
-import { privacyLoaded, privacySnapshot, saveUsagePrivacyChoice, subscribePrivacy } from "@/lib/privacy";
 import {
   BANK_NOTE, BANK_POINTS, COACH_BOUNDARY, COACH_DISCLAIMER, COACH_POINTS,
   INTENT_FOOTNOTE, ONBOARDING_INTENTS, ONBOARDING_PATHS, ONBOARDING_STEPS,
@@ -66,41 +65,25 @@ export default function OnboardingScreen() {
   const { setShellMode } = useApp();
   const { isSignedIn } = useAuth();
 
-  const [index, setIndex] = useState(0);
+  const { start } = useLocalSearchParams<{ start?: string }>();
+  const INTENT_INDEX = ONBOARDING_STEPS.findIndex(s => s.id === "intent");
+  const PATHS_INDEX = ONBOARDING_STEPS.findIndex(s => s.id === "paths");
+  const [index, setIndex] = useState(start === "intent" ? INTENT_INDEX : 0);
   const [intent, setIntent] = useState<OnboardingIntent["id"] | null>(null);
-  const [, refreshPrivacy] = useState(0);
-  const [savingUsage, setSavingUsage] = useState(false);
-  const [usageError, setUsageError] = useState(false);
-  const savingUsageRef = useRef(false);
-  const visibleStep = useRef("welcome");
-  useEffect(() => subscribePrivacy(() => refreshPrivacy(n => n + 1)), []);
-
-  async function chooseUsage(allowed: boolean) {
-    if (savingUsageRef.current) return;
-    savingUsageRef.current = true;
-    setSavingUsage(true);
-    setUsageError(false);
-    const wasAllowed = privacySnapshot()?.analytics === true;
-    try {
-      await saveUsagePrivacyChoice(allowed);
-      // This screen is visible NOW after consent; never replay earlier steps.
-      if (allowed && !wasAllowed && AppState.currentState === "active" && visibleStep.current === "welcome")
-        void logUsageMilestone("onboarding_step_viewed", { step: "welcome" });
-    } catch { setUsageError(true); }
-    finally { savingUsageRef.current = false; setSavingUsage(false); }
-  }
 
   const step = ONBOARDING_STEPS[index];
-  visibleStep.current = step.id;
   const total = ONBOARDING_STEPS.length;
   const first = index === 0;
   const last = index === total - 1;
+  const atIntent = step.id === "intent";
+  const ctaLabel = atIntent ? "Continue" : first ? "Choose where to start" : (step.cta ?? "Next");
   const destination = useMemo(() => destinationFor(intent), [intent]);
   const finishing = useRef(false);
   useUsageVisit("onboarding_step_viewed", { step: step.id });
 
   function back() {
     if (first) { router.back(); return; }
+    if (atIntent || index === PATHS_INDEX) { setIndex(0); return; }
     setIndex(i => Math.max(0, i - 1));
   }
 
@@ -125,7 +108,8 @@ export default function OnboardingScreen() {
   }
 
   function next() {
-    if (last) { void finish("finish"); return; }
+    if (last || atIntent) { void finish("finish"); return; }
+    if (first) { setIndex(INTENT_INDEX); return; }
     setIndex(i => Math.min(total - 1, i + 1));
   }
 
@@ -143,7 +127,7 @@ export default function OnboardingScreen() {
         <Image source={HERO} style={styles.backdropImage} resizeMode="cover" accessible={false} />
         <LinearGradient
           colors={first
-            ? ["rgba(5,9,11,0.62)", "rgba(5,9,11,0.08)", "rgba(5,9,11,0.72)"]
+            ? ["rgba(5,9,11,0.85)", "rgba(5,9,11,0.50)", "rgba(5,9,11,0.72)"]
             : ["rgba(5,9,11,0.58)", "rgba(5,9,11,0.86)", BASECAMP.ink]}
           locations={first ? [0, 0.52, 1] : [0, 0.46, 0.92]}
           style={StyleSheet.absoluteFill}
@@ -163,31 +147,33 @@ export default function OnboardingScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={[styles.body, { paddingBottom: SP.xxl }]}
+        key={step.id}
+        style={{ flex: 1, minHeight: 0 }}
+        contentContainerStyle={[styles.body, { paddingBottom: SP.xxl + 80 }]}
         showsVerticalScrollIndicator={false}
       >
         <Section key={step.id} entering={reducedMotion ? undefined : FadeIn.duration(280)}>
           <Text style={styles.headline} accessibilityRole="header" maxFontSizeMultiplier={1.4}>
             {step.headline}
           </Text>
-          {step.lede ? <Text style={styles.lede}>{step.lede}</Text> : null}
-          {first ? <Text style={styles.footnote}>Explore, GPS recording and your personal mountain history are free. Create an account to save your progress—no payment details required.</Text> : null}
+          {step.lede ? <Text style={[styles.lede, first && { color: BASECAMP.textStrong }]}>{step.lede}</Text> : null}
+          {first ? <Text style={[styles.footnote, { color: BASECAMP.textStrong }]}>Explore, GPS recording and your personal mountain history are free. Create an account to save your progress—no payment details required.</Text> : null}
         </Section>
 
-        {first && privacyLoaded() && (!privacySnapshot() || usageError) ? (
-          <SRPanel radius={10} style={styles.pathCard}>
-            <Text style={styles.pathTitle}>Help improve SummitReady?</Text>
-            <Text style={styles.pathCopy}>Optional usage analytics shows which screens and actions are useful. No names, emails, routes, location, fitness or coaching content. This does not allow advertising measurement. Use the app normally either way; change your choice in Account settings.</Text>
-            <View style={{ flexDirection: "row", gap: SP.sm, marginTop: SP.sm }}>
-              <Pressable accessibilityRole="button" disabled={savingUsage} onPress={() => void chooseUsage(true)} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: BASECAMP.accent, borderRadius: 8 }}>
-                <Text style={styles.pathTitle}>Allow usage analytics</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" disabled={savingUsage} onPress={() => void chooseUsage(false)} style={{ flex: 1, padding: SP.md, borderWidth: 1, borderColor: BASECAMP.accent, borderRadius: 8 }}>
-                <Text style={styles.pathTitle}>No thanks</Text>
-              </Pressable>
-            </View>
-            {usageError ? <Text accessibilityRole="alert" style={styles.pathCopy}>Could not save. Analytics stays off. Try again or continue without tracking.</Text> : null}
-          </SRPanel>
+        {first ? (
+          <Section entering={enter(80)} style={styles.stack}>
+            <Pressable
+              onPress={() => router.push("/add-summits" as any)}
+              accessibilityRole="button"
+              accessibilityLabel="Add a summit I've climbed. Free, no dates, location or account needed to choose."
+              style={styles.summitBtn}
+              testID="onboarding-add-summit"
+            >
+              <Plus size={18} color={BASECAMP.text} />
+              <Text style={styles.summitText} numberOfLines={2}>Add a summit I've climbed</Text>
+            </Pressable>
+            <Text style={styles.footnote}>Free. No dates, location or account needed to choose.</Text>
+          </Section>
         ) : null}
 
         {step.id === "paths" ? (
@@ -304,6 +290,16 @@ export default function OnboardingScreen() {
               );
             })}
             <Text style={styles.footnote}>{INTENT_FOOTNOTE}</Text>
+            <Text style={styles.footnote}>Explore, recording and personal mountain history are free. {PAID_NOTE}</Text>
+            <Pressable
+              onPress={() => setIndex(PATHS_INDEX)}
+              accessibilityRole="button"
+              accessibilityLabel="About these features"
+              style={styles.skip}
+              testID="onboarding-about-features"
+            >
+              <Text style={styles.changeText}>About these features</Text>
+            </Pressable>
           </Section>
         ) : null}
 
@@ -367,11 +363,11 @@ export default function OnboardingScreen() {
           <Pressable
             onPress={next}
             accessibilityRole="button"
-            accessibilityLabel={step.cta ?? "Next"}
+            accessibilityLabel={ctaLabel}
             style={styles.nextBtn}
             testID="onboarding-next"
           >
-            <Text style={styles.nextText} numberOfLines={1}>{step.cta ?? "Next"}</Text>
+            <Text style={styles.nextText} numberOfLines={1}>{ctaLabel}</Text>
             <ChevronRight size={17} color={BASECAMP.accentInk} />
           </Pressable>
         </View>
@@ -389,7 +385,7 @@ export default function OnboardingScreen() {
               Sign in
             </Text>
           </Text>
-        ) : last ? null : (
+        ) : last || atIntent ? null : (
           <Pressable
             onPress={() => void finish("skip")}
             hitSlop={HIT.slop}
@@ -505,6 +501,7 @@ const styles = StyleSheet.create({
   changeText: { ...TYPE.smallBold, color: BASECAMP.accent },
 
   footer: {
+    flexShrink: 0,
     paddingHorizontal: BASECAMP.gutter, paddingTop: SP.md,
     borderTopWidth: 1, borderTopColor: BASECAMP.navBorder,
     backgroundColor: BASECAMP.navGlass,
@@ -530,6 +527,12 @@ const styles = StyleSheet.create({
   freeBody: { padding: 13, gap: 7 },
   freeText: { ...TYPE.small, fontSize: 12.5, lineHeight: 18, color: BASECAMP.textStrong },
   freeNote: { marginTop: 2, fontSize: 11.5, lineHeight: 16, fontFamily: "Inter_400Regular", color: BASECAMP.textDim },
+  summitBtn: {
+    minHeight: 52, borderRadius: 8, paddingHorizontal: SP.md,
+    flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
+    backgroundColor: BASECAMP.glass, borderWidth: 1, borderColor: BASECAMP.glassBorder,
+  },
+  summitText: { ...TYPE.bodyBold, fontSize: 16, color: BASECAMP.text, flexShrink: 1, textAlign: "center" },
   skip: { marginTop: SP.xs, minHeight: HIT.minTarget, alignItems: "center", justifyContent: "center" },
   skipText: { ...TYPE.smallBold, color: BASECAMP.textDim },
 });

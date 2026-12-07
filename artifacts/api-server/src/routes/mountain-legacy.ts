@@ -6,6 +6,7 @@ import { db, executeEngineReadOnlyQuery } from "@workspace/db";
 import { canonicalActivities, mountainLegacyOutings, mountainLegacyPreferences } from "@workspace/db/schema";
 import { legacyOutingSchema, legacyPeakSchema, leaderboardBounds, type LegacyPeak, type LegacyOuting } from "@workspace/mountain-legacy";
 import { requireAuth } from "../middlewares/requireAuth";
+import { legacyPrivacyGate } from "../middlewares/legacyPrivacy";
 import { checkLegacyRevision, gpsLegacyProjection, legacyBatchSchema, LegacyConflict, rankLegacyGps, type RankedGps } from "../services/mountainLegacy";
 import { loadOwnedLegacyHistory } from "../services/mountainLegacyHistory";
 import mediaRouter from "./mountain-legacy-media";
@@ -16,15 +17,7 @@ import { legacyMediaReferences,LegacyMediaError } from "../services/mountainLega
 import { LEGACY_GPS_RULE } from "../services/mountainLegacyVerification";
 
 const router: IRouter = Router();
-router.use("/mountain-legacy", requireAuth({ json: true }), (req, res, next) => {
-  res.set("Cache-Control", "no-store");
-  // The existing development middleware may deliberately allow anonymous
-  // requests. Personal history still always requires a verified owner.
-  try {
-    if (!getAuth(req).userId) return res.status(401).json({ error: "Sign in to open your private mountain history." });
-  } catch { return res.status(401).json({ error: "Sign in to open your private mountain history." }); }
-  return next();
-});
+router.use("/mountain-legacy", legacyPrivacyGate(requireAuth({ json: true }), req => getAuth(req).userId));
 const ownerOf = (req: Parameters<typeof getAuth>[0]) => getAuth(req).userId!;
 router.use(mediaRouter);
 router.use(verificationRouter);

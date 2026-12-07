@@ -62,7 +62,7 @@ export function PrivacyChoices({ settings = false, compact = false }: { settings
   // optional purpose is granted by continuing/dismissing. Full existing
   // independent choices and disclosures stay accessible in this scrollable
   // sheet and in Account settings; their save/auth behavior is unchanged.
-  if (compact && !settings) return <View style={styles.panel} accessibilityLabel="Optional privacy choices">
+  if (compact && !settings) return <View style={[styles.panel, { margin: 8, padding: 12, flexShrink: 0 }]} accessibilityLabel="Optional privacy choices">
     <Text style={styles.title}>You're in control</Text>
     <Text style={styles.body}>Optional analytics is off until you choose. Sign-in and free recording work either way.</Text>
     <View style={styles.row}>
