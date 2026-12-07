@@ -9,11 +9,12 @@ import { normalisePeakId, type LegacyPeak } from "@workspace/mountain-legacy";
 import { SP, TYPE } from "@/constants/tokens";
 import { COLLECTIONS, formatMetres, peakFromCatalogue, type CollectionCode } from "./legacyModel";
 import { Chip, Disclosure, Field, Notice, SkeletonBlock, LButton, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
+import { retrySummitSearch, summitPickerPlace } from "@/utils/summitPickerPresentation";
 
 /** Canonical catalogue search with multi-select. Only validated catalogue
  *  records can be selected — free-text names are never turned into peaks. */
 export function SummitSearch({
-  selected, onToggle, collectedIds, initialQuery = "", initialCollection = null, disabled = false, testID = "legacy-search",
+  selected, onToggle, collectedIds, initialQuery = "", initialCollection = null, disabled = false, testID = "legacy-search", compact = false, onQueryChange,
 }: {
   selected: LegacyPeak[];
   onToggle: (peak: LegacyPeak) => void;
@@ -22,6 +23,8 @@ export function SummitSearch({
   initialCollection?: CollectionCode | null;
   disabled?: boolean;
   testID?: string;
+  compact?: boolean;
+  onQueryChange?: (value: string) => void;
 }) {
   const t = useLegacyTheme();
   const s = useMemo(() => make_s(t), [t]);
@@ -43,8 +46,10 @@ export function SummitSearch({
   }), [q, collection, region]);
   const enabled = q.length >= 2 || !!collection || region.length >= 2;
   const search = useSearchLegacySummits(params, {
-    query: { enabled, queryKey: getSearchLegacySummitsQueryKey(params), staleTime: 60_000 },
+    query: { enabled, queryKey: getSearchLegacySummitsQueryKey(params), staleTime: 60_000,
+      retry: retrySummitSearch, retryDelay: 600, placeholderData: undefined },
   });
+  const waitingForQuery = text.trim().slice(0, 80) !== q || regionText.trim().slice(0, 100) !== region;
   const peaks = useMemo(
     () => (search.data?.peaks ?? []).map(p => peakFromCatalogue(p as Record<string, unknown>)).filter((p): p is LegacyPeak => !!p),
     [search.data],
@@ -53,7 +58,7 @@ export function SummitSearch({
 
   return (
     <View style={{ gap: SP.md }} testID={testID}>
-      <Field label="Find a summit" value={text} onChangeText={setText} placeholder="Name, e.g. Helvellyn"
+      <Field label="Find a summit" value={text} onChangeText={value => { setText(value); onQueryChange?.(value); }} placeholder="Name, e.g. Helvellyn"
         autoCorrect={false} returnKeyType="search" testID={`${testID}-input`} />
       <ScrollView horizontal showsHorizontalScrollIndicator accessibilityLabel="Summit collections. Scroll horizontally for more collections." contentContainerStyle={{ gap: SP.sm, paddingBottom: 6 }}>
         {COLLECTIONS.map(c => (
@@ -66,10 +71,17 @@ export function SummitSearch({
         {regionText ? <LButton compact variant="quiet" label="Clear region" onPress={() => { setRegionText(""); setRegion(""); }} /> : null}
       </Disclosure>
 
-      {!enabled ? (
+      {waitingForQuery ? (
+        <Text accessibilityLiveRegion="polite" style={s.helper}>Updating search…</Text>
+      ) : !enabled ? (
         <Text style={s.helper}>Search by name, region or collection.</Text>
+      ) : search.fetchStatus === "paused" ? (
+        <Notice text="Search is waiting for a connection. Your selections are kept." />
       ) : search.isLoading ? (
-        <View style={{ gap: SP.sm }}>{[0, 1, 2].map(i => <SkeletonBlock key={i} height={58} />)}</View>
+        <View style={{ gap: SP.sm }}>
+          <Text accessibilityLiveRegion="polite" style={s.helper}>{search.failureCount ? "Retrying once after a temporary connection problem…" : "Searching…"}</Text>
+          {[0, 1, 2].map(i => <SkeletonBlock key={i} height={58} />)}
+        </View>
       ) : search.isError ? (
         <View style={{ gap: SP.sm }}>
           <Notice tone="error" text="The summit catalogue could not be reached. Nothing has been changed." />
@@ -79,7 +91,7 @@ export function SummitSearch({
         <Text style={s.helper} testID={`${testID}-empty`}>No summits found. Try another name or region.</Text>
       ) : (
         <View style={{ gap: 6 }}>
-          <Text style={s.count}>{peaks.length}{search.data?.truncated ? "+" : ""} {peaks.length === 1 && !search.data?.truncated ? "summit" : "summits"}{selected.length ? ` · ${selected.length} selected` : ""}</Text>
+          <Text style={s.count}>{peaks.length}{search.data?.truncated ? "+" : ""} {peaks.length === 1 && !search.data?.truncated ? "summit" : "summits"}{compact ? " found" : selected.length ? ` · ${selected.length} selected` : ""}</Text>
           {peaks.map(p => {
             const id = normalisePeakId(p.id);
             const on = selectedIds.has(id);
@@ -88,14 +100,14 @@ export function SummitSearch({
             return (
               <View key={id} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
               <Pressable onPress={() => { if (!disabled) onToggle(p); }} disabled={disabled} testID={`${testID}-peak-${id}`}
-                accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled }}
-                accessibilityLabel={`${p.name}${p.region ? `, ${p.region}` : ""}${p.country ? `, ${p.country}` : ""}${p.elevationM !== null ? `, ${Math.round(p.elevationM)} metres` : ""}${have ? ", already in your legacy" : ""}`}
+                accessible accessibilityRole="checkbox" aria-checked={on} accessibilityState={{ checked: on, disabled }}
+                accessibilityLabel={`${p.name}${summitPickerPlace(p) ? `, ${summitPickerPlace(p)}` : ""}${p.elevationM !== null ? `, ${Math.round(p.elevationM)} metres` : ""}${have ? ", already in your legacy" : ""}`}
                 style={[s.row, on && s.rowOn, { flex: 1 }]}>
                 <MountainThumbnail name={p.name} imageUri={legacyMountainImageUri(p)} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={s.name} numberOfLines={2}>{p.name}</Text>
                   <Text style={s.meta} numberOfLines={1}>
-                    {[p.elevationM !== null ? formatMetres(p.elevationM) : null, p.region, p.country].filter(Boolean).join(" · ") || "Location not recorded"}
+                    {[p.elevationM !== null ? formatMetres(p.elevationM) : null, compact ? summitPickerPlace(p) : [p.region, p.country].filter(Boolean).join(", ")].filter(Boolean).join(" · ") || "Location not recorded"}
                   </Text>
                   {have ? <View accessible accessibilityLabel="In your personal summit history; not GPS verification" style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><Check size={12} color={t.verified} /><Text style={[s.have, { color: t.verified }]}>Visited before</Text></View> : null}
                 </View>
@@ -110,7 +122,9 @@ export function SummitSearch({
             );
           })}
           {search.data?.truncated ? <Text style={s.helper}>Showing the first results. Refine the name to narrow down.</Text> : null}
-          {search.data?.collectionCoverage ? <Text style={s.helper}>{search.data.collectionCoverage}</Text> : null}
+          {search.data?.collectionCoverage ? compact
+            ? <Disclosure label="About this catalogue"><Text style={s.helper}>{search.data.collectionCoverage}</Text></Disclosure>
+            : <Text style={s.helper}>{search.data.collectionCoverage}</Text> : null}
         </View>
       )}
       {!enabled ? null : <View style={s.searchHint}><Search size={12} color={t.textDim} /><Text style={s.helper}>SummitReady summit catalogue</Text></View>}

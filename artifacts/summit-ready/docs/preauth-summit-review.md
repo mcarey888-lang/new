@@ -1,5 +1,59 @@
 # Summit selection before signup — development review
 
+## Focused owner-walkthrough polish
+
+The owner confirmed real selection and Back retention for Helvellyn/Scafell Pike.
+The follow-up keeps that flow and the same owner-bound save:
+
+- Welcome/purpose shortcuts are labelled Welcome / Choose where to start,
+  never Step 5 of 6. Only the three optional explanations have numbered guide
+  progress. Shortcut Back uses the actual navigation entry; optional-guide
+  Back returns to the purpose choices.
+- The normal landing describes the three uses in plain non-interactive text,
+  not decorative button-like feature rows.
+- The compact picker and review show readable catalogue-supplied place names
+  (Lake District, England), retaining official sections and identifiers in the
+  underlying data and mountain details. Long catalogue coverage text is
+  behind About this catalogue. Results and global selection are separate:
+  “1 summit found” versus the named selection footer.
+- Web checkbox `aria-checked` is explicit, alongside native accessibility state.
+  Remove a selected summit directly on review; removing the last returns to
+  empty search. Once selected, use Choose a different starting point, not a
+  misleading No previous climbs prompt. Review/save/signup controls are in
+  the bottom action area. Search text is retained when returning from review.
+- Catalogue requests may retry once after 600ms for network/408/429/5xx only.
+  Abort, authentication and validation failures are not retried. A retry is
+  labelled, then a real outage gives manual Try again, never an empty-success
+  result. Changed/debouncing queries hide old result rows immediately.
+
+Final focused-polish full native-code regression: **2,678 passed, 0 failed,
+0 skipped, 0 suite-loading failures**. Workspace types passed; final changed
+native sources were checked again successfully. The synthetic test adapter
+for an existing Legacy mounted suite was updated for the new presentation
+helper import; no security assertions were removed or skipped.
+
+Actual anonymous browser at 360×800 and 390×844 verified real canonical search,
+readable places, checkbox DOM false/true, direct review removal/empty state,
+visible bottom actions, and shortcut Back. At 390, rapid query change hid stale
+rows and picker shortcut Back retained selection. Optional guide aria-label
+was Optional guide 1 of 3. The browser's two additional findings (review Back
+resetting its query, and ambiguous result/selection counts) were subsequently
+fixed and covered by the final mounted/unit suite; no new signed-in test is
+claimed for those fixes.
+
+The controlled browser outage fixture modified only catalogue GET responses:
+one synthetic 503 followed by real 200 recovered automatically; persistent
+503 stopped after exactly two attempts and showed manual retry, not No summits.
+After removing the fixture, manual retry returned real Snowdon data. This is
+simulated outage evidence, **not a reproduced cause of the owner's original
+cold-start failure**. No fabricated successful mountain responses were used.
+
+No backend/schema, authentication-provider, consent, entitlement, advertising,
+budget, dependency or native-build changes were needed for this polish.
+The earlier server receipt below remains prior evidence, not a fresh server
+run for a client-only change. Real native auth/save/sync/accessibility acceptance
+remains outstanding as listed at the end.
+
 ## Scope and preservation
 
 Starting source `fdc3708033e53bb1bd9e21ff977416be20c9f8f1` is preserved as

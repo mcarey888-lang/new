@@ -1,7 +1,6 @@
 import { useAuth } from "@clerk/expo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Compass, Plus, MapPin, TrendingUp, Activity, Loader } from "lucide-react-native";
-import type { LucideIcon } from "lucide-react-native";
+import { Compass, Plus, Loader } from "lucide-react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
@@ -150,12 +149,6 @@ export default function LandingScreen() {
     );
   }
 
-  const features: { icon: LucideIcon; text: string }[] = [
-    { icon: MapPin,    text: "Explore & record real hikes and your past summits" },
-    { icon: Activity,  text: "Virtual expeditions powered by your local hikes" },
-    { icon: TrendingUp, text: "Train for a real mountain with a structured plan" },
-  ];
-
   return (
     <LinearGradient colors={T.bgGrad} style={{ flex: 1 }}>
       <View style={[styles.mountainDeco, { pointerEvents: "none" }]}>
@@ -184,13 +177,17 @@ export default function LandingScreen() {
           <Text style={styles.tagline}>
             Your mountains. Your next adventure.
           </Text>
+          <Text style={styles.featureText}>
+            Explore and record hikes. Keep your past summits.{"\n"}
+            Take on virtual expeditions through local activity,{"\n"}
+            or train for your next real mountain.
+          </Text>
         </Animated.View>
 
         {/* CTA — sits directly below logo so it's always above the fold */}
         <Animated.View entering={FadeInUp.delay(200).duration(600)} style={styles.cta}>
-          {/* Get started opens the six-screen onboarding, which explains the
-              product before asking for an account. Sign in still goes
-              straight to the existing auth flow. */}
+          {/* Try the canonical picker before auth, or choose a purpose directly.
+              Sign in still goes straight to the existing protected auth flow. */}
           <TouchableOpacity
             style={styles.ctaBtn}
             onPress={() => router.push("/add-summits" as any)}
@@ -230,20 +227,6 @@ export default function LandingScreen() {
           </TouchableOpacity>
         </Animated.View>
 
-        {/* Feature highlights below CTA */}
-        <Animated.View entering={FadeInUp.delay(380).duration(600)} style={styles.features}>
-          {features.map((item, i) => {
-            const FIcon = item.icon;
-            return (
-              <View key={i} style={styles.featureRow}>
-                <View style={styles.featureIconWrap}>
-                  <FIcon size={16} color={T.green} />
-                </View>
-                <Text style={styles.featureText}>{item.text}</Text>
-              </View>
-            );
-          })}
-        </Animated.View>
       </ScrollView>
 
       {__DEV__ && (
@@ -266,17 +249,7 @@ const styles = StyleSheet.create({
     fontSize: 17, fontFamily: "Inter_400Regular", color: T.textMuted,
     textAlign: "center", lineHeight: 26,
   },
-  features: { gap: 10 },
-  featureRow: {
-    flexDirection: "row", alignItems: "center", gap: 14,
-    backgroundColor: "rgba(255,255,255,0.04)", borderRadius: 8,
-    borderWidth: 1, borderColor: T.border, paddingVertical: 14, paddingHorizontal: 16,
-  },
-  featureIconWrap: {
-    width: 36, height: 36, borderRadius: 10, backgroundColor: T.greenDim,
-    alignItems: "center", justifyContent: "center",
-  },
-  featureText: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular", color: T.text, lineHeight: 20 },
+  featureText: { fontSize: 14, fontFamily: "Inter_400Regular", color: T.text, lineHeight: 21, textAlign: "center" },
   cta: { alignItems: "center", gap: 12 },
   ctaBtn: {
     width: "100%", borderRadius: 9, overflow: "hidden",

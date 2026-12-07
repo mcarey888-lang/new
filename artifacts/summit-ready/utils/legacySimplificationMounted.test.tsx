@@ -2,6 +2,7 @@
  * Not a Clerk session, a physical device, or provider receipt evidence. */
 import React, { act } from "react";
 vi.mock("@/utils/legacyMountainIntegration", () => import("./legacyMountainIntegration"));
+vi.mock("@/utils/summitPickerPresentation", () => import("./summitPickerPresentation"));
 vi.mock("@/utils/onboardingContinuation", () => import("./onboardingContinuation"));
 vi.mock("@/components/MountainArtworkImage", () => ({ MountainArtworkImage: "ArtworkImage" }));
 import { create, type ReactTestRenderer } from "react-test-renderer";

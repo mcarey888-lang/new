@@ -10,6 +10,7 @@ import { SummitSearch } from "@/components/legacy/SummitSearch";
 import { Header, LButton, Notice, SkeletonBlock, useLegacyTheme } from "@/components/legacy/LegacyParts";
 import { useMountainLegacy } from "@/hooks/useMountainLegacy";
 import { SP, TYPE } from "@/constants/tokens";
+import { summitPickerPlace } from "@/utils/summitPickerPresentation";
 import {
   claimPendingSummits, clearPendingSummits, markPendingSummitsSaved, pendingSummitOutings,
   readPendingSummits, visiblePendingSummits, writePendingSelection, type PendingSummits,
@@ -30,6 +31,7 @@ export function SummitSelection({ owner, authReady }: { owner: string | null; au
   const [ready, setReady] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [reviewing, setReviewing] = useState(review === "1");
+  const [searchText, setSearchText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -56,7 +58,7 @@ export function SummitSelection({ owner, authReady }: { owner: string | null; au
       ? current.filter(p => normalisePeakId(p.id) !== id) : [...current, peak];
     try {
       const next = await writePendingSelection(AsyncStorage, peaks, owner, Crypto.randomUUID);
-      if (alive.current) { draftRef.current = next; setDraft(next); }
+      if (alive.current) { draftRef.current = next; setDraft(next); if (!next.entries.length) setReviewing(false); }
     } catch (e) { if (alive.current) setError(e instanceof Error ? e.message : "Your selection could not be kept. Try again."); }
     finally { lock.current = false; if (alive.current) setBusy(false); }
   }
@@ -120,26 +122,31 @@ export function SummitSelection({ owner, authReady }: { owner: string | null; au
         <Text style={{ ...TYPE.body, color: t.textMuted }}>Choose one or several summits. No dates, ascent, location or subscription needed.</Text>
         {reviewing ? <>
           <Text accessibilityRole="header" style={{ ...TYPE.heading, color: t.text }}>Selected, not saved</Text>
-          {peaks.map(p => <Text key={p.id} style={{ ...TYPE.body, color: t.text }}>{p.name}{p.region ? ` · ${p.region}` : ""}</Text>)}
+          {peaks.map(p => <View key={p.id} style={{ gap: SP.sm }}>
+            <Text style={{ ...TYPE.body, color: t.text }}>{p.name}{summitPickerPlace(p) ? ` · ${summitPickerPlace(p)}` : ""}</Text>
+            <LButton compact variant="quiet" label={`Remove ${p.name}`} disabled={busy} onPress={() => void toggle(p)} />
+          </View>)}
           <LButton variant="secondary" label="Change selection" onPress={() => setReviewing(false)} disabled={busy} />
           {owner ? <Text style={{ ...TYPE.body, color: t.textMuted }}>Save to your currently signed-in account. Each summit becomes a separate personal visit, with date and ascent unknown. For one multi-summit hike, use detailed logging in your history.</Text> :
-            <Text style={{ ...TYPE.body, color: t.textMuted }}>Create a free account or sign in to save {peaks.length === 1 ? peaks[0]?.name : `these ${peaks.length} summits`}. Your selection is kept on this device for up to 24 hours. Nothing has been added to your history.</Text>}
-          {owner ? <LButton label={busy ? "Saving…" : `Save ${peaks.length} ${peaks.length === 1 ? "summit" : "summits"} to my history`}
-            disabled={busy || !peaks.length || !legacy.ready} onPress={() => void save()} /> : <>
-            <LButton label="Create a free account to save" disabled={busy || !peaks.length}
-              onPress={() => router.push({ pathname: "/(auth)/sign-up", params: { returnTo: "summit-selection" } })} />
-            <LButton label="Sign in to save" variant="secondary" disabled={busy || !peaks.length}
-              onPress={() => router.push({ pathname: "/(auth)/sign-in", params: { returnTo: "summit-selection" } })} />
-          </>}
+            <Text style={{ ...TYPE.body, color: t.textMuted }}>Create a free account or sign in to save {peaks.length === 1 ? peaks[0]?.name : `these ${peaks.length} summits`}. Your selection stays on this device for up to 24 hours.</Text>}
           {owner && !legacy.ready ? <>
             <Notice text={legacy.error ? "Your private history could not be opened. Your selection is kept." : "Opening your private history before saving…"} />
             {legacy.error ? <LButton variant="secondary" label="Try opening my history again" onPress={() => void legacy.refresh()} /> : null}
           </> : null}
-        </> : <SummitSearch selected={peaks} onToggle={p => void toggle(p)} collectedIds={collected} disabled={busy} testID="visitor-summit-search" />}
-        <LButton variant="quiet" label="No previous climbs? Choose where to start" disabled={busy} onPress={() => router.push({ pathname: "/onboarding", params: { start: "intent" } })} />
+        </> : <SummitSearch compact initialQuery={searchText} onQueryChange={setSearchText} selected={peaks} onToggle={p => void toggle(p)} collectedIds={collected} disabled={busy} testID="visitor-summit-search" />}
+        <LButton variant="quiet" label={peaks.length ? "Choose a different starting point" : "No previous climbs? Choose where to start"} disabled={busy} onPress={() => router.push({ pathname: "/onboarding", params: { start: "intent" } })} />
       </>}
       {!!error && <Text accessibilityRole="alert" style={{ ...TYPE.body, color: t.warning }}>{error}</Text>}
     </ScrollView>
+    {ready && !blocked && reviewing && !draft?.saved && <View style={{ padding: SP.md, paddingBottom: Math.max(insets.bottom, SP.md), gap: SP.sm, borderTopWidth: 1, borderColor: t.border }}>
+      {owner ? <LButton label={busy ? "Saving…" : `Save ${peaks.length} ${peaks.length === 1 ? "summit" : "summits"} to my history`}
+        disabled={busy || !peaks.length || !legacy.ready} onPress={() => void save()} /> : <>
+        <LButton label="Create a free account to save" disabled={busy || !peaks.length}
+          onPress={() => router.push({ pathname: "/(auth)/sign-up", params: { returnTo: "summit-selection" } })} />
+        <LButton label="Sign in to save" variant="secondary" disabled={busy || !peaks.length}
+          onPress={() => router.push({ pathname: "/(auth)/sign-in", params: { returnTo: "summit-selection" } })} />
+      </>}
+    </View>}
     {ready && !blocked && !reviewing && !draft?.saved && <View style={{ padding: SP.md, paddingBottom: Math.max(insets.bottom, SP.md), gap: SP.sm, borderTopWidth: 1, borderColor: t.border }}>
       <Text accessibilityLiveRegion="polite" style={{ ...TYPE.body, color: t.text }}>{peaks.length} selected · not saved{peaks.length ? ` — ${peaks.map(p => p.name).join(", ")}` : ""}</Text>
       <LButton label={peaks.length ? `Review ${peaks.length} selected ${peaks.length === 1 ? "summit" : "summits"}` : "Select a summit to continue"}

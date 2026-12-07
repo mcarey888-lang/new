@@ -31,6 +31,7 @@ vi.mock("@/hooks/useMountainLegacy", () => ({ useMountainLegacy: () => {
     saveMany: f.saveMany, syncStatus: "local" };
 } }));
 vi.mock("@/utils/pendingSummits", () => import("./pendingSummits"));
+vi.mock("@/utils/summitPickerPresentation", () => import("./summitPickerPresentation"));
 import AddSummits from "../app/add-summits";
 import { PENDING_SUMMITS_KEY, readPendingSummits } from "./pendingSummits";
 let tree: ReactTestRenderer | null;
@@ -55,6 +56,22 @@ beforeEach(() => {
 });
 afterEach(async () => { if (tree) await act(async () => tree!.unmount()); });
 describe("real selectable pre-signup route", () => {
+  it("removes a selected summit directly from review, without search, and restores the empty picker", async () => {
+    await mount(); await select(); await press("Review 1 selected summit");
+    expect(text()).not.toContain("No previous climbs?");
+    expect(text()).toContain("Choose a different starting point");
+    await press("Remove Helvellyn");
+    expect(tree!.root.findByType("SummitSearch").props.selected).toEqual([]);
+    expect(text()).toContain("No previous climbs?");
+    expect(f.saveMany).not.toHaveBeenCalled();
+  });
+  it("keeps search text when returning from review as well as keeping the selected peaks", async () => {
+    await mount(); await select();
+    await act(async () => tree!.root.findByType("SummitSearch").props.onQueryChange("Helvellyn"));
+    await press("Review 1 selected summit"); await press("Change selection");
+    expect(tree!.root.findByType("SummitSearch").props.initialQuery).toBe("Helvellyn");
+    expect(tree!.root.findByType("SummitSearch").props.selected).toEqual([peak]);
+  });
   it("opens real picker component before account/payment/location and never saves on selection", async () => {
     await mount(); await select();
     expect(text()).toContain("1");

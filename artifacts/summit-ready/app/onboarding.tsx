@@ -1,13 +1,11 @@
 /**
- * ONBOARDING — the locked six-screen flow.
+ * ONBOARDING — welcome and purpose shortcuts, with the original optional guide.
  *
- * Five screens are a photograph, a headline and one decision. Only screen
- * five asks the user for anything, and it asks after the product has been
- * explained rather than before. The step list lives in
- * `utils/onboardingSteps.ts` and is exactly six long; this screen renders
- * that list and has no way to render a seventh. Finishing the last step
- * calls finish directly; the Mountain Legacy invitation now happens after
- * signup, outside this flow.
+ * The six original content pages remain in utils/onboardingSteps.ts. Welcome
+ * offers real pre-account summit selection or an immediate purpose choice;
+ * the existing feature explanations are optional, not mandatory progress.
+ * Shortcut Back returns to its actual entry. Saving history still requires
+ * normal authentication and explicit owner confirmation outside this screen.
  *
  * ── NOTHING HERE IS A NUMBER ──────────────────────────────────────────────
  * Onboarding happens before the user has recorded anything, so any figure on
@@ -46,7 +44,7 @@ import { logUsageMilestone, prepareUsageAction, useUsageVisit, useScreenView } f
 import {
   BANK_NOTE, BANK_POINTS, COACH_BOUNDARY, COACH_DISCLAIMER, COACH_POINTS,
   INTENT_FOOTNOTE, ONBOARDING_INTENTS, ONBOARDING_PATHS, ONBOARDING_STEPS,
-  FREE_POINTS, PAID_NOTE, PATHS_FOOTNOTE, READY_POINTS, destinationFor,
+  FREE_POINTS, PAID_NOTE, PATHS_FOOTNOTE, READY_POINTS, destinationFor, onboardingProgress, onboardingBackTarget,
   type OnboardingIntent, type OnboardingStepId,
 } from "@/utils/onboardingSteps";
 import { continueFromOnboarding } from "@/utils/onboardingContinuation";
@@ -72,6 +70,7 @@ export default function OnboardingScreen() {
   const [intent, setIntent] = useState<OnboardingIntent["id"] | null>(null);
 
   const step = ONBOARDING_STEPS[index];
+  const progress = onboardingProgress(step.id);
   const total = ONBOARDING_STEPS.length;
   const first = index === 0;
   const last = index === total - 1;
@@ -82,8 +81,13 @@ export default function OnboardingScreen() {
   useUsageVisit("onboarding_step_viewed", { step: step.id });
 
   function back() {
-    if (first) { router.back(); return; }
-    if (atIntent || index === PATHS_INDEX) { setIndex(0); return; }
+    const target = onboardingBackTarget(step.id, start === "intent");
+    if (target === "entry") {
+      if (router.canGoBack()) router.back(); else router.replace("/");
+      return;
+    }
+    if (target === "welcome") { setIndex(0); return; }
+    if (target === "intent") { setIndex(INTENT_INDEX); return; }
     setIndex(i => Math.max(0, i - 1));
   }
 
@@ -135,15 +139,13 @@ export default function OnboardingScreen() {
       </View>
 
       {/* ── Progress ─────────────────────────────────────────────────── */}
-      <View style={[styles.progress, { paddingTop: topPad }]}>
-        {ONBOARDING_STEPS.map((s, i) => (
+      <View style={[styles.progress, { paddingTop: topPad }]} accessible accessibilityLabel={progress.label}>
+        {progress.ids.length ? progress.ids.map((id, i) => (
           <View
-            key={s.id}
-            style={[styles.tick, i <= index && styles.tickOn]}
-            accessible={i === index}
-            accessibilityLabel={i === index ? `Step ${i + 1} of ${total}` : undefined}
+            key={id}
+            style={[styles.tick, i <= progress.current && styles.tickOn]}
           />
-        ))}
+        )) : <Text style={{ ...TYPE.caption, color: BASECAMP.textMuted }}>{progress.label}</Text>}
       </View>
 
       <ScrollView
@@ -354,7 +356,7 @@ export default function OnboardingScreen() {
             onPress={back}
             hitSlop={HIT.slop}
             accessibilityRole="button"
-            accessibilityLabel={first ? "Back" : "Previous step"}
+            accessibilityLabel={first || atIntent ? "Back" : "Previous step"}
             style={styles.backBtn}
           >
             <ChevronLeft size={18} color={BASECAMP.textMuted} />

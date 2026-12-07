@@ -64,6 +64,21 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
   },
 ] as const;
 
+/** Shortcuts are not step five of a mandatory tour. Only optional lessons count. */
+export function onboardingProgress(id: OnboardingStepId): { label: string; ids: OnboardingStepId[]; current: number } {
+  const ids: OnboardingStepId[] = ["paths", "bank", "coach"];
+  const current = ids.indexOf(id);
+  return current >= 0 ? { label: `Optional guide ${current + 1} of ${ids.length}`, ids, current }
+    : { label: id === "intent" ? "Choose where to start" : id === "welcome" ? "Welcome" : "Ready to begin", ids: [], current: -1 };
+}
+
+export function onboardingBackTarget(id: OnboardingStepId, shortcut: boolean): "entry" | "welcome" | "intent" | "previous" {
+  if (id === "welcome" || (id === "intent" && shortcut)) return "entry";
+  if (id === "intent") return "welcome";
+  if (id === "paths") return "intent";
+  return "previous";
+}
+
 /* ── Screen 2 · the two paths ───────────────────────────────────────────── */
 
 export interface OnboardingPath {
