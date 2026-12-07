@@ -168,6 +168,7 @@ export interface OnboardingIntent {
   id: "training" | "expedition" | "explore";
   title: string;
   why: string;
+  planLabel: string;
   /** Where the app opens afterwards, named on screen so it is no surprise. */
   destination: string;
 }
@@ -177,24 +178,42 @@ export const ONBOARDING_INTENTS: readonly OnboardingIntent[] = [
     id: "training",
     title: "Train for a mountain",
     why: "Set a real mountain as your goal and prepare for it.",
+    planLabel: "Pro · Paid structured training",
     destination: "Training Basecamp",
   },
   {
     id: "expedition",
     title: "Take on a virtual expedition",
     why: "Pick a simulated objective and progress with real local hikes.",
+    planLabel: "Expeditions or Pro · Paid full expeditions",
     destination: "Expeditions",
   },
   {
     id: "explore",
     title: "Explore & record",
     why: "Find hikes, record your climbs and collect past summits.",
+    planLabel: "Free · Explore, record & personal history",
     destination: "Explore",
   },
 ] as const;
 
 export const INTENT_FOOTNOTE =
   "Only decides where you start. One account, and you can switch any time.";
+
+export function safeStartingPoint(value: unknown): OnboardingIntent["id"] | null {
+  return value === "explore" || value === "training" || value === "expedition" ? value : null;
+}
+
+/** Copy only: choosing a purpose never grants access or requires a purchase. */
+export function onboardingSignupSubtitle(value: unknown, summitSelection = false): string {
+  if (summitSelection) return "Your private summit log is free. Create a free account to review and save your selected summits—no payment details required.";
+  switch (safeStartingPoint(value)) {
+    case "training": return "You're here to train for a real mountain. Structured training requires Pro. Create a free account—no payment details or purchase required.";
+    case "expedition": return "You're here for virtual expeditions. Full expeditions require Expeditions or Pro. Create a free account—no payment details or purchase required.";
+    case "explore": return "You're here to explore and record. Explore, recording and your private summit log are free. No payment details required.";
+    default: return "One account for your mountains. Explore, recording and your private summit log are free—no payment details required.";
+  }
+}
 
 /* ── Screen 6 · the close ───────────────────────────────────────────────── */
 

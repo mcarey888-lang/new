@@ -14,3 +14,9 @@ The owner's current review direction retains the existing app design and useful 
 **Why:** On 2026-12-07 the owner walked the signed-out journey and could not add a past summit. They explicitly requested a real searchable pre-account selection and earlier purpose choices, without losing familiar photography or explanations.
 
 **How to apply:** Preserve earlier concepts as references. Keep first-use discovery distinct from saving private history: no account needed to try canonical summit selection, but normal authentication and explicit owner-bound confirmation are required to save. The owner authorized integration into the original app for development review, not publication, native builds or store submission.
+
+Each purpose choice and its signup continuation must state the relevant free/paid boundary even when the visitor skips the optional guide. Private mountain history stays free; account creation never requires buying a plan.
+
+**Why:** On 2026-12-07 the owner followed the beginner training shortcut and saw only a free-exploration signup message, without learning that structured training requires Pro.
+
+**How to apply:** Show the actual configured entitlement names beside choices and preserve the chosen-purpose context into signup. Do not invent prices/tier names or add a compulsory paywall to fix missing disclosure.

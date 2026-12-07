@@ -13,6 +13,26 @@ vi.mock("expo-router", () => ({
 import { sanitisePaywallParams, usePaywallAuthReturn } from "./paywallAuthReturn";
 
 describe("paywall sign-in return", () => {
+  it.each(["training", "expedition", "explore"])("carries the bounded %s goal between auth screens without changing finish navigation", startingPoint => {
+    getParams.mockReturnValue({ startingPoint });
+    const result = usePaywallAuthReturn();
+    expect(result.authParams).toEqual({ startingPoint });
+    expect(result.signupSubtitle).toContain(startingPoint === "training" ? "Structured training requires Pro" : startingPoint === "expedition" ? "Full expeditions require Expeditions or Pro" : "Explore, recording and your private summit log are free");
+    expect(result.signupSubtitle.toLowerCase()).toContain("no payment details");
+    result.finishAuthentication("sign_up");
+    expect(replace).toHaveBeenLastCalledWith("/welcome-mountains");
+  });
+  it("rejects unknown/array goals and preserves explicit summit and purchase destinations", () => {
+    getParams.mockReturnValue({ startingPoint: "/paywall" });
+    expect(usePaywallAuthReturn().authParams).toEqual({});
+    getParams.mockReturnValue({ startingPoint: ["training"] });
+    expect(usePaywallAuthReturn().authParams).toEqual({});
+    getParams.mockReturnValue({ returnTo: "summit-selection", startingPoint: "training" });
+    expect(usePaywallAuthReturn().authParams).toEqual({ returnTo: "summit-selection" });
+    expect(usePaywallAuthReturn().signupSubtitle).toContain("Your private summit log is free");
+    getParams.mockReturnValue({ returnTo: "paywall", tier: "pro", startingPoint: "training" });
+    expect(usePaywallAuthReturn().authParams).toEqual({ returnTo: "paywall", tier: "pro" });
+  });
   beforeEach(() => {
     replace.mockReset();
     getParams.mockReset();

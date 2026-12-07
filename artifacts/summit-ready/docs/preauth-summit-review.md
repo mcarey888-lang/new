@@ -1,5 +1,34 @@
 # Summit selection before signup — development review
 
+## Beginner shortcut: free/paid clarity
+
+The actual membership resolver grants structured training to Pro (including
+grandfathered premium access) and full expeditions to Expeditions or Pro.
+The purpose cards now display these brief labels:
+
+- **Free · Explore, record & personal history**
+- **Expeditions or Pro · Paid full expeditions**
+- **Pro · Paid structured training**
+
+The bounded startingPoint value travels to signup and between signup/sign-in
+links; it is copy context, never an entitlement or a new destination. Existing
+pending-purpose restoration remains unchanged. Explicit purchase returns and
+summit-selection returns retain priority. The latter explicitly says the
+private summit log is free. No price, compulsory trial or paywall was added.
+
+Actual anonymous 360px browser checks followed the empty-picker beginner path
+through training to signup, then checked the expedition/explore subtitles and
+the real Scafell Pike search → review → free-log signup boundary. The training
+subtitle wrapped without clipping, and the training context survived signup →
+sign-in → signup. Scrolling exposed Create account and Sign in fully above the
+privacy card; no permanently blocked form controls were found. No form was
+submitted, account created, consent changed or real history written.
+
+Full native-code regression: **2,682 passed, 0 failed, 0 skipped, 0 suite-loading
+errors**. Native typecheck passed. The signup Back accessibility label was
+also made truthful (“Back”), matching its existing actual history-back action;
+no authentication implementation or provider configuration changed.
+
 ## Focused owner-walkthrough polish
 
 The owner confirmed real selection and Back retention for Helvellyn/Scafell Pike.

@@ -1,6 +1,8 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { onboardingSignupSubtitle, safeStartingPoint } from "./onboardingSteps";
 
 type PaywallReturnParams = {
+  startingPoint?: string;
   returnTo?: string;
   next?: string;
   tier?: string;
@@ -38,7 +40,8 @@ export function usePaywallAuthReturn() {
   const { returnTo: next, ...rest } = paywallParams;
   const authParams: Record<string, string> = isPaywall
     ? { returnTo: "paywall", ...rest, ...(next && { next }) }
-    : params.returnTo === "summit-selection" ? { returnTo: "summit-selection" } : {};
+    : params.returnTo === "summit-selection" ? { returnTo: "summit-selection" }
+      : safeStartingPoint(params.startingPoint) ? { startingPoint: safeStartingPoint(params.startingPoint)! } : {};
 
   function finishAuthentication(outcome?: "login" | "sign_up" | null) {
     if (isPaywall) {
@@ -55,5 +58,6 @@ export function usePaywallAuthReturn() {
     }
   }
 
-  return { authParams, finishAuthentication };
+  return { authParams, finishAuthentication,
+    signupSubtitle: onboardingSignupSubtitle(isPaywall ? null : params.startingPoint, !isPaywall && params.returnTo === "summit-selection") };
 }

@@ -101,7 +101,7 @@ export default function OnboardingScreen() {
       await continueFromOnboarding(action, isSignedIn === true, intent, {
         storage: AsyncStorage,
         setShellMode,
-        navigateToAuth: route => router.replace(route as any),
+        navigateToAuth: route => router.replace({ pathname: route as any, params: intent ? { startingPoint: intent } : {} }),
         navigateToDestination: route => router.replace(route as any),
       });
       void completeUsage();
@@ -276,12 +276,13 @@ export default function OnboardingScreen() {
                   }}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
-                  accessibilityLabel={`${option.title}. ${option.why}`}
+                  accessibilityLabel={`${option.title}. ${option.why} ${option.planLabel}.`}
                   style={[styles.intentCard, on && styles.intentCardOn]}
                 >
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.intentTitle}>{option.title}</Text>
                     <Text style={styles.intentWhy}>{option.why}</Text>
+                    <Text style={[styles.intentWhy, { color: BASECAMP.textStrong, marginTop: 6 }]}>{option.planLabel}</Text>
                   </View>
                   <View style={[styles.intentMark, on && styles.intentMarkOn]}>
                     {on

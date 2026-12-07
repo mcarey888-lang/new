@@ -55,7 +55,7 @@ export default function SignUpScreen() {
      message below is chosen from it rather than asserted. */
   const openedAtRef = useRef(Date.now());
   useScreenView("sign_up");
-  const { authParams, finishAuthentication } = usePaywallAuthReturn();
+  const { authParams, finishAuthentication, signupSubtitle } = usePaywallAuthReturn();
   const insets = useSafeAreaInsets();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { signIn } = useSignIn() as any;
@@ -413,7 +413,7 @@ export default function SignUpScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back to introduction"
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back"
             disabled={loading || googleLoading || appleLoading} style={[s.link, { minHeight: 48, justifyContent: "center" }]}
             onPress={() => router.canGoBack() ? router.back() : router.replace("/")}>
             <Text style={s.linkText}>Back</Text>
@@ -423,7 +423,7 @@ export default function SignUpScreen() {
           </View>
 
           <Text style={s.title}>Create your account</Text>
-          <Text style={s.subtitle}>One account for your mountains. Explore and record for free—no payment details required.</Text>
+          <Text style={s.subtitle}>{signupSubtitle}</Text>
           <PendingSummitNotice />
           <RegistrationMeasurementChoices busy={loading || googleLoading || appleLoading} />
 
