@@ -2118,3 +2118,31 @@ mtime_ms = 1796601983358
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/2bcf757a-2194-441a-8c6f-9add9bad55e1/5ab6359e-2873-4c45-a5e8-f4aa23a02d39"
 storage_version_token = "1796601992587692"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "20D5QFbtcdGyovOLEYJ3q"
+uri = "file://generated-artifacts/signup-clarity/Signup-Journey-Review.html"
+type = "html"
+title = "Signup journey — development review"
+description = "Actual anonymous browser screenshots, small-screen before/after evidence, and clearly labelled isolated post-signup renders. Not a production release or signed-in acceptance."
+logical_id = "503bb78b-5d9b-4689-8b2a-19cc93669b6b"
+content_hash = "sha256:1e8ba51c74db0cad3d317f3c706adf2a69ebfe45f93e85b51246e2088ded78d7"
+size = 6186574
+mtime_ms = 1796673209222
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/503bb78b-5d9b-4689-8b2a-19cc93669b6b/9652129c-1941-4698-aa0c-9407b16fe91e"
+storage_version_token = "1796673257357989"
+content_type = "text/html"
+
+[[outputs]]
+id = "Ydbkn3BEdQxtkX_8sWvQB"
+uri = "file://generated-artifacts/signup-clarity/SummitReady-Signup-6c44782f-Private-Review.zip"
+type = "unspecified"
+title = "Signup candidate 6c44782f — review package"
+description = "Exact source delta, 56 manifest payloads, preservation identity, regression receipts and iOS/Android acceptance checklist. SHA256 016e5f55a3e724295fd5a55b8865a44c4e55b71feeb48644344e65c6729a0dd4."
+logical_id = "8cd4be7d-2044-4723-a470-02d2f0e5844d"
+content_hash = "sha256:016e5f55a3e724295fd5a55b8865a44c4e55b71feeb48644344e65c6729a0dd4"
+size = 6221236
+mtime_ms = 1796673210682
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/8cd4be7d-2044-4723-a470-02d2f0e5844d/c9ad553d-096a-4b44-8f23-b71d604ec4b7"
+storage_version_token = "1796673258072588"
+content_type = "application/octet-stream"
