@@ -25,6 +25,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { T } from "@/constants/theme";
 import { withTimeout } from "@/utils/withTimeout";
 import { usePaywallAuthReturn } from "@/utils/paywallAuthReturn";
+import { useSummitSignupBack } from "@/utils/useSummitSignupBack";
 import { PendingSummitNotice } from "@/components/legacy/PendingSummitNotice";
 import { logAnalyticsEvent, prepareAuthenticationUsage, useScreenView } from "@/lib/analytics";
 import { completedSSOOutcome } from "@/utils/socialAuthOutcome";
@@ -56,6 +57,7 @@ export default function SignUpScreen() {
   const openedAtRef = useRef(Date.now());
   useScreenView("sign_up");
   const { authParams, finishAuthentication, signupSubtitle } = usePaywallAuthReturn();
+  const summitBack = useSummitSignupBack();
   const insets = useSafeAreaInsets();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { signIn } = useSignIn() as any;
@@ -413,9 +415,9 @@ export default function SignUpScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back"
-            disabled={loading || googleLoading || appleLoading} style={[s.link, { minHeight: 48, justifyContent: "center" }]}
-            onPress={() => router.canGoBack() ? router.back() : router.replace("/")}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={summitBack.label}
+            disabled={loading || googleLoading || appleLoading || summitBack.busy} style={[s.link, { minHeight: 48, justifyContent: "center" }]}
+            onPress={() => void summitBack.back()}>
             <Text style={s.linkText}>Back</Text>
           </TouchableOpacity>
           <View style={s.logoWrap}>

@@ -1,5 +1,25 @@
 # Summit selection before signup — development review
 
+## Signup refresh recovery
+
+Signup's own Back now uses a fresh read of its summit-selection intent and
+the valid anonymous unsaved nonempty local draft, not browser history alone.
+It replaces signup with `/add-summits?review=1`, with accessible name “Back to
+selected summit review”. Other signup routes, missing/cleared/expired/saved
+drafts, private owner-bound drafts and storage errors retain ordinary Back
+or the existing root fallback. Navigation never writes or saves the draft.
+
+Actual browser: normal landing at 360px and intro entrance at 390px, real
+Helvellyn selection → review → signup → refresh → own Back, both returned to
+Helvellyn review without searching again. An isolated expired-draft browser
+fixture used normal Back without resurrection; ordinary training signup with
+a valid draft was not hijacked. Cleared/saved/private-owner/error cases were
+checked by the mounted hook tests, not claimed as separate browser runs.
+Fifteen new mounted recovery checks passed; focused regression 51/51; full
+native-code regression 2,697 passed, zero failures/skips/loading errors;
+native typecheck passed. No authentication submission, real history save,
+new build, release or additional review package.
+
 ## Beginner shortcut: free/paid clarity
 
 The actual membership resolver grants structured training to Pro (including
