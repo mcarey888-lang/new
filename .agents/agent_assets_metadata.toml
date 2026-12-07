@@ -2104,3 +2104,17 @@ mtime_ms = 1796598905012
 storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/35f06f87-3b4a-4395-a7af-d57f42dfdfce/eb82a699-1197-4b22-8722-a85adb02aea0"
 storage_version_token = "1796598951523630"
 content_type = "text/html"
+
+[[outputs]]
+id = "Od_xoTdF7RaSFwv4xCc4G"
+uri = "file://generated-artifacts/mountain-legacy/SummitReady-4b6c63e0-Independent-Acceptance-Evidence.zip"
+type = "unspecified"
+title = "Mountain Legacy — independent acceptance evidence"
+description = "Private 96-payload supplement for unchanged functional candidate 4b6c63e0: all 51 opt-in cases passed, fresh 212 native/component and 80 server checks, original baseline failures plus controls, requirement matrix, isolated visual evidence and exact device checklist. Not signed-in/native acceptance."
+logical_id = "2bcf757a-2194-441a-8c6f-9add9bad55e1"
+content_hash = "sha256:7e6de902e5265d7456fa547edbead628779b51b77edc82b8839d783a64d38909"
+size = 604691
+mtime_ms = 1796601983358
+storage_uri = "gcs://replit-rams-assets-worf/rams/assets/repl:c845fd48-4223-49a2-a54f-cbec8cb8f5c3/2bcf757a-2194-441a-8c6f-9add9bad55e1/5ab6359e-2873-4c45-a5e8-f4aa23a02d39"
+storage_version_token = "1796601992587692"
+content_type = "application/octet-stream"
