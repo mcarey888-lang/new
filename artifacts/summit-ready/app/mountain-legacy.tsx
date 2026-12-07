@@ -16,7 +16,7 @@ import { getSearchLegacySummitsQueryKey, useSearchLegacySummits } from "@workspa
 import { normalisePeakId, type LegacyOuting, type LegacyPeak, type LegacyBadge } from "@workspace/mountain-legacy";
 import { BASECAMP, SP, TYPE } from "@/constants/tokens";
 import type { LegacyTheme } from "@/components/legacy/LegacyParts";
-import { useScreenView } from "@/lib/analytics";
+import { prepareUsageAction, useScreenView } from "@/lib/analytics";
 import { useMountainLegacy } from "@/hooks/useMountainLegacy";
 import { publicDisplayName } from "@/utils/publicDisplayName";
 import {
@@ -34,6 +34,8 @@ import { useLegacyExitGuard } from "@/hooks/useLegacyExitGuard";
 import { useApp } from "@/context/AppContext";
 import { primaryTabTarget } from "@/utils/navigationTargets";
 import { legacyMountainTarget } from "@/utils/legacyMountainIntegration";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { finishWelcomeJourney } from "@/utils/onboardingContinuation";
 
 type Mode =
   | { kind: "home" }
@@ -63,14 +65,20 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
   /* Fences async completions (saves, pickers) to the owner that started them. */
   const ownerRef = useRef(userId ?? null);
   ownerRef.current = userId ?? null;
+  useEffect(() => {
+    ownerRef.current = userId ?? null;
+    return () => { ownerRef.current = null; };
+  }, [userId]);
   const stillOwner = () => ownerRef.current === ownerId && !!ownerId;
   const { user } = useUser();
-  const { summitId, name, action } = useLocalSearchParams<{ summitId?: string; name?: string; action?: string }>();
-  const { shellMode, activeExpedition } = useApp();
+  const { summitId, name, action, welcome } = useLocalSearchParams<{ summitId?: string; name?: string; action?: string; welcome?: string }>();
+  const fromWelcome = welcome === "1";
+  const { shellMode, activeExpedition, setShellMode } = useApp();
   const legacy = useMountainLegacy();
   const [mode, setMode] = useState<Mode>(action === "quick" ? { kind: "quick" } : { kind: "home" });
   const [view, setView] = useState<LegacyView>("gallery");
   const [dirty, setDirty] = useState(false);
+  const welcomeHistorySaved = useRef(false);
   const [mountainLinkError, setMountainLinkError] = useState<string | null>(null);
   const changeMode = (next: Mode) => { setDirty(false); setMode(next); };
   const { requestLeave } = useLegacyExitGuard(dirty, mode.kind !== "home", () => changeMode({ kind: "home" }));
@@ -132,20 +140,36 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
   const botPad = (Platform.OS === "web" ? 34 : insets.bottom) + 40;
 
   async function saveOne(outing: LegacyOuting) {
+    const completeHistory = fromWelcome && !welcomeHistorySaved.current ? prepareUsageAction("history_completed") : null;
     const isNew = !legacy.outings.some(o => o.id === outing.id);
     const badges = badgesEarnedBy(legacy.outings, [outing], legacy.gps);
     await legacy.save(outing);
     if (!stillOwner()) return;
+    if (fromWelcome) welcomeHistorySaved.current = true;
+    void completeHistory?.();
     changeMode(isNew ? { kind: "celebrate", peaks: outing.peaks, badges, photo: outing.photos[0] ?? null } : { kind: "detail", peakId: normalisePeakId(outing.peaks[0].id), outingId: outing.id });
   }
   async function saveMany(outings: LegacyOuting[]) {
+    const completeHistory = fromWelcome && !welcomeHistorySaved.current ? prepareUsageAction("history_completed") : null;
     const badges = badgesEarnedBy(legacy.outings, outings, legacy.gps);
     await legacy.saveMany(outings);
     if (!stillOwner()) return;
+    if (fromWelcome) welcomeHistorySaved.current = true;
+    void completeHistory?.();
     changeMode({ kind: "celebrate", peaks: outings.flatMap(o => o.peaks), badges });
   }
 
-  const back = () => requestLeave(() => mode.kind === "home" ? router.back() : changeMode({ kind: "home" }));
+  const [welcomeError, setWelcomeError] = useState<string | null>(null);
+  const finishWelcome = async () => {
+    if (!stillOwner()) return;
+    const complete = !welcomeHistorySaved.current ? prepareUsageAction("history_skipped") : null;
+    try {
+      await finishWelcomeJourney(AsyncStorage, { setShellMode, current: stillOwner,
+        navigateToDestination: route => router.replace(route as never) });
+      void complete?.();
+    } catch { if (stillOwner()) setWelcomeError("Your starting point could not be opened. Try again; your summits are saved."); }
+  };
+  const back = () => requestLeave(() => fromWelcome ? finishWelcome() : mode.kind === "home" ? router.back() : changeMode({ kind: "home" }));
   const title = { home: "Mountain legacy", quick: "Add previous summits", log: mode.kind === "log" && mode.outing ? "Edit ascent" : "Log an ascent", detail: mode.kind === "detail" && mode.outingId ? "Outing details" : "Summit", celebrate: "Collected", collections: "Collections", leaderboards: "Leaderboards", settings: "Legacy settings" }[mode.kind];
 
   let body: React.ReactNode;
@@ -166,7 +190,15 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
     body = <AscentForm initial={mode.outing} initialPeaks={mode.peaks} outings={legacy.outings} gps={legacy.gps} ownerId={userId}
       collectedIds={collectedIds} onSave={saveOne} onCancel={() => changeMode({ kind: "home" })} onDirtyChange={setDirty} loadRoutes={legacy.routeEstimates} />;
   } else if (mode.kind === "celebrate") {
-    body = <Celebration peaks={mode.peaks} badges={mode.badges} totalSummits={legacy.stats.uniqueSummits} photo={mode.photo} onDone={() => changeMode({ kind: "home" })} />;
+    body = <View style={{ gap: SP.md }}>
+      <Celebration peaks={mode.peaks} badges={mode.badges} totalSummits={legacy.stats.uniqueSummits} photo={mode.photo} onDone={() => changeMode({ kind: "home" })} />
+      {fromWelcome && <Text style={{ ...TYPE.body, color: t.textMuted }}>
+        Personal collection · based on the climbs you entered. Dates and ascent stay unknown unless supplied.
+        {" "}{legacy.syncStatus === "synced" ? "Synced to your account." : "Saved on this device; check Mountain Legacy for sync status."}
+        {" "}This is not GPS verification, leaderboard credit or progress up a virtual objective.
+      </Text>}
+      {fromWelcome && <LButton label="Continue to my starting point" onPress={finishWelcome} />}
+    </View>;
   } else if (mode.kind === "detail") {
     const peak = legacy.stats.peaks.find(p => normalisePeakId(p.id) === mode.peakId);
     body = peak ? <SummitDetail embedded peak={peak} outingId={mode.outingId} outings={legacy.outings} gps={legacy.gps}
@@ -204,6 +236,7 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
           action={mode.kind === "home" ? <Pressable accessibilityRole="button" accessibilityLabel="Legacy settings" testID="legacy-settings"
             onPress={() => changeMode({ kind: "settings" })} style={{ minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" }}><Settings size={20} color={t.accentText} /></Pressable> : undefined} />
       </View>
+      {!!welcomeError && <Text accessibilityRole="alert" style={{ ...TYPE.body, color: t.warning, padding: SP.md }}>{welcomeError}</Text>}
       {mode.kind === "quick" && isSignedIn && legacy.ready ? <LegacyPhotoProvider value={legacy.photoUri}>{body}</LegacyPhotoProvider> :
       <ScrollView key={mode.kind} contentInsetAdjustmentBehavior="never" automaticallyAdjustContentInsets={false}
         contentContainerStyle={{ paddingHorizontal: BASECAMP.gutter, paddingTop: SP.md, paddingBottom: botPad }}
@@ -211,6 +244,9 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
         <LegacyPhotoProvider value={legacy.photoUri}>{body}</LegacyPhotoProvider>
       </ScrollView>
       }
+      {fromWelcome && mode.kind === "home" && isSignedIn && <View style={{ padding: SP.md, paddingBottom: insets.bottom + SP.md }}>
+        <LButton label="Continue to my starting point" onPress={() => requestLeave(finishWelcome)} />
+      </View>}
     </View>
   );
 }

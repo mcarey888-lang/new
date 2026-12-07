@@ -29,6 +29,7 @@ function fixture() {
     finalize: vi.fn(async () => ({ error: null as unknown })) };
   return {
     clerkLoaded: true, email: "synthetic@example.invalid", password: "not-a-real-password", verifyCode: "synthetic-code",
+    emailInFlight: { current: false },
     signUp, openedAtRef: { current: 0 }, registrationAttempt: { current: null as any },
     prepareRegistrationMeasurement: vi.fn(() => completeRegistration),
     prepareAuthenticationUsage: vi.fn(() => completeUsage),
@@ -72,7 +73,10 @@ describe("actual email signup/verification handlers, synthetic boundaries", () =
     await handler("handleSignUp", f)();
     expect(f.completeRegistration).not.toHaveBeenCalled();
     expect(f.finishAuthentication).not.toHaveBeenCalled();
-    expect(f.setNeedsVerification).not.toHaveBeenCalled();
+    // Once Clerk created an attempt, a delivery failure must expose Resend and
+    // Change email rather than asking Create account to create it again.
+    if (failure === "send-code") expect(f.setNeedsVerification).toHaveBeenCalledWith(true);
+    else expect(f.setNeedsVerification).not.toHaveBeenCalled();
   });
   it("invalid input does not consume a choice or change auth behavior", async () => {
     const f = fixture(); f.email = "invalid";

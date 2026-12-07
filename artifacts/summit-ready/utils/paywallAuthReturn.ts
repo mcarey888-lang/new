@@ -40,9 +40,14 @@ export function usePaywallAuthReturn() {
     ? { returnTo: "paywall", ...rest, ...(next && { next }) }
     : {};
 
-  function finishAuthentication() {
+  function finishAuthentication(outcome?: "login" | "sign_up" | null) {
     if (isPaywall) {
       router.replace({ pathname: "/paywall", params: paywallParams });
+    } else if (outcome === "sign_up") {
+      // Only a completed NEW registration gets the optional personal-history
+      // invitation. A restored session/returning login is never a signup.
+      // The pending starting point remains intact until the invitation ends.
+      router.replace("/welcome-mountains");
     } else {
       router.replace("/");
     }

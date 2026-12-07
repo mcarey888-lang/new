@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/expo";
-import { View, Text, Switch, Pressable, StyleSheet, Platform } from "react-native";
+import { View, Text, Switch, Pressable, StyleSheet, Platform, Modal, ScrollView } from "react-native";
 import { T } from "@/constants/theme";
 import { privacySnapshot, privacyLoaded, subscribePrivacy, savePrivacyChoice, initialiseNativePrivacy } from "@/lib/privacy";
 import { MeasurementTestStatus } from "./MeasurementTestStatus";
 
 /** Non-blocking: essential features remain available without making a choice. */
-export function PrivacyChoices({ settings = false }: { settings?: boolean }) {
+export function PrivacyChoices({ settings = false, compact = false }: { settings?: boolean; compact?: boolean }) {
   const { userId } = useAuth();
   const [, refresh] = useState(0);
   const [analytics, setAnalytics] = useState(false);
@@ -15,6 +15,7 @@ export function PrivacyChoices({ settings = false }: { settings?: boolean }) {
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
+  const [details, setDetails] = useState(false);
   const inFlight = useRef(false);
   const currentOwner = useRef(userId);
   currentOwner.current = userId;
@@ -57,6 +58,34 @@ export function PrivacyChoices({ settings = false }: { settings?: boolean }) {
     }
     finally { inFlight.current = false; if (alive.current) setBusy(false); }
   }
+  // The first-launch prompt must not consume most of a small screen. No
+  // optional purpose is granted by continuing/dismissing. Full existing
+  // independent choices and disclosures stay accessible in this scrollable
+  // sheet and in Account settings; their save/auth behavior is unchanged.
+  if (compact && !settings) return <View style={styles.panel} accessibilityLabel="Optional privacy choices">
+    <Text style={styles.title}>You're in control</Text>
+    <Text style={styles.body}>Optional analytics is off until you choose. Sign-in and free recording work either way.</Text>
+    <View style={styles.row}>
+      <Pressable accessibilityRole="button" testID="privacy-not-now" disabled={busy || !privacyLoaded()}
+        style={[styles.button, { minHeight: 44, justifyContent: "center" }]} onPress={() => void save(false, false)}>
+        <Text style={styles.label}>Not now</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" testID="privacy-open-details" style={[styles.button, { minHeight: 44, justifyContent: "center" }]}
+        onPress={() => setDetails(true)}><Text style={styles.label}>Privacy choices</Text></Pressable>
+    </View>
+    {!!error && <Text accessibilityRole="alert" style={styles.body}>{error}</Text>}
+    <Modal visible={details} transparent animationType="slide" onRequestClose={() => setDetails(false)}>
+      <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.65)" }}>
+        <View style={{ maxHeight: "85%", backgroundColor: T.bg, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingBottom: 34 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close privacy choices without changing permission"
+            onPress={() => setDetails(false)} style={{ minHeight: 48, justifyContent: "center", paddingHorizontal: 20 }}>
+            <Text style={styles.label}>Close</Text>
+          </Pressable>
+          <ScrollView keyboardShouldPersistTaps="handled"><PrivacyChoices /></ScrollView>
+        </View>
+      </View>
+    </Modal>
+  </View>;
   return <View style={styles.panel} accessibilityLabel="Privacy choices">
     <Text style={styles.title}>Your privacy choices</Text>
     <Text style={styles.body}>Sign-in, purchases, maps and hike recording work without optional measurement. No optional events are sent before your choice. You can change or withdraw it here in You → Account.</Text>

@@ -388,10 +388,23 @@ describe("actual iOS component success/recovery, no live analytics", () => {
 describe("Apple fixes remain preserved outside explicitly authorized measurement changes", () => {
   const base = "df3dd0b0ff5f10052446996487be47de3f3ace14";
   const original = (path: string) => execFileSync("git", ["show", `${base}:artifacts/summit-ready/${path}`], { encoding: "utf8" });
-  it.each(["sign-in", "sign-up"])("preserves %s authentication logic outside the iOS branch and usage instrumentation", screen => {
+  it.each(["sign-in", "sign-up"])("preserves %s Apple token authentication while allowing reviewed email recovery and post-auth destinations", screen => {
     function withoutIOS(source: string) {
-      return source.replace('import IOSAppleSignIn from "@/components/IOSAppleSignIn";\n', "")
-        .replace(/\{Platform\.OS === "ios" && \([\s\S]*?\n          \)\}/g, "IOS_ONLY")
+      // The previous whole-screen freeze predates the explicitly requested
+      // signup/recovery revision. Keep the actual Apple authentication body
+      // frozen, not the unrelated email form/copy. Executed Apple tests above
+      // still cover first/returning, missing profile, cancellation/activation.
+      const ast = ts.createSourceFile("auth.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+      let apple = "";
+      function visit(node: ts.Node) {
+        if (ts.isVariableDeclaration(node) && node.name.getText(ast) === "handleApple")
+          apple = node.getText(ast);
+        ts.forEachChild(node, visit);
+      }
+      visit(ast);
+      expect(apple).not.toBe("");
+      return apple
+        .replace(/finishAuthentication\([^)]*\)/g, "finishAuthentication()")
         // This repair deliberately changes usage capture/handoff, not auth.
         .split("\n").filter(line => !line.includes('from "@/lib/analytics"')
           && !line.includes("RegistrationMeasurement")

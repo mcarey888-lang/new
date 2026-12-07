@@ -29,6 +29,8 @@ import { logAnalyticsEvent, prepareAuthenticationUsage, useScreenView } from "@/
 import { completedSSOOutcome } from "@/utils/socialAuthOutcome";
 import { prepareRegistrationMeasurement } from "@/lib/registrationMeasurement";
 import { RegistrationMeasurementChoices } from "@/components/RegistrationMeasurementChoices";
+import { clearRegistrationMeasurement } from "@/lib/registrationMeasurement";
+import { pendingEmailVerification } from "@/utils/signupRecovery";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -72,6 +74,52 @@ export default function SignUpScreen() {
   const [needsVerification, setNeedsVerification] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const registrationAttempt = useRef<ReturnType<typeof prepareRegistrationMeasurement> | null>(null);
+  const [resending, setResending] = useState(false);
+  const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
+  const emailInFlight = useRef(false);
+  const recoveredAttempt = useRef(false);
+  useEffect(() => {
+    if (!clerkLoaded || typeof signUp?.create !== "function" || recoveredAttempt.current) return;
+    recoveredAttempt.current = true;
+    const pendingEmail = pendingEmailVerification(signUp);
+    if (pendingEmail) {
+      setEmail(pendingEmail); setNeedsVerification(true);
+      setVerificationMessage("Continue your email verification. You can request a new code below.");
+      // A restarted attempt has no pre-registration partner permission ticket.
+      registrationAttempt.current = null;
+    }
+  }, [clerkLoaded, signUp]);
+
+  function changeEmail() {
+    if (loading || resending) return;
+    if (typeof signUp?.reset !== "function") {
+      setError("Your email could not be changed yet. Go back and reopen Create account.");
+      return;
+    }
+    // SDK reset is local-only, not account deletion/sign-out. Email remains
+    // editable; passwords/codes and one-shot advertising choices are cleared.
+    signUp.reset();
+    clearRegistrationMeasurement();
+    registrationAttempt.current = null;
+    setPassword(""); setVerifyCode(""); setNeedsVerification(false);
+    setError(null); setVerificationMessage(null);
+  }
+
+  async function resendCode() {
+    if (loading || resending || emailInFlight.current) return;
+    emailInFlight.current = true;
+    setResending(true); setError(null); setVerificationMessage(null);
+    try {
+      const { error: resendErr } = await withTimeout(signUp.verifications.sendEmailCode(), 20000) as any;
+      if (resendErr) {
+        setError(getClerkErrorMessage(resendErr, "Could not resend code — please try again."));
+        return;
+      }
+      setVerificationMessage("A new code has been sent. Check your inbox and spam folder.");
+    } catch {
+      setError("Could not resend code. Check your connection and try again.");
+    } finally { emailInFlight.current = false; setResending(false); }
+  }
 
   useEffect(() => {
     if (Platform.OS !== "android") return;
@@ -80,6 +128,7 @@ export default function SignUpScreen() {
   }, []);
 
   async function handleSignUp() {
+    if (emailInFlight.current) return;
     if (!clerkLoaded || typeof signUp?.create !== "function") {
       setError(authUnavailableMessage(Date.now() - openedAtRef.current));
       return;
@@ -93,6 +142,7 @@ export default function SignUpScreen() {
       setError("Password must be at least 8 characters.");
       return;
     }
+    emailInFlight.current = true;
     setLoading(true);
     setSignUpPhase("security");
     setError(null);
@@ -114,6 +164,7 @@ export default function SignUpScreen() {
         20000,
       ) as any;
       if (sendCodeErr) {
+        setNeedsVerification(true);
         setError(getClerkErrorMessage(sendCodeErr, "Could not send the verification code."));
         return;
       }
@@ -126,19 +177,22 @@ export default function SignUpScreen() {
           ?.longMessage ??
         (e?.errors as Array<{ longMessage?: string; message?: string }>)?.[0]
           ?.message;
-      const fallback = (e?.message as string) ?? JSON.stringify(err);
+      const fallback = (e?.message as string) ?? "Sign-up failed — check your connection and try again.";
       setError(clerkMsg ?? fallback ?? "Sign-up failed — please try again.");
     } finally {
       setSignUpPhase(null);
       setLoading(false);
+      emailInFlight.current = false;
     }
   }
 
   async function handleVerify() {
+    if (emailInFlight.current) return;
     if (!clerkLoaded || typeof signUp?.verifications?.verifyEmailCode !== "function") {
       setError(authUnavailableMessage(Date.now() - openedAtRef.current));
       return;
     }
+    emailInFlight.current = true;
     setLoading(true);
     setError(null);
     try {
@@ -161,7 +215,7 @@ export default function SignUpScreen() {
           // (a privacy save intentionally fences older usage tickets).
           void completeUsage("sign_up", "email").then(() =>
             completeRegistration?.("sign_up", registrationSession));
-          finishAuthentication();
+          finishAuthentication("sign_up");
         } else {
           setError(getClerkErrorMessage(finalizeErr, "Could not finish creating your account."));
         }
@@ -178,6 +232,7 @@ export default function SignUpScreen() {
         "Verification failed.";
       setError(msg);
     } finally {
+      emailInFlight.current = false;
       setLoading(false);
     }
   }
@@ -203,7 +258,7 @@ export default function SignUpScreen() {
         await withTimeout(ssoSetActive({ session: sessionId }), 20000);
         if (outcome) void completeUsage(outcome, "google").then(() =>
           completeRegistration(outcome, sessionId));
-        finishAuthentication();
+        finishAuthentication(outcome);
       } else {
         setError("Google sign-in didn't complete — please try again.");
       }
@@ -252,7 +307,7 @@ export default function SignUpScreen() {
         if (!finalizeErr) {
           void completeUsage("login", "apple").then(() =>
             completeRegistration("login", registrationSession));
-          finishAuthentication();
+          finishAuthentication("login");
         } else {
           setError(getClerkErrorMessage(finalizeErr, "Apple sign-up didn't complete — please try again."));
         }
@@ -274,7 +329,7 @@ export default function SignUpScreen() {
           if (!finalizeErr) {
             void completeUsage("sign_up", "apple").then(() =>
               completeRegistration("sign_up", registrationSession));
-            finishAuthentication();
+            finishAuthentication("sign_up");
           } else {
             setError(getClerkErrorMessage(finalizeErr, "Apple sign-up didn't complete — please try again."));
           }
@@ -319,11 +374,12 @@ export default function SignUpScreen() {
               keyboardType="number-pad"
               autoFocus
             />
-            {error && <Text style={s.error}>{error}</Text>}
+            {verificationMessage && <Text accessibilityLiveRegion="polite" style={s.subtitle}>{verificationMessage}</Text>}
+            {error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
             <TouchableOpacity
               style={[s.primaryBtn, !verifyCode && { opacity: 0.5 }]}
               onPress={handleVerify}
-              disabled={loading || !verifyCode}
+              disabled={loading || resending || !verifyCode}
               activeOpacity={0.85}
             >
               <LinearGradient colors={["#3ECF75", "#2AB860"]} style={s.btnGrad}>
@@ -331,27 +387,16 @@ export default function SignUpScreen() {
               </LinearGradient>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={async () => {
-                try {
-                  const { error: resendErr } = await withTimeout(
-                    signUp?.verifications?.sendEmailCode(),
-                    20000,
-                  ) as any;
-                  if (resendErr) {
-                    setError(getClerkErrorMessage(resendErr, "Could not resend code — please try again."));
-                  }
-                } catch (err: unknown) {
-                  const e = err as Record<string, unknown>;
-                  const msg = (e?.errors as Array<{ longMessage?: string; message?: string }>)?.[0]?.longMessage
-                    ?? (e?.errors as Array<{ message?: string }>)?.[0]?.message
-                    ?? (e?.message as string)
-                    ?? "Could not resend code — please try again.";
-                  setError(msg);
-                }
-              }}
+              onPress={() => void resendCode()}
+              disabled={loading || resending}
               style={s.link}
             >
-              <Text style={s.linkText}>Resend code</Text>
+              <Text style={s.linkText}>{resending ? "Sending a new code…" : "Resend code"}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity testID="signup-change-email" accessibilityRole="button"
+              accessibilityLabel="Change incorrect email address" disabled={loading || resending}
+              onPress={changeEmail} style={[s.link, { minHeight: 48, justifyContent: "center" }]}>
+              <Text style={s.linkText}>Change email / back to signup</Text>
             </TouchableOpacity>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -367,12 +412,17 @@ export default function SignUpScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back to introduction"
+            disabled={loading || googleLoading || appleLoading} style={[s.link, { minHeight: 48, justifyContent: "center" }]}
+            onPress={() => router.canGoBack() ? router.back() : router.replace("/")}>
+            <Text style={s.linkText}>Back</Text>
+          </TouchableOpacity>
           <View style={s.logoWrap}>
             <Image source={require("@/assets/images/logo.gif")} style={s.logo} resizeMode="contain" />
           </View>
 
           <Text style={s.title}>Create your account</Text>
-          <Text style={s.subtitle}>Join SummitReady and start your mountain journey</Text>
+          <Text style={s.subtitle}>One account for your mountains. Explore and record for free—no payment details required.</Text>
           <RegistrationMeasurementChoices busy={loading || googleLoading || appleLoading} />
 
           {Platform.OS === "ios" && (
@@ -434,7 +484,7 @@ export default function SignUpScreen() {
             </TouchableOpacity>
           </View>
 
-          {error && <Text style={s.error}>{error}</Text>}
+          {error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
 
           <TouchableOpacity
             style={[s.primaryBtn, (!email || !password) && { opacity: 0.5 }]}

@@ -151,9 +151,9 @@ export default function LandingScreen() {
   }
 
   const features: { icon: LucideIcon; text: string }[] = [
-    { icon: MapPin,    text: "Train for any mountain using hills near you" },
-    { icon: TrendingUp, text: "Structured plans or freestyle explore mode" },
-    { icon: Activity,  text: "Log sessions, earn badges, track progress" },
+    { icon: MapPin,    text: "Explore & record real hikes and your past summits" },
+    { icon: Activity,  text: "Virtual expeditions powered by your local hikes" },
+    { icon: TrendingUp, text: "Train for a real mountain with a structured plan" },
   ];
 
   return (
@@ -181,7 +181,7 @@ export default function LandingScreen() {
             />
           </TouchableOpacity>
           <Text style={styles.tagline}>
-            Train for any mountain{"\n"}using hills near you
+            Your mountains. Your next adventure.
           </Text>
         </Animated.View>
 

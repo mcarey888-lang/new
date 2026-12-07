@@ -31,6 +31,6 @@ describe("sign-up security-check progress", () => {
     expect(create).toContain("signUp.create({ emailAddress: email.trim(), password })");
     expect(create.match(/20000,/g)).toHaveLength(2);
     expect(create).toContain("setNeedsVerification(true)");
-    expect(source).toContain("finishAuthentication();");
+    expect(source).toContain('finishAuthentication("sign_up");');
   });
 });

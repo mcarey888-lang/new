@@ -2,6 +2,7 @@
  * Not a Clerk session, a physical device, or provider receipt evidence. */
 import React, { act } from "react";
 vi.mock("@/utils/legacyMountainIntegration", () => import("./legacyMountainIntegration"));
+vi.mock("@/utils/onboardingContinuation", () => import("./onboardingContinuation"));
 vi.mock("@/components/MountainArtworkImage", () => ({ MountainArtworkImage: "ArtworkImage" }));
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +11,12 @@ const f = vi.hoisted(() => ({
   search: [] as any[], searches: [] as any[], board: {} as any,
   alerts: vi.fn(), push: vi.fn(), back: vi.fn(), mutate: vi.fn(), dispatch: vi.fn(), openMaps: vi.fn(),
   prevent: null as any, hardware: null as any, captures: vi.fn(), shares: vi.fn(),
+  replace: vi.fn(), setShellMode: vi.fn(async () => {}), events: [] as string[], storage: new Map<string, string>(),
 }));
+vi.mock("@react-native-async-storage/async-storage", () => ({ default: {
+  getItem: async (key: string) => f.storage.get(key) ?? null,
+  removeItem: async (key: string) => { f.storage.delete(key); },
+} }));
 vi.mock("react-native", () => ({
   Platform: { get OS() { return f.os; }, select: (p: any) => p.default },
   View: "View", Text: "Text", Pressable: "Pressable", ScrollView: "ScrollView", TextInput: "TextInput",
@@ -26,7 +32,7 @@ vi.mock("@react-navigation/native", async () => {
     usePreventRemove: (dirty: boolean, fn: any) => { f.prevent = { dirty, fn }; },
     useFocusEffect: (fn: any) => useEffect(fn, [fn]) };
 });
-vi.mock("expo-router", () => ({ router: { push: f.push, back: f.back }, useLocalSearchParams: () => f.params }));
+vi.mock("expo-router", () => ({ router: { push: f.push, back: f.back, replace: f.replace }, useLocalSearchParams: () => f.params }));
 vi.mock("@clerk/expo", () => ({ useAuth: () => ({ userId: f.user, isSignedIn: !!f.user }), useUser: () => ({ user: null }) }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 20, bottom: 20 }) }));
 vi.mock("expo-image", () => ({ Image: "Image" }));
@@ -51,8 +57,8 @@ vi.mock("@/constants/tokens", async () => import("../constants/tokens"));
 vi.mock("@/utils/publicDisplayName", () => ({ publicDisplayName: () => "Fixture walker" }));
 vi.mock("@/utils/openMaps", () => ({ openMapPin: (...args: any[]) => f.openMaps(...args) }));
 vi.mock("@/utils/mountainImage", () => ({ hasApprovedMountainImage: () => false, mountainImageUri: () => "" }));
-vi.mock("@/lib/analytics", () => ({ useScreenView: vi.fn() }));
-vi.mock("@/context/AppContext", () => ({ useApp: () => ({ shellMode: "expedition", activeExpedition: null }) }));
+vi.mock("@/lib/analytics", () => ({ useScreenView: vi.fn(), prepareUsageAction: (name: string) => async () => { f.events.push(name); } }));
+vi.mock("@/context/AppContext", () => ({ useApp: () => ({ shellMode: "expedition", activeExpedition: null, setShellMode: f.setShellMode }) }));
 vi.mock("@/hooks/useMountainLegacy", () => ({ useMountainLegacy: () => f.legacy }));
 vi.mock("@/hooks/useLegacyExitGuard", async () => import("../hooks/useLegacyExitGuard"));
 vi.mock("@/utils/navigationTargets", async () => import("./navigationTargets"));
@@ -103,9 +109,45 @@ beforeEach(() => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   (globalThis as any).requestAnimationFrame = (cb: () => void) => { cb(); return 1; };
   history();
+  f.events = []; f.storage.clear();
 });
 afterEach(async () => { if (tree) await act(async () => tree!.unmount()); tree = null; });
 describe("simplified Legacy: actual screen handlers, isolated synthetic adapters", () => {
+  it("post-signup bulk logging saves unknown gain/date, celebrates and continues without ranking or a second history store", async () => {
+    f.params = { action: "quick", welcome: "1" };
+    await mount();
+    const row = outing("welcome-one", { gain: { source: "unknown" } });
+    await act(async () => tree!.root.findByType(QuickAdd).props.onSaveMany([row]));
+    expect(f.legacy.saveMany).toHaveBeenCalledExactlyOnceWith([row]);
+    expect(text()).toContain("Personal collection");
+    expect(text()).toContain("not GPS verification");
+    expect(f.events).toEqual(["history_completed"]);
+    // View collection before continuing must not mislabel a saved history as skipped.
+    await act(async () => tree!.root.findByType(Celebration).props.onDone());
+    await tap("Continue to my starting point");
+    expect(f.replace).toHaveBeenLastCalledWith("/(tabs)/explore");
+    expect(f.events).toEqual(["history_completed"]);
+  });
+  it("a failed history save neither celebrates nor emits completion", async () => {
+    f.params = { action: "quick", welcome: "1" }; f.legacy.saveMany.mockRejectedValueOnce(new Error("synthetic local save failure"));
+    await mount();
+    await expect(tree!.root.findByType(QuickAdd).props.onSaveMany([outing()])).rejects.toThrow("synthetic");
+    expect(f.events).toEqual([]);
+    expect(tree!.root.findAllByType(Celebration)).toHaveLength(0);
+  });
+  it("a signup-history completion belonging to an old account never navigates or measures", async () => {
+    f.params = { action: "quick", welcome: "1" };
+    let release!: () => void;
+    f.legacy.saveMany.mockImplementationOnce(() => new Promise<void>(resolve => { release = resolve; }));
+    await mount();
+    let pending!: Promise<void>;
+    await act(async () => { pending = tree!.root.findByType(QuickAdd).props.onSaveMany([outing()]); });
+    f.user = "fixture-other"; history();
+    await act(async () => tree!.update(<Screen />));
+    await act(async () => { release(); await pending; });
+    expect(f.events).toEqual([]);
+    expect(f.replace).not.toHaveBeenCalled();
+  });
   it("keeps empty profiles usable with compact entries and no storage administration", async () => {
     await mount();
     expect(text()).toContain("Add previous summits");

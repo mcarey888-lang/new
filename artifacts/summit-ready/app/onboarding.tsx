@@ -5,7 +5,9 @@
  * five asks the user for anything, and it asks after the product has been
  * explained rather than before. The step list lives in
  * `utils/onboardingSteps.ts` and is exactly six long; this screen renders
- * that list and has no way to render a seventh.
+ * that list and has no way to render a seventh. Finishing the last step
+ * calls finish directly; the Mountain Legacy invitation now happens after
+ * signup, outside this flow.
  *
  * ── NOTHING HERE IS A NUMBER ──────────────────────────────────────────────
  * Onboarding happens before the user has recorded anything, so any figure on
@@ -45,7 +47,7 @@ import { privacyLoaded, privacySnapshot, saveUsagePrivacyChoice, subscribePrivac
 import {
   BANK_NOTE, BANK_POINTS, COACH_BOUNDARY, COACH_DISCLAIMER, COACH_POINTS,
   INTENT_FOOTNOTE, ONBOARDING_INTENTS, ONBOARDING_PATHS, ONBOARDING_STEPS,
-  PATHS_FOOTNOTE, READY_POINTS, destinationFor,
+  FREE_POINTS, PAID_NOTE, PATHS_FOOTNOTE, READY_POINTS, destinationFor,
   type OnboardingIntent, type OnboardingStepId,
 } from "@/utils/onboardingSteps";
 import { continueFromOnboarding } from "@/utils/onboardingContinuation";
@@ -102,18 +104,7 @@ export default function OnboardingScreen() {
     setIndex(i => Math.max(0, i - 1));
   }
 
-  /* Optional seventh moment, outside ONBOARDING_STEPS: shown only after the
-     six-step flow is complete and its completion persisted. Never on Skip. */
-  const [legacyOffer, setLegacyOffer] = useState(false);
-  async function offerLegacy() {
-    await AsyncStorage.setItem(ONBOARDING_SEEN_KEY, "1").catch(() => {});
-    setLegacyOffer(true);
-  }
-  async function finishWithLegacy(collect: boolean) {
-    await finish("finish", collect);
-  }
-
-  async function finish(action: "finish" | "skip" = "finish", collectLegacy = false) {
+  async function finish(action: "finish" | "skip" = "finish") {
     if (finishing.current) return;
     finishing.current = true;
     const completeUsage = prepareUsageAction(
@@ -125,7 +116,7 @@ export default function OnboardingScreen() {
         setShellMode,
         navigateToAuth: route => router.replace(route as any),
         navigateToDestination: route => router.replace(route as any),
-      }, collectLegacy);
+      });
       void completeUsage();
     } catch {
       finishing.current = false;
@@ -134,7 +125,7 @@ export default function OnboardingScreen() {
   }
 
   function next() {
-    if (last) { void offerLegacy(); return; }
+    if (last) { void finish("finish"); return; }
     setIndex(i => Math.min(total - 1, i + 1));
   }
 
@@ -176,10 +167,11 @@ export default function OnboardingScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Section key={step.id} entering={reducedMotion ? undefined : FadeIn.duration(280)}>
-          <Text style={styles.headline} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.6}>
+          <Text style={styles.headline} accessibilityRole="header" maxFontSizeMultiplier={1.4}>
             {step.headline}
           </Text>
           {step.lede ? <Text style={styles.lede}>{step.lede}</Text> : null}
+          {first ? <Text style={styles.footnote}>Explore, GPS recording and your personal mountain history are free. Create an account to save your progress—no payment details required.</Text> : null}
         </Section>
 
         {first && privacyLoaded() && (!privacySnapshot() || usageError) ? (
@@ -206,7 +198,9 @@ export default function OnboardingScreen() {
                   <View style={styles.pathIcon}>
                     {path.id === "training"
                       ? <MountainIcon size={19} color={BASECAMP.accentInk} />
-                      : <Flag size={18} color={BASECAMP.accentInk} />}
+                      : path.id === "expedition"
+                        ? <Flag size={18} color={BASECAMP.accentInk} />
+                        : <Compass size={18} color={BASECAMP.accentInk} />}
                   </View>
                   <View style={styles.pathText}>
                     <Text style={styles.pathTitle}>{path.title}</Text>
@@ -288,7 +282,10 @@ export default function OnboardingScreen() {
               return (
                 <Pressable
                   key={option.id}
-                  onPress={() => setIntent(on ? null : option.id)}
+                  onPress={() => {
+                    setIntent(on ? null : option.id);
+                    if (!on) void logUsageMilestone("onboarding_starting_point_selected", { surface: option.id });
+                  }}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: on }}
                   accessibilityLabel={`${option.title}. ${option.why}`}
@@ -312,7 +309,7 @@ export default function OnboardingScreen() {
 
         {step.id === "ready" ? (
           <Section entering={enter(80)} style={styles.stack}>
-            {READY_POINTS.map((point, i) => (
+            {READY_POINTS.map(point => (
               <View key={point} style={styles.readyRow}>
                 <View style={styles.readyMark}>
                   <Check size={12} color={BASECAMP.accent} strokeWidth={3} />
@@ -320,6 +317,15 @@ export default function OnboardingScreen() {
                 <Text style={styles.readyText}>{point}</Text>
               </View>
             ))}
+            <SRSubPanel radius={7} style={styles.freePanel}>
+              <View style={styles.freeBody}>
+                <SREyebrow tone={BASECAMP.accent}>FREE TO START</SREyebrow>
+                {FREE_POINTS.map(point => (
+                  <Text key={point} style={styles.freeText}>{point}</Text>
+                ))}
+                <Text style={styles.freeNote}>{PAID_NOTE}</Text>
+              </View>
+            </SRSubPanel>
             {destination ? (
               <SRSubPanel radius={6.5} style={styles.destination}>
                 <View style={styles.destinationRow}>
@@ -344,27 +350,6 @@ export default function OnboardingScreen() {
           </Section>
         ) : null}
       </ScrollView>
-
-      {legacyOffer ? (
-        <View style={[StyleSheet.absoluteFill, styles.legacyOffer, { paddingTop: topPad + SP.xl, paddingBottom: Platform.OS === "web" ? 34 : insets.bottom + 16 }]} testID="onboarding-legacy-offer">
-          <View style={{ flex: 1, justifyContent: "center" }}>
-            <SREyebrow tone={BASECAMP.accent}>OPTIONAL · MOUNTAIN LEGACY</SREyebrow>
-            <Text style={[styles.headline, { marginTop: SP.md }]} accessibilityRole="header">{"Your adventure didn\u2019t start today"}</Text>
-            <Text style={styles.lede}>
-              Collect the summits you climbed before SummitReady. Dates and figures are optional. Photos stay private to your account.
-              {isSignedIn ? "" : " You can do this from You once you have an account."}
-            </Text>
-          </View>
-          <Pressable onPress={() => void finishWithLegacy(true)} accessibilityRole="button" style={styles.nextBtn} testID="onboarding-legacy-collect"
-            accessibilityLabel={isSignedIn ? "Add my past summits" : "Continue and add summits later"}>
-            <Text style={styles.nextText}>{isSignedIn ? "Add my past summits" : "Continue"}</Text>
-            <ChevronRight size={17} color={BASECAMP.accentInk} />
-          </Pressable>
-          <Pressable onPress={() => void finishWithLegacy(false)} hitSlop={HIT.slop} accessibilityRole="button" accessibilityLabel="Not now, skip past summits" style={styles.skip} testID="onboarding-legacy-skip">
-            <Text style={styles.skipText}>Not now</Text>
-          </Pressable>
-        </View>
-      ) : null}
 
       {/* ── One footer, on every screen ──────────────────────────────── */}
       <View style={[styles.footer, { paddingBottom: Platform.OS === "web" ? 20 : insets.bottom + 12 }]}>
@@ -439,7 +424,7 @@ const styles = StyleSheet.create({
 
   body: { paddingHorizontal: BASECAMP.gutter, paddingTop: SP.lg },
   headline: {
-    ...TYPE.hero, fontSize: 40, lineHeight: 42, letterSpacing: -1.2,
+    ...TYPE.hero, fontSize: 36, lineHeight: 40, letterSpacing: -1.0,
     color: BASECAMP.text,
   },
   lede: { marginTop: 12, fontSize: 14, lineHeight: 21, fontFamily: "Inter_400Regular", color: BASECAMP.textMuted },
@@ -541,7 +526,10 @@ const styles = StyleSheet.create({
     fontSize: 12.5, lineHeight: 17, fontFamily: "Inter_400Regular", color: BASECAMP.textMuted,
   },
   signInLink: { fontFamily: "Inter_700Bold", color: BASECAMP.accent },
-  legacyOffer: { backgroundColor: BASECAMP.ink, paddingHorizontal: BASECAMP.gutter, zIndex: 10 },
+  freePanel: { marginTop: SP.sm },
+  freeBody: { padding: 13, gap: 7 },
+  freeText: { ...TYPE.small, fontSize: 12.5, lineHeight: 18, color: BASECAMP.textStrong },
+  freeNote: { marginTop: 2, fontSize: 11.5, lineHeight: 16, fontFamily: "Inter_400Regular", color: BASECAMP.textDim },
   skip: { marginTop: SP.xs, minHeight: HIT.minTarget, alignItems: "center", justifyContent: "center" },
   skipText: { ...TYPE.smallBold, color: BASECAMP.textDim },
 });

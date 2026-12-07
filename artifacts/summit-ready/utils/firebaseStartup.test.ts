@@ -124,6 +124,8 @@ async function boot(raw: string | null = saved(), initial: Auth = initialAuth) {
     MeasurementTestStatus: () => null, styles: {}, ls: {}, T: { bgGrad: [] },
     LinearGradient: "loading", Image: "image", ActivityIndicator: "spinner",
     Text: "text", View: "view", Switch: "switch", Pressable: "button",
+    ScrollView: pass,
+    Modal: ({ visible, children }: { visible: boolean; children?: React.ReactNode }) => visible ? children : null,
     require: () => "synthetic-logo",
     scheduleClerkStartupFallback: (slow: () => void, timeout: () => void) => {
       const a = setTimeout(slow, 8000), b = setTimeout(timeout, 30000);

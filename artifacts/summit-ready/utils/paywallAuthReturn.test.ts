@@ -17,6 +17,20 @@ describe("paywall sign-in return", () => {
     replace.mockReset();
     getParams.mockReset();
   });
+  it("invites only a confirmed new account, never login/restoration/ambiguous auth", () => {
+    getParams.mockReturnValue({});
+    usePaywallAuthReturn().finishAuthentication("sign_up");
+    expect(replace).toHaveBeenLastCalledWith("/welcome-mountains");
+    for (const outcome of ["login", null, undefined] as const) {
+      usePaywallAuthReturn().finishAuthentication(outcome);
+      expect(replace).toHaveBeenLastCalledWith("/");
+    }
+  });
+  it("preserves an explicit purchase return for new signup without requiring purchase", () => {
+    getParams.mockReturnValue({ returnTo: "paywall", tier: "pro" });
+    usePaywallAuthReturn().finishAuthentication("sign_up");
+    expect(replace).toHaveBeenCalledWith({ pathname: "/paywall", params: { tier: "pro" } });
+  });
 
   it("returns to the same questionnaire paywall after authentication", () => {
     getParams.mockReturnValue({

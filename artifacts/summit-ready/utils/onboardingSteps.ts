@@ -32,14 +32,14 @@ export interface OnboardingStep {
 export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
   {
     id: "welcome",
-    headline: "HIGHER\nEVERY DAY",
-    lede: "Train. Explore. Achieve.\nTurn everyday hills into extraordinary adventures.",
+    headline: "Your mountains. Your next adventure.",
+    lede: "Explore and record your climbs, take on virtual expeditions, or train for your next mountain.",
     cta: "Get started",
   },
   {
     id: "paths",
-    headline: "TWO WAYS\nTO GO HIGHER",
-    lede: "Choose your path, or explore both.",
+    headline: "THREE WAYS\nIN, ONE ACCOUNT",
+    lede: "Use one, or all three. They share the same mountain space.",
   },
   {
     id: "bank",
@@ -67,7 +67,7 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
 /* ── Screen 2 · the two paths ───────────────────────────────────────────── */
 
 export interface OnboardingPath {
-  id: "training" | "expedition";
+  id: "explore" | "expedition" | "training";
   title: string;
   body: string;
 }
@@ -80,19 +80,24 @@ export interface OnboardingPath {
  */
 export const ONBOARDING_PATHS: readonly OnboardingPath[] = [
   {
-    id: "training",
-    title: "Train for a specific mountain",
-    body: "A personalised plan that builds your readiness for a real mountain you intend to climb.",
+    id: "explore",
+    title: "Explore & record",
+    body: "Find real hikes from the community, record your own and keep a private history of the summits you have already climbed.",
   },
   {
     id: "expedition",
-    title: "Take on an expedition",
-    body: "Turn the hills near you into stages of a bigger adventure, and climb towards an iconic objective.",
+    title: "Virtual expeditions",
+    body: "Your real local hikes count towards a simulated objective. Progress is earned near home; it is not a claim that you stood on that summit.",
+  },
+  {
+    id: "training",
+    title: "Train for a mountain",
+    body: "Structured preparation for a real mountain you intend to climb, built around your goal and your recorded progress.",
   },
 ] as const;
 
 export const PATHS_FOOTNOTE =
-  "You are not choosing permanently — both are always there.";
+  "You are not choosing permanently. All three live in the same account.";
 
 /* ── Screen 3 · the Elevation Bank ──────────────────────────────────────── */
 
@@ -155,34 +160,47 @@ export interface OnboardingIntent {
 export const ONBOARDING_INTENTS: readonly OnboardingIntent[] = [
   {
     id: "training",
-    title: "I have a mountain in mind",
-    why: "Set it as your goal and get a plan built around it.",
+    title: "Train for a mountain",
+    why: "Set a real mountain as your goal and prepare for it.",
     destination: "Training Basecamp",
   },
   {
     id: "expedition",
-    title: "I want a big objective",
-    why: "Pick an expedition and climb it through the hills near you.",
+    title: "Take on a virtual expedition",
+    why: "Pick a simulated objective and progress with real local hikes.",
     destination: "Expeditions",
   },
   {
     id: "explore",
-    title: "I'm just getting started",
-    why: "Look around, find hills near you and record your first hike.",
+    title: "Explore & record",
+    why: "Find hikes, record your climbs and collect past summits.",
     destination: "Explore",
   },
 ] as const;
 
 export const INTENT_FOOTNOTE =
-  "Not a permanent choice — it only decides where you start.";
+  "Only decides where you start. One account, and you can switch any time.";
 
 /* ── Screen 6 · the close ───────────────────────────────────────────────── */
 
 export const READY_POINTS: readonly string[] = [
-  "Train for real mountains using the hills near you",
-  "Record every hike, online or off",
-  "Build your Elevation Bank with every metre you climb",
+  "Explore & record: discover hikes, record your climbs and keep a private summit history",
+  "Virtual expeditions: real local activity towards a simulated objective",
+  "Train for a mountain: structured preparation for a real climb",
 ] as const;
+
+/* ── Free vs paid, shown before signup. Mirrors @workspace/membership tiers:
+   "explore" is the free tier; "expeditions" and "pro" are paid entitlements.
+   No prices or trials are stated here because none are configured in code. */
+export const FREE_POINTS: readonly string[] = [
+  "Explore is free: discover hikes and browse the community",
+  "GPS recording and your hike history, where your device supports it",
+  "No payment details needed to create your account",
+] as const;
+
+export const PAID_NOTE =
+  "Full Virtual expeditions and Pro training are paid memberships. "
+  + "You can see what they include inside the app before deciding.";
 
 /** Where a chosen intent lands. Null means the app's usual starting point. */
 export function destinationFor(intentId: string | null): OnboardingIntent | null {

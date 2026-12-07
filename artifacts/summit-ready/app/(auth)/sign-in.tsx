@@ -228,7 +228,7 @@ export default function SignInScreen() {
         await withTimeout(ssoSetActive({ session: sessionId }), 20000);
         if (outcome) void completeUsage(outcome, "google").then(() =>
           completeRegistration(outcome, sessionId));
-        finishAuthentication();
+        finishAuthentication(outcome);
       } else {
         setError("Google sign-in didn't complete — please try again.");
       }
@@ -297,7 +297,7 @@ export default function SignInScreen() {
           if (!finalizeErr) {
             void completeUsage("sign_up", "apple").then(() =>
               completeRegistration("sign_up", registrationSession));
-            finishAuthentication();
+            finishAuthentication("sign_up");
           } else {
             setError(getClerkErrorMessage(finalizeErr, "Apple sign-in didn't complete — please try again."));
           }

@@ -46,8 +46,8 @@ describe("the flow is six screens", () => {
   it("carries the approved headlines", () => {
     const headlines = ONBOARDING_STEPS.map(s => s.headline.replace(/\n/g, " "));
     expect(headlines).toEqual([
-      "HIGHER EVERY DAY",
-      "TWO WAYS TO GO HIGHER",
+      "Your mountains. Your next adventure.",
+      "THREE WAYS IN, ONE ACCOUNT",
       "EVERY METRE COUNTS.",
       "YOUR AI MOUNTAIN COACH",
       "WHAT BRINGS YOU HERE?",

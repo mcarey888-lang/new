@@ -11,7 +11,7 @@ import { withTimeout } from "@/utils/withTimeout";
 
 type Props = {
   mode: "sign_in" | "sign_up"; disabled: boolean;
-  onBusy: (value: boolean) => void; onError: (value: string | null) => void; onSuccess: () => void;
+  onBusy: (value: boolean) => void; onError: (value: string | null) => void; onSuccess: (outcome?: "login" | "sign_up") => void;
 };
 export default function IOSAppleSignIn({ mode, disabled, onBusy, onError, onSuccess }: Props) {
   // The pinned SDK's dedicated hook uses the legacy token-capable resources,
@@ -74,7 +74,7 @@ export default function IOSAppleSignIn({ mode, disabled, onBusy, onError, onSucc
       }
       setPending(null); setValues({});
       stage = "navigation";
-      onSuccess();
+      onSuccess(outcome);
     } catch (error) {
       if (alive.current) {
         const message = appleFailureMessage(error, stage);

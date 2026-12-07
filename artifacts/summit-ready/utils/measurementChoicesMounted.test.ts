@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const f = vi.hoisted(() => ({ owner: "user_A" as string | null, loaded: true, saved: null as any, save: vi.fn(async (..._args: unknown[]) => {}) }));
 vi.mock("@clerk/expo", () => ({ useAuth: () => ({ userId: f.owner }) }));
 vi.mock("react-native", () => ({ View: "View", Text: "Text", Switch: "Switch", Pressable: "Pressable",
+  ScrollView: "ScrollView", Modal: ({ visible, children }: any) => visible ? children : null,
   StyleSheet: { create: (x: unknown) => x }, Platform: { OS: "android" } }));
 vi.mock("@/constants/theme", () => ({ T: {} }));
 vi.mock("@/lib/privacy", () => ({ privacySnapshot: () => f.saved, privacyLoaded: () => f.loaded,
@@ -16,6 +17,26 @@ beforeEach(() => {
 });
 const af = (owner: string) => ({ owner, allowed: true, generation: "synthetic-generation", choiceAt: 1 });
 describe("mounted independent measurement choices (synthetic identity, no SDK/provider)", () => {
+  it("keeps the initial prompt compact, with no implicit grant and full choices on request", async () => {
+    let tree: any;
+    await act(async () => { tree = create(React.createElement(PrivacyChoices, { compact: true })); });
+    expect(tree.root.findAllByType("Switch")).toHaveLength(0);
+    expect(f.save).not.toHaveBeenCalled();
+    await act(async () => tree.root.findByProps({ testID: "privacy-open-details" }).props.onPress());
+    expect(tree.root.findByProps({ accessibilityLabel: "Allow usage analytics" }).props.value).toBe(false);
+    expect(tree.root.findByProps({ accessibilityLabel: "Allow Reddit measurement via AppsFlyer" }).props.value).toBe(false);
+    expect(tree.root.findByProps({ accessibilityLabel: "Allow ChatGPT measurement via AppsFlyer" }).props.value).toBe(false);
+    await act(async () => tree.root.findByProps({ accessibilityLabel: "Close privacy choices without changing permission" }).props.onPress());
+    expect(f.save).not.toHaveBeenCalled();
+    await act(async () => tree.unmount());
+  });
+  it("Not now explicitly declines every optional purpose without blocking free use", async () => {
+    let tree: any;
+    await act(async () => { tree = create(React.createElement(PrivacyChoices, { compact: true })); });
+    await act(async () => tree.root.findByProps({ testID: "privacy-not-now" }).props.onPress());
+    expect(f.save).toHaveBeenCalledExactlyOnceWith(false, false, false, "user_A", false, false);
+    await act(async () => tree.unmount());
+  });
   it("announces saved permission rather than Firebase receipt, and clears success for an unsaved edit", async () => {
     let tree: any;
     await act(async () => { tree = create(React.createElement(PrivacyChoices, { settings: true })); });

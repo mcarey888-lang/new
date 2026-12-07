@@ -119,6 +119,27 @@ export async function restorePendingOnboardingIntent(
   return pending;
 }
 
+/** End the optional post-signup history step without replaying it. No pending
+ * choice means the useful free Explore route, not a compulsory training setup.
+ * All destinations are local allowlisted intents, never caller-provided URLs. */
+export async function finishWelcomeJourney(
+  storage: OnboardingStorage,
+  dependencies: {
+    setShellMode(mode: "training" | "expedition"): Promise<void>;
+    navigateToDestination(route: string): void;
+    current(): boolean;
+  },
+  beginner = false,
+): Promise<void> {
+  if (!dependencies.current()) return;
+  const pending = await consumePendingOnboardingIntent(storage);
+  if (!dependencies.current()) return;
+  if (pending.status === "storage-error") throw new Error("Your starting point could not be read.");
+  const intent = beginner ? "explore" : pending.status === "restored" ? pending.intentId ?? "explore" : "explore";
+  await dependencies.setShellMode(shellForIntent(intent));
+  if (dependencies.current()) dependencies.navigateToDestination(routeForIntent(intent));
+}
+
 export function shouldStartSignedInLandingRedirect(
   authLoaded: boolean,
   isSignedIn: boolean | undefined,

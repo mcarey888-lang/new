@@ -53,7 +53,8 @@ vi.mock("@workspace/api-client-react", () => ({
   getSearchLegacySummitsQueryKey: () => ["isolated-no-api"],
   useSearchLegacySummits: () => ({ data: undefined }),
 }));
-vi.mock("@/lib/analytics", () => ({ useScreenView: vi.fn() }));
+vi.mock("@/lib/analytics", () => ({ useScreenView: vi.fn(), useUsageVisit: vi.fn(), prepareUsageAction: () => async () => {} }));
+vi.mock("@/utils/onboardingContinuation", async () => import("../utils/onboardingContinuation"));
 vi.mock("@/hooks/useMountainLegacy", () => ({ useMountainLegacy: () => f.legacy }));
 vi.mock("@/hooks/useLegacyExitGuard", () => ({ useLegacyExitGuard: () => ({ requestLeave: (leave: () => void) => leave() }) }));
 vi.mock("@/context/AppContext", () => ({ useApp: () => ({ shellMode: "expedition", activeExpedition: null }) }));
@@ -83,6 +84,7 @@ import { AppRegistry, View } from "react-native";
 import { legacyProfile } from "../utils/legacyProfile";
 import { LegacyProfileCard } from "../components/legacy/LegacyProfileCard";
 import MountainLegacyScreen from "../app/mountain-legacy";
+import WelcomeMountainsScreen from "../app/welcome-mountains";
 import { MountainLegacyPanel, QuickMountainVisitContent } from "../components/mountain/MountainLegacyPanel";
 
 const output = new URL("../../../generated-artifacts/mountain-legacy/", import.meta.url);
@@ -126,6 +128,17 @@ function render(name: string, component: React.ReactElement) {
   return html;
 }
 describe("isolated static presentation exports (not live application tests)", () => {
+  it("renders the actual optional post-signup invitation with empty and supplied history, never a rank", () => {
+    for (const populated of [false, true]) {
+      f.legacy = { ready: true, stats: populated ? profile.stats : legacyProfile([], []).stats };
+      const html = render(populated ? "signup-history-populated" : "signup-history-empty", <WelcomeMountainsScreen />);
+      expect(html).toContain("Which mountains have you climbed?");
+      expect(html).toContain("Skip for now");
+      if (populated) expect(html).toContain("not a verified GPS rank");
+      else expect(html).not.toContain("unique summits in your collection");
+      writeFileSync(new URL(`../../../generated-artifacts/signup-clarity/history-${populated ? "populated" : "empty"}-ISOLATED.html`, import.meta.url), html);
+    }
+  });
   it("renders the real shared private-history panel and quick-save presentation with synthetic state", () => {
     const p = { ...peaks[0], id: "11111111-1111-4111-8111-111111111111" };
     const owned = [{ ...outings[0], peaks: [p] }];

@@ -190,6 +190,7 @@ function RootLayoutNav() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen name="onboarding" options={{ headerShown: false, presentation: "card" }} />
+      <Stack.Screen name="welcome-mountains" options={{ headerShown: false, presentation: "card" }} />
       <Stack.Screen name="(auth)" options={{ headerShown: false }} />
       <Stack.Screen name="setup" options={{ headerShown: false, presentation: "card" }} />
       <Stack.Screen name="(tabs)"       options={{ headerShown: false }} />
@@ -279,7 +280,7 @@ function RootApp() {
                           <Stage8Provider>
                             <OfflineMapLifecycle />
                             <RootLayoutNav />
-                            <PrivacyChoices />
+                            <PrivacyChoices compact />
                             <SharingDefaults />
                           </Stage8Provider>
                         </ChallengesProvider>

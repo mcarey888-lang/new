@@ -8,6 +8,13 @@ import path from "node:path";
 const read = (file: string) => fs.readFileSync(path.resolve(import.meta.dirname, "..", file), "utf8");
 
 describe("bounded aggregate usage schema (no provider calls)", () => {
+  it.each(["history_invitation_viewed", "history_completed", "history_skipped"] as const)("never transmits mountain/history/customer content in %s", name => {
+    expect(safeUsageFields(name, { ...{ names: ["Private summit"], email: "synthetic@example.invalid", count: 99, ascentM: 12345 } })).toEqual({});
+  });
+  it("measures only the bounded starting purpose, not selected mountain content", () => {
+    expect(safeUsageFields("onboarding_starting_point_selected", { surface: "explore", ...{ name: "private" } })).toEqual({ surface: "explore" });
+    expect(safeUsageFields("onboarding_starting_point_selected", { surface: "private" as never })).toBeNull();
+  });
   it.each(ONBOARDING_USAGE_STEPS)("permits only the literal onboarding step %s", step => {
     expect(safeUsageFields("onboarding_step_viewed", { step, ...{ name: "private", email: "private", coordinates: [1, 2] } })).toEqual({ step });
   });

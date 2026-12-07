@@ -8,6 +8,7 @@ import {
   shouldStartSignedInLandingRedirect,
   ONBOARDING_INTENT_TTL_MS,
   ONBOARDING_PENDING_INTENT_KEY,
+  finishWelcomeJourney,
   type OnboardingStorage,
 } from "./onboardingContinuation";
 
@@ -33,6 +34,30 @@ describe("onboarding auth continuation", () => {
     setShellMode = vi.fn(async () => {});
     navigateToAuth = vi.fn();
     navigateToDestination = vi.fn();
+  });
+  it.each(["explore", "training", "expedition"])("post-signup history returns to %s once, not another history loop", async intent => {
+    await continueFromOnboarding("finish", false, intent, { storage, setShellMode, navigateToAuth, navigateToDestination });
+    await finishWelcomeJourney(storage, { setShellMode, navigateToDestination, current: () => true });
+    expect(navigateToDestination).toHaveBeenCalledWith(intent === "explore" ? "/(tabs)/explore" :
+      intent === "training" ? "/(tabs)/dashboard" : "/(expedition)/mountains");
+    expect(await consumePendingOnboardingIntent(storage)).toEqual({ status: "missing" });
+  });
+  it("a beginner explicitly chooses Explore and clears the prior starting point", async () => {
+    await continueFromOnboarding("finish", false, "training", { storage, setShellMode, navigateToAuth, navigateToDestination });
+    await finishWelcomeJourney(storage, { setShellMode, navigateToDestination, current: () => true }, true);
+    expect(navigateToDestination).toHaveBeenCalledWith("/(tabs)/explore");
+    expect(await consumePendingOnboardingIntent(storage)).toEqual({ status: "missing" });
+  });
+  it("direct signup or stale/missing intent defaults to useful free Explore", async () => {
+    await finishWelcomeJourney(storage, { setShellMode, navigateToDestination, current: () => true });
+    expect(navigateToDestination).toHaveBeenCalledWith("/(tabs)/explore");
+  });
+  it("account change during restoration never navigates for the old owner", async () => {
+    let current = true;
+    vi.mocked(storage.getItem).mockImplementationOnce(async () => { current = false; return null; });
+    await finishWelcomeJourney(storage, { setShellMode, navigateToDestination, current: () => current });
+    expect(navigateToDestination).not.toHaveBeenCalled();
+    expect(setShellMode).not.toHaveBeenCalled();
   });
   it("preserves an optional Legacy visit through signup once, without changing the chosen shell", async () => {
     await continueFromOnboarding("finish", false, "expedition", {

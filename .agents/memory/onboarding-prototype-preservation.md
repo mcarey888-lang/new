@@ -13,4 +13,4 @@ The owner's current review direction retains the existing six-page tour and app 
 
 **Why:** The owner liked clearer free-entry wording but explicitly asked to keep the familiar design and full feature tour.
 
-**How to apply:** Preserve the earlier concept as a reference. Treat all revised onboarding as isolated previews until the owner approves real-app integration.
+**How to apply:** Preserve the earlier concept as a reference. On 2026-12-07 the owner explicitly authorized integrating signup/onboarding improvements into the original app for development review, retaining its design and Mountain Legacy work. This is not approval to publish, create native builds, or submit to stores.
