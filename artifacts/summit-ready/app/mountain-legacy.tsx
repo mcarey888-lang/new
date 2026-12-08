@@ -27,6 +27,7 @@ import { Chip, EmptyState, Header, LButton, SkeletonBlock, useLegacyTheme } from
 import { AscentForm } from "@/components/legacy/AscentForm";
 import { LegacyLeaderboard, QuickAdd } from "@/components/legacy/LegacySections";
 import { Celebration, SummitDetail } from "@/components/legacy/SummitDetail";
+import { FirstSummitMilestone } from "@/components/legacy/FirstSummitMilestone";
 import { ConflictResolver, LegacyPhotoProvider, PhotoStorage, RecordingChecks } from "@/components/legacy/LegacySync";
 import { purgeLegacyPhotoCache } from "@/components/legacy/legacyPhotoSync";
 import { LegacyCollections, LegacyDashboard, type LegacyView } from "@/components/legacy/LegacyDashboard";
@@ -35,7 +36,8 @@ import { useApp } from "@/context/AppContext";
 import { primaryTabTarget } from "@/utils/navigationTargets";
 import { legacyMountainTarget } from "@/utils/legacyMountainIntegration";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { finishWelcomeJourney } from "@/utils/onboardingContinuation";
+import { consumePendingOnboardingIntent, finishWelcomeJourney } from "@/utils/onboardingContinuation";
+import { hasPriorSummitHistory, recordFirstSummitMilestone } from "@/utils/firstSummitMilestone";
 
 type Mode =
   | { kind: "home" }
@@ -43,7 +45,8 @@ type Mode =
   | { kind: "log"; outing?: LegacyOuting | null; peaks?: LegacyPeak[] }
   | { kind: "detail"; peakId: string; outingId?: string }
   | { kind: "collections" } | { kind: "leaderboards" } | { kind: "settings" }
-  | { kind: "celebrate"; peaks: LegacyPeak[]; badges: LegacyBadge[]; photo?: string | null };
+  | { kind: "celebrate"; peaks: LegacyPeak[]; badges: LegacyBadge[]; photo?: string | null }
+  | { kind: "first-milestone"; peaks: LegacyPeak[]; hasDetails?: boolean };
 
 /** Owner boundary: everything below is keyed by the signed-in user, so a
  *  switch of account discards forms, photos, filters and mode outright —
@@ -142,21 +145,41 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
   async function saveOne(outing: LegacyOuting) {
     const completeHistory = fromWelcome && !welcomeHistorySaved.current ? prepareUsageAction("history_completed") : null;
     const isNew = !legacy.outings.some(o => o.id === outing.id);
+    const hadPriorHistory = hasPriorSummitHistory(legacy.outings, legacy.gps);
     const badges = badgesEarnedBy(legacy.outings, [outing], legacy.gps);
     await legacy.save(outing);
     if (!stillOwner()) return;
     if (fromWelcome) welcomeHistorySaved.current = true;
     void completeHistory?.();
+    if (isNew && !hadPriorHistory) {
+      const milestone = await recordFirstSummitMilestone(AsyncStorage, ownerId, outing.peaks, [outing.id]);
+      if (!stillOwner()) return;
+      if (milestone) {
+        const hasDetails = outing.date.precision !== "unknown" || outing.gain.source !== "unknown" || !!outing.route || !!outing.notes;
+        changeMode({ kind: "first-milestone", peaks: outing.peaks, hasDetails });
+        return;
+      }
+    }
     changeMode(isNew ? { kind: "celebrate", peaks: outing.peaks, badges, photo: outing.photos[0] ?? null } : { kind: "detail", peakId: normalisePeakId(outing.peaks[0].id), outingId: outing.id });
   }
   async function saveMany(outings: LegacyOuting[]) {
     const completeHistory = fromWelcome && !welcomeHistorySaved.current ? prepareUsageAction("history_completed") : null;
+    const hadPriorHistory = hasPriorSummitHistory(legacy.outings, legacy.gps);
     const badges = badgesEarnedBy(legacy.outings, outings, legacy.gps);
     await legacy.saveMany(outings);
     if (!stillOwner()) return;
     if (fromWelcome) welcomeHistorySaved.current = true;
     void completeHistory?.();
-    changeMode({ kind: "celebrate", peaks: outings.flatMap(o => o.peaks), badges });
+    const addedPeaks = outings.flatMap(o => o.peaks);
+    if (!hadPriorHistory && addedPeaks.length > 0) {
+      const milestone = await recordFirstSummitMilestone(AsyncStorage, ownerId, addedPeaks, outings.map(o => o.id));
+      if (!stillOwner()) return;
+      if (milestone) {
+        changeMode({ kind: "first-milestone", peaks: addedPeaks, hasDetails: false });
+        return;
+      }
+    }
+    changeMode({ kind: "celebrate", peaks: addedPeaks, badges });
   }
 
   const [welcomeError, setWelcomeError] = useState<string | null>(null);
@@ -169,8 +192,13 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
       void complete?.();
     } catch { if (stillOwner()) setWelcomeError("Your starting point could not be opened. Try again; your summits are saved."); }
   };
-  const back = () => requestLeave(() => fromWelcome ? finishWelcome() : mode.kind === "home" ? router.back() : changeMode({ kind: "home" }));
-  const title = { home: "Mountain legacy", quick: "Add previous summits", log: mode.kind === "log" && mode.outing ? "Edit ascent" : "Log an ascent", detail: mode.kind === "detail" && mode.outingId ? "Outing details" : "Summit", celebrate: "Collected", collections: "Collections", leaderboards: "Leaderboards", settings: "Legacy settings" }[mode.kind];
+  const chooseNextSummit = async () => {
+    if (!stillOwner()) return;
+    await consumePendingOnboardingIntent(AsyncStorage).catch(() => {});
+    if (stillOwner()) router.replace("/(tabs)/explore" as never);
+  };
+  const back = () => requestLeave(() => mode.kind === "first-milestone" ? changeMode({ kind: "home" }) : fromWelcome ? finishWelcome() : mode.kind === "home" ? router.back() : changeMode({ kind: "home" }));
+  const title = { home: "Mountain legacy", quick: "Add previous summits", log: mode.kind === "log" && mode.outing ? "Edit ascent" : "Log an ascent", detail: mode.kind === "detail" && mode.outingId ? "Outing details" : "Summit", celebrate: "Collected", "first-milestone": "Summit logged", collections: "Collections", leaderboards: "Leaderboards", settings: "Legacy settings" }[mode.kind];
 
   let body: React.ReactNode;
   if (!isSignedIn || !userId || userId !== ownerId) {
@@ -189,6 +217,14 @@ function LegacyOwnerScreen({ ownerId }: { ownerId: string | null }) {
   } else if (mode.kind === "log") {
     body = <AscentForm initial={mode.outing} initialPeaks={mode.peaks} outings={legacy.outings} gps={legacy.gps} ownerId={userId}
       collectedIds={collectedIds} onSave={saveOne} onCancel={() => changeMode({ kind: "home" })} onDirtyChange={setDirty} loadRoutes={legacy.routeEstimates} />;
+  } else if (mode.kind === "first-milestone") {
+    body = <FirstSummitMilestone
+      peaks={mode.peaks}
+      hasDetails={mode.hasDetails}
+      syncStatus={legacy.syncStatus}
+      onAddAnother={() => changeMode({ kind: "quick" })}
+      onChooseNext={() => void chooseNextSummit()}
+    />;
   } else if (mode.kind === "celebrate") {
     body = <View style={{ gap: SP.md }}>
       <Celebration peaks={mode.peaks} badges={mode.badges} totalSummits={legacy.stats.uniqueSummits} photo={mode.photo} onDone={() => changeMode({ kind: "home" })} />

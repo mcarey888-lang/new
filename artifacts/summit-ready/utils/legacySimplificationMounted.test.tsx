@@ -4,6 +4,7 @@ import React, { act } from "react";
 vi.mock("@/utils/legacyMountainIntegration", () => import("./legacyMountainIntegration"));
 vi.mock("@/utils/summitPickerPresentation", () => import("./summitPickerPresentation"));
 vi.mock("@/utils/onboardingContinuation", () => import("./onboardingContinuation"));
+vi.mock("@/utils/firstSummitMilestone", () => import("./firstSummitMilestone"));
 vi.mock("@/components/MountainArtworkImage", () => ({ MountainArtworkImage: "ArtworkImage" }));
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +17,7 @@ const f = vi.hoisted(() => ({
 }));
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: {
   getItem: async (key: string) => f.storage.get(key) ?? null,
+  setItem: async (key: string, value: string) => { f.storage.set(key, value); },
   removeItem: async (key: string) => { f.storage.delete(key); },
 } }));
 vi.mock("react-native", () => ({
@@ -75,6 +77,7 @@ vi.mock("@/components/legacy/LegacyDashboard", async () => import("../components
 vi.mock("@/components/legacy/LegacySections", async () => import("../components/legacy/LegacySections"));
 vi.mock("@/components/legacy/AscentForm", async () => import("../components/legacy/AscentForm"));
 vi.mock("@/components/legacy/SummitDetail", async () => import("../components/legacy/SummitDetail"));
+vi.mock("@/components/legacy/FirstSummitMilestone", async () => import("../components/legacy/FirstSummitMilestone"));
 vi.mock("@/components/legacy/LegacySync", async () => import("../components/legacy/LegacySync"));
 import Screen from "../app/mountain-legacy";
 import { QuickAdd, LegacyMap, LegacyLeaderboard } from "../components/legacy/LegacySections";
@@ -120,12 +123,11 @@ describe("simplified Legacy: actual screen handlers, isolated synthetic adapters
     const row = outing("welcome-one", { gain: { source: "unknown" } });
     await act(async () => tree!.root.findByType(QuickAdd).props.onSaveMany([row]));
     expect(f.legacy.saveMany).toHaveBeenCalledExactlyOnceWith([row]);
-    expect(text()).toContain("Personal collection");
-    expect(text()).toContain("not GPS verification");
+    expect(text()).toContain("First summit is in your summit log");
+    expect(text()).toContain("Date and ascent remain unknown");
     expect(f.events).toEqual(["history_completed"]);
-    // View collection before continuing must not mislabel a saved history as skipped.
-    await act(async () => tree!.root.findByType(Celebration).props.onDone());
-    await tap("Continue to my starting point");
+    // Choosing next summit from the first-summit milestone opens the catalogue without mislabeling as skipped.
+    await tap("Choose my next summit");
     expect(f.replace).toHaveBeenLastCalledWith("/(tabs)/explore");
     expect(f.events).toEqual(["history_completed"]);
   });

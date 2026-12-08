@@ -7,10 +7,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import { normalisePeakId, type LegacyPeak } from "@workspace/mountain-legacy";
 import { SummitSearch } from "@/components/legacy/SummitSearch";
+import { FirstSummitMilestone } from "@/components/legacy/FirstSummitMilestone";
 import { Header, LButton, Notice, SkeletonBlock, useLegacyTheme } from "@/components/legacy/LegacyParts";
 import { useMountainLegacy } from "@/hooks/useMountainLegacy";
 import { SP, TYPE } from "@/constants/tokens";
 import { summitPickerPlace } from "@/utils/summitPickerPresentation";
+import { consumePendingOnboardingIntent } from "@/utils/onboardingContinuation";
+import { firstSummitSyncNotice, hasPriorSummitHistory, recordFirstSummitMilestone } from "@/utils/firstSummitMilestone";
 import {
   claimPendingSummits, clearPendingSummits, markPendingSummitsSaved, pendingSummitOutings,
   readPendingSummits, visiblePendingSummits, writePendingSelection, type PendingSummits,
@@ -32,6 +35,7 @@ export function SummitSelection({ owner, authReady }: { owner: string | null; au
   const [blocked, setBlocked] = useState(false);
   const [reviewing, setReviewing] = useState(review === "1");
   const [searchText, setSearchText] = useState("");
+  const [firstMilestone, setFirstMilestone] = useState<LegacyPeak[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -67,8 +71,21 @@ export function SummitSelection({ owner, authReady }: { owner: string | null; au
     lock.current = true; setBusy(true);
     try {
       await clearPendingSummits(AsyncStorage);
-      if (alive.current) { draftRef.current = null; setDraft(null); setBlocked(false); setReviewing(false); setError(null); }
+      if (alive.current) { draftRef.current = null; setDraft(null); setFirstMilestone(null); setBlocked(false); setReviewing(false); setError(null); }
     } catch { if (alive.current) setError("Could not clear the selection. Please try again."); }
+    finally { lock.current = false; if (alive.current) setBusy(false); }
+  }
+  async function chooseNextSummit() {
+    if (lock.current) return;
+    lock.current = true; setBusy(true);
+    try {
+      await clearPendingSummits(AsyncStorage);
+      await consumePendingOnboardingIntent(AsyncStorage).catch(() => {});
+      if (alive.current) {
+        draftRef.current = null; setDraft(null); setFirstMilestone(null); setReviewing(false); setError(null);
+        router.replace("/(tabs)/explore" as never);
+      }
+    } catch { if (alive.current) setError("Could not open the summit catalogue. Please try again."); }
     finally { lock.current = false; if (alive.current) setBusy(false); }
   }
   async function save() {
@@ -78,15 +95,28 @@ export function SummitSelection({ owner, authReady }: { owner: string | null; au
       const claimed = await claimPendingSummits(AsyncStorage, owner);
       if (!alive.current) return;
       if (!claimed || claimed.id !== draft.id) throw new Error("Your selection expired or changed. Choose your summits again; check your history if a previous save was interrupted.");
-      if (!claimed.saved) {
+      const hadPriorHistory = hasPriorSummitHistory(legacy.outings, legacy.gps);
+      const addedOutings = !claimed.saved
+        ? pendingSummitOutings(claimed, owner).filter(o => !legacy.outings.some(existing => existing.id === o.id))
+        : [];
+      if (addedOutings.length) {
         // Stable IDs survive cancel, relaunch, write/ack failure and repeated taps.
         // Already staged/synced records are not rewritten, resurrected or doubled.
-        const outings = pendingSummitOutings(claimed, owner)
-          .filter(o => !legacy.outings.some(existing => existing.id === o.id));
-        if (outings.length) await legacy.saveMany(outings);
+        await legacy.saveMany(addedOutings);
         if (!alive.current) return;
       }
       const saved = await markPendingSummitsSaved(AsyncStorage, claimed.id, owner);
+      if (!alive.current) return;
+      if (!hadPriorHistory && addedOutings.length > 0) {
+        const addedPeaks = addedOutings.flatMap(o => o.peaks);
+        const milestone = await recordFirstSummitMilestone(
+          AsyncStorage,
+          owner,
+          addedPeaks,
+          addedOutings.map(o => o.id),
+        );
+        if (alive.current && milestone) setFirstMilestone(addedPeaks);
+      }
       if (alive.current) setDraft(saved);
     } catch (e) { if (alive.current) setError(e instanceof Error ? e.message : "Not saved. Your selection is kept; try again."); }
     finally { lock.current = false; if (alive.current) setBusy(false); }
@@ -97,20 +127,38 @@ export function SummitSelection({ owner, authReady }: { owner: string | null; au
   const collected = new Set(legacy.stats.peaks.map(p => normalisePeakId(p.id)));
   return <View style={{ flex: 1, backgroundColor: t.bg }}>
     <View style={{ paddingTop: Platform.OS === "web" ? 18 : insets.top + 8, paddingHorizontal: SP.lg }}>
-      <Header title={draft?.saved ? "Your saved summits" : reviewing ? "Review your summits" : "Add a summit I've climbed"}
-        onBack={() => { if (reviewing && !draft?.saved) setReviewing(false); else if (router.canGoBack()) router.back(); else router.replace("/"); }} />
+      <Header title={firstMilestone ? "Summit logged" : draft?.saved ? "Your saved summits" : reviewing ? "Review your summits" : "Add a summit I've climbed"}
+        onBack={() => {
+          if (reviewing && !draft?.saved) setReviewing(false);
+          else if (firstMilestone) {
+            void clearPendingSummits(AsyncStorage).catch(() => {});
+            setFirstMilestone(null);
+            if (router.canGoBack()) router.back();
+            else router.replace("/mountain-legacy" as never);
+          }
+          else if (router.canGoBack()) router.back();
+          else router.replace((owner ? "/mountain-legacy" : "/") as never);
+        }} />
     </View>
     <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
       contentContainerStyle={{ padding: SP.lg, gap: SP.md, paddingBottom: 32 }}>
       {!ready ? <SkeletonBlock height={100} /> : blocked ? <>
         <Notice text="A previous selection belongs to another account. Its summits are not shown here." />
         <LButton label="Start my own selection" disabled={busy} onPress={() => void startAgain()} />
-      </> : draft?.saved ? <>
+      </> : draft?.saved && firstMilestone ? (
+        <FirstSummitMilestone
+          peaks={firstMilestone}
+          syncStatus={legacy.syncStatus}
+          busy={busy}
+          onAddAnother={() => void startAgain()}
+          onChooseNext={() => void chooseNextSummit()}
+        />
+      ) : draft?.saved ? <>
         <Text accessibilityRole="header" style={{ ...TYPE.title, color: t.text }}>
           {legacy.ready ? `${savedCount} ${savedCount === 1 ? "summit visit" : "summit visits"} saved` : "Opening your saved visits…"}
         </Text>
         <Text style={{ ...TYPE.body, color: t.textMuted }}>Personal history, not GPS-verified ascent. Date and ascent remain unknown.</Text>
-        <Text style={{ ...TYPE.body, color: t.textMuted }}>{legacy.syncStatus === "synced" ? "Synced to your account." : "Saved on this device. Cloud sync may still be pending; check your history."}</Text>
+        <Text style={{ ...TYPE.body, color: t.textMuted }}>{firstSummitSyncNotice(legacy.syncStatus)}</Text>
         {legacy.ready && legacy.badges.length > 0 ? <View style={{ gap: SP.sm }}>
           <Text style={{ ...TYPE.heading, color: t.text }}>Your personal milestones</Text>
           {legacy.badges.slice(0, 3).map(badge => <Text key={badge.id} style={{ ...TYPE.body, color: t.text }}>{badge.title}</Text>)}

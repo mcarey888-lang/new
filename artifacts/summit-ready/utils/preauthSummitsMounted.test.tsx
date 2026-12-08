@@ -9,17 +9,25 @@ const f = vi.hoisted(() => ({
   outings: [] as any[], push: vi.fn(), replace: vi.fn(), back: vi.fn(), saveMany: vi.fn(), ready: true,
 }));
 vi.mock("@clerk/expo", () => ({ useAuth: () => ({ userId: f.owner, isSignedIn: !!f.owner, isLoaded: true }) }));
-vi.mock("react-native", () => ({ View: "View", Text: "Text", ScrollView: "ScrollView", Platform: { OS: "android" } }));
+vi.mock("react-native", () => ({ View: "View", Text: "Text", ScrollView: "ScrollView", Platform: { OS: "android" }, StyleSheet: { create: (s: any) => s } }));
 vi.mock("expo-router", () => ({ router: { push: f.push, replace: f.replace, back: f.back },
   useLocalSearchParams: () => ({ review: f.review }) }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 24, bottom: 20 }) }));
 vi.mock("expo-crypto", () => ({ randomUUID: () => crypto.randomUUID() }));
-vi.mock("@/constants/tokens", () => ({ SP: { lg: 20, md: 16, sm: 8 }, TYPE: { title: {}, body: {}, heading: {} } }));
+vi.mock("lucide-react-native", () => ({ Check: () => null }));
+vi.mock("@/constants/tokens", () => ({
+  EXPLORE: { verified: "#22C55E" },
+  SP: { xs: 4, sm: 8, md: 16, lg: 20 },
+  TYPE: { title: {}, body: {}, heading: {}, small: {}, eyebrow: {} },
+}));
 vi.mock("@/components/legacy/SummitSearch", () => ({ SummitSearch: "SummitSearch" }));
 vi.mock("@/components/legacy/LegacyParts", () => ({
-  Header: "Header", LButton: "LButton", SkeletonBlock: "SkeletonBlock", Notice: "Notice",
-  useLegacyTheme: () => ({ bg: "navy", text: "white", textMuted: "gray", border: "blue" }),
+  Header: "Header", LButton: "LButton", SkeletonBlock: "SkeletonBlock", Notice: "Notice", PeakArt: "PeakArt",
+  useLegacyTheme: () => ({ bg: "navy", panel: "panel", text: "white", textStrong: "white", textMuted: "gray", textDim: "dim", border: "blue", accentLine: "blue", accentInk: "black" }),
 }));
+vi.mock("@/components/legacy/FirstSummitMilestone", () => import("../components/legacy/FirstSummitMilestone"));
+vi.mock("@/utils/firstSummitMilestone", () => import("./firstSummitMilestone"));
+vi.mock("@/utils/onboardingContinuation", () => import("./onboardingContinuation"));
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: {
   getItem: async (key: string) => f.values.get(key) ?? null,
   setItem: async (key: string, value: string) => { f.values.set(key, value); },
@@ -27,7 +35,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({ default: {
 } }));
 vi.mock("@/hooks/useMountainLegacy", () => ({ useMountainLegacy: () => {
   const stats = calculateLegacyStats(f.outings, []);
-  return { ready: f.ready, outings: f.outings, stats, badges: legacyAchievements(stats, f.outings),
+  return { ready: f.ready, outings: f.outings, gps: [], stats, badges: legacyAchievements(stats, f.outings),
     saveMany: f.saveMany, syncStatus: "local" };
 } }));
 vi.mock("@/utils/pendingSummits", () => import("./pendingSummits"));
@@ -106,7 +114,9 @@ describe("real selectable pre-signup route", () => {
     await press("Save 1 summit to my history");
     expect(f.saveMany).toHaveBeenCalledOnce();
     expect(f.outings[0]).toMatchObject({ date: { precision: "unknown" }, gain: { source: "unknown" } });
-    expect(text()).toContain("summit visit");
+    expect(text()).toContain("Helvellyn is in your summit log");
+    expect(text()).toContain("Add another");
+    expect(text()).toContain("Choose my next summit");
     expect(text()).toContain("Saved on this device");
     expect(text()).not.toContain("Synced to your account");
     expect(calculateLegacyStats(f.outings, []).peaks).toHaveLength(1);

@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { router } from "expo-router";
 import { useAuth } from "@clerk/expo";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, ChevronDown, ChevronUp, Lock, Plus, X } from "lucide-react-native";
@@ -21,8 +22,10 @@ import { useMountainLegacy } from "@/hooks/useMountainLegacy";
 import { LegacyPhotoProvider } from "@/components/legacy/LegacySync";
 import { SummitDetail } from "@/components/legacy/SummitDetail";
 import { AscentForm } from "@/components/legacy/AscentForm";
+import { FirstSummitMilestone } from "@/components/legacy/FirstSummitMilestone";
 import { ascentTimeline, formatLegacyDate } from "@/components/legacy/legacyModel";
 import { canonicalSummitId, newMountainVisit } from "@/utils/legacyMountainIntegration";
+import { hasPriorSummitHistory, recordFirstSummitMilestone } from "@/utils/firstSummitMilestone";
 
 export interface MountainLegacyPanelProps {
   peak: LegacyPeak;
@@ -32,7 +35,8 @@ export interface MountainLegacyPanelProps {
 
 type Sheet =
   | { kind: "quick"; visitId: string; createdAt: string }
-  | { kind: "form"; outing: LegacyOuting | null };
+  | { kind: "form"; outing: LegacyOuting | null }
+  | { kind: "milestone"; peaks: LegacyPeak[]; hasDetails: boolean };
 
 /** Presentation only: persistence/owner authorization remains in the panel. */
 export function QuickMountainVisitContent({ peak, saving, error, onConfirm, onDetails }: {
@@ -130,10 +134,22 @@ export function MountainLegacyPanel({ peak, initialOutingId }: MountainLegacyPan
   async function persist(outing: LegacyOuting) {
     const owner = ownerRef.current;
     if (!owner || owner !== sheetOwner || busy.current) return;
+    const isNew = !legacy.outings.some(o => o.id === outing.id);
+    const hadPriorHistory = hasPriorSummitHistory(legacy.outings, legacy.gps);
     busy.current = true; setSaving(true); setSheetError(null);
     try {
       await saveRef.current(outing);
       if (ownerRef.current !== owner) return;
+      if (isNew && !hadPriorHistory) {
+        const milestone = await recordFirstSummitMilestone(AsyncStorage, owner, outing.peaks, [outing.id]);
+        if (ownerRef.current !== owner) return;
+        if (milestone) {
+          const hasDetails = outing.date.precision !== "unknown" || outing.gain.source !== "unknown" || !!outing.route || !!outing.notes;
+          busy.current = false; setSaving(false); setDirty(false); setSheetError(null);
+          setSheet({ kind: "milestone", peaks: outing.peaks, hasDetails });
+          return;
+        }
+      }
       close();
     } catch (failure) {
       if (ownerRef.current !== owner) return;
@@ -251,7 +267,7 @@ export function MountainLegacyPanel({ peak, initialOutingId }: MountainLegacyPan
           <View style={[s.sheet, { paddingBottom: Math.max(insets.bottom, SP.lg) }]}>
             <View style={s.sheetHead}>
               <Text style={s.sheetTitle} numberOfLines={2}>
-                {sheet?.kind === "form" && sheet.outing ? "Edit ascent" : peak.name}
+                {sheet?.kind === "milestone" ? "Summit logged" : sheet?.kind === "form" && sheet.outing ? "Edit ascent" : peak.name}
               </Text>
               <Pressable onPress={requestClose} hitSlop={HIT.slop} accessibilityRole="button"
                 accessibilityLabel="Cancel" style={s.iconBtn} disabled={saving}>
@@ -259,7 +275,21 @@ export function MountainLegacyPanel({ peak, initialOutingId }: MountainLegacyPan
               </Pressable>
             </View>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: SP.md, paddingBottom: SP.md }}>
-              {sheet?.kind === "quick" ? (
+              {sheet?.kind === "milestone" ? (
+                <FirstSummitMilestone
+                  peaks={sheet.peaks}
+                  hasDetails={sheet.hasDetails}
+                  syncStatus={legacy.syncStatus}
+                  onAddAnother={() => {
+                    close();
+                    router.push({ pathname: "/mountain-legacy", params: { action: "quick" } } as never);
+                  }}
+                  onChooseNext={() => {
+                    close();
+                    router.replace("/(tabs)/explore" as never);
+                  }}
+                />
+              ) : sheet?.kind === "quick" ? (
                 <QuickMountainVisitContent peak={peak} saving={saving} error={sheetError}
                   onConfirm={confirmQuick} onDetails={() => openForm(null)} />
               ) : sheet?.kind === "form" && userId ? (
