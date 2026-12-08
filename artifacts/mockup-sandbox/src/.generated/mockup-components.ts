@@ -3,8 +3,6 @@ type ModuleMap = Record<string, () => Promise<Record<string, unknown>>>;
 export const modules: ModuleMap = {
   "./components/mockups/infographics/SummitReadyBuildStory.tsx": () => import("../components/mockups/infographics/SummitReadyBuildStory.tsx"),
   "./components/mockups/summit-landing-redesign/Redesign.tsx": () => import("../components/mockups/summit-landing-redesign/Redesign.tsx"),
-  "./components/mockups/summit-onboarding-existing-tour/ClearTour.tsx": () => import("../components/mockups/summit-onboarding-existing-tour/ClearTour.tsx"),
-  "./components/mockups/summit-onboarding-existing-tour/Current.tsx": () => import("../components/mockups/summit-onboarding-existing-tour/Current.tsx"),
   "./components/mockups/summit-ui/AlpineLight.tsx": () => import("../components/mockups/summit-ui/AlpineLight.tsx"),
   "./components/mockups/summit-ui/NightTrail.tsx": () => import("../components/mockups/summit-ui/NightTrail.tsx"),
   "./components/mockups/summit-ui/PaywallMockup.tsx": () => import("../components/mockups/summit-ui/PaywallMockup.tsx"),
@@ -23,5 +21,7 @@ export const modules: ModuleMap = {
   "./components/mockups/summitready-explore/RankAlpineAscent.tsx": () => import("../components/mockups/summitready-explore/RankAlpineAscent.tsx"),
   "./components/mockups/summitready-explore/RankExpeditionLeague.tsx": () => import("../components/mockups/summitready-explore/RankExpeditionLeague.tsx"),
   "./components/mockups/summitready-explore/RankMountainLineage.tsx": () => import("../components/mockups/summitready-explore/RankMountainLineage.tsx"),
-  "./components/mockups/summitready-explore/RankTrailPatches.tsx": () => import("../components/mockups/summitready-explore/RankTrailPatches.tsx")
+  "./components/mockups/summitready-explore/RankTrailPatches.tsx": () => import("../components/mockups/summitready-explore/RankTrailPatches.tsx"),
+  "./components/mockups/summit-onboarding-existing-tour/ClearTour.tsx": () => import("../components/mockups/summit-onboarding-existing-tour/ClearTour.tsx"),
+  "./components/mockups/summit-onboarding-existing-tour/Current.tsx": () => import("../components/mockups/summit-onboarding-existing-tour/Current.tsx")
 };
