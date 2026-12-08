@@ -32,10 +32,19 @@ export interface OnboardingStep {
 export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
   {
     id: "welcome",
-    headline: "Your mountains. Your next adventure.",
-    lede: "Explore and record your climbs, take on virtual expeditions, or train for your next mountain.",
+    headline: "Your next adventure starts here.",
+    lede: "Explore mountains. Challenge yourself. Make every climb count.",
     cta: "Get started",
   },
+  {
+    id: "intent",
+    headline: "What's your next adventure?",
+    lede: "You can switch anytime.",
+    cta: "Continue",
+  },
+] as const;
+
+export const ONBOARDING_OPTIONAL_GUIDE_STEPS: readonly OnboardingStep[] = [
   {
     id: "paths",
     headline: "THREE WAYS\nIN, ONE ACCOUNT",
@@ -52,11 +61,6 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
     lede: "Training that adapts to your mountain.",
   },
   {
-    id: "intent",
-    headline: "WHAT BRINGS\nYOU HERE?",
-    lede: "This helps us personalise your experience.\nYou can change this anytime.",
-  },
-  {
     id: "ready",
     headline: "YOU'RE READY\nTO BEGIN",
     lede: "Mountains are closer than you think.",
@@ -64,12 +68,22 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
   },
 ] as const;
 
-/** Shortcuts are not step five of a mandatory tour. Only optional lessons count. */
+/** Core flow is 2 steps before account creation (max 4 core screens total). */
 export function onboardingProgress(id: OnboardingStepId): { label: string; ids: OnboardingStepId[]; current: number } {
-  const ids: OnboardingStepId[] = ["paths", "bank", "coach"];
-  const current = ids.indexOf(id);
-  return current >= 0 ? { label: `Optional guide ${current + 1} of ${ids.length}`, ids, current }
-    : { label: id === "intent" ? "Choose where to start" : id === "welcome" ? "Welcome" : "Ready to begin", ids: [], current: -1 };
+  const core: OnboardingStepId[] = ["welcome", "intent"];
+  const current = core.indexOf(id);
+  if (current >= 0) {
+    return {
+      label: id === "welcome" ? "Welcome" : "Choose your adventure",
+      ids: core,
+      current,
+    };
+  }
+  const guide: OnboardingStepId[] = ["paths", "bank", "coach"];
+  const gIdx = guide.indexOf(id);
+  return gIdx >= 0
+    ? { label: `Optional guide ${gIdx + 1} of ${guide.length}`, ids: guide, current: gIdx }
+    : { label: "Ready to begin", ids: [], current: -1 };
 }
 
 export function onboardingBackTarget(id: OnboardingStepId, shortcut: boolean): "entry" | "welcome" | "intent" | "previous" {
@@ -177,28 +191,28 @@ export const ONBOARDING_INTENTS: readonly OnboardingIntent[] = [
   {
     id: "training",
     title: "Train for a mountain",
-    why: "Set a real mountain as your goal and prepare for it.",
-    planLabel: "Pro · Paid structured training",
+    why: "Prepare for your next big climb",
+    planLabel: "Pro · Paid",
     destination: "Training Basecamp",
   },
   {
     id: "expedition",
-    title: "Take on a virtual expedition",
-    why: "Pick a simulated objective and progress with real local hikes.",
-    planLabel: "Expeditions or Pro · Paid full expeditions",
+    title: "Virtual expeditions",
+    why: "Take on iconic mountains through local hikes",
+    planLabel: "Expeditions or Pro · Paid",
     destination: "Expeditions",
   },
   {
     id: "explore",
     title: "Explore & record",
-    why: "Find hikes, record your climbs and collect past summits.",
-    planLabel: "Free · Explore, record & personal history",
+    why: "Discover hikes and collect summits",
+    planLabel: "Free",
     destination: "Explore",
   },
 ] as const;
 
 export const INTENT_FOOTNOTE =
-  "Only decides where you start. One account, and you can switch any time.";
+  "You can switch anytime.";
 
 export function safeStartingPoint(value: unknown): OnboardingIntent["id"] | null {
   return value === "explore" || value === "training" || value === "expedition" ? value : null;
@@ -206,12 +220,13 @@ export function safeStartingPoint(value: unknown): OnboardingIntent["id"] | null
 
 /** Copy only: choosing a purpose never grants access or requires a purchase. */
 export function onboardingSignupSubtitle(value: unknown, summitSelection = false): string {
-  if (summitSelection) return "Your private summit log is free. Create a free account to review and save your selected summits—no payment details required.";
+  if (summitSelection) return "Save your adventures and selected summits. Free — no payment details required.";
   switch (safeStartingPoint(value)) {
-    case "training": return "You're here to train for a real mountain. Structured training requires Pro. Create a free account—no payment details or purchase required.";
-    case "expedition": return "You're here for virtual expeditions. Full expeditions require Expeditions or Pro. Create a free account—no payment details or purchase required.";
-    case "explore": return "You're here to explore and record. Explore, recording and your private summit log are free. No payment details required.";
-    default: return "One account for your mountains. Explore, recording and your private summit log are free—no payment details required.";
+    case "training":
+    case "expedition":
+    case "explore":
+    default:
+      return "Save your adventures and achievements.";
   }
 }
 

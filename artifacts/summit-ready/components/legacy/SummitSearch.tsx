@@ -11,10 +11,12 @@ import { COLLECTIONS, formatMetres, peakFromCatalogue, type CollectionCode } fro
 import { Chip, Disclosure, Field, Notice, SkeletonBlock, LButton, useLegacyTheme, type LegacyTheme } from "./LegacyParts";
 import { retrySummitSearch, summitPickerPlace } from "@/utils/summitPickerPresentation";
 
+const STARTER_QUERIES = ["Ben Nevis", "Snowdon", "Scafell Pike", "Tryfan"] as const;
+
 /** Canonical catalogue search with multi-select. Only validated catalogue
  *  records can be selected — free-text names are never turned into peaks. */
 export function SummitSearch({
-  selected, onToggle, collectedIds, initialQuery = "", initialCollection = null, disabled = false, testID = "legacy-search", compact = false, onQueryChange,
+  selected, onToggle, collectedIds, initialQuery = "", initialCollection = null, disabled = false, testID = "legacy-search", compact = false, showStarterSuggestions = false, onQueryChange,
 }: {
   selected: LegacyPeak[];
   onToggle: (peak: LegacyPeak) => void;
@@ -24,6 +26,7 @@ export function SummitSearch({
   disabled?: boolean;
   testID?: string;
   compact?: boolean;
+  showStarterSuggestions?: boolean;
   onQueryChange?: (value: string) => void;
 }) {
   const t = useLegacyTheme();
@@ -49,12 +52,37 @@ export function SummitSearch({
     query: { enabled, queryKey: getSearchLegacySummitsQueryKey(params), staleTime: 60_000,
       retry: retrySummitSearch, retryDelay: 600, placeholderData: undefined },
   });
+  const starterEnabled = showStarterSuggestions && !enabled;
+  const s0 = useSearchLegacySummits({ q: STARTER_QUERIES[0] }, { query: { enabled: starterEnabled, queryKey: getSearchLegacySummitsQueryKey({ q: STARTER_QUERIES[0] }), staleTime: 300_000, retry: 0 } });
+  const s1 = useSearchLegacySummits({ q: STARTER_QUERIES[1] }, { query: { enabled: starterEnabled, queryKey: getSearchLegacySummitsQueryKey({ q: STARTER_QUERIES[1] }), staleTime: 300_000, retry: 0 } });
+  const s2 = useSearchLegacySummits({ q: STARTER_QUERIES[2] }, { query: { enabled: starterEnabled, queryKey: getSearchLegacySummitsQueryKey({ q: STARTER_QUERIES[2] }), staleTime: 300_000, retry: 0 } });
+  const s3 = useSearchLegacySummits({ q: STARTER_QUERIES[3] }, { query: { enabled: starterEnabled, queryKey: getSearchLegacySummitsQueryKey({ q: STARTER_QUERIES[3] }), staleTime: 300_000, retry: 0 } });
+  const starterPeaks = useMemo(() => {
+    if (!starterEnabled) return [];
+    const seen = new Set<string>();
+    const out: LegacyPeak[] = [];
+    for (const res of [s0.data, s1.data, s2.data, s3.data]) {
+      const first = (res?.peaks ?? [])
+        .map(p => peakFromCatalogue(p as Record<string, unknown>))
+        .find((p): p is LegacyPeak => !!p);
+      if (first) {
+        const nid = normalisePeakId(first.id);
+        if (!seen.has(nid)) {
+          seen.add(nid);
+          out.push(first);
+        }
+      }
+    }
+    return out;
+  }, [starterEnabled, s0.data, s1.data, s2.data, s3.data]);
+  const starterLoading = starterEnabled && (s0.isLoading || s1.isLoading || s2.isLoading || s3.isLoading) && starterPeaks.length === 0;
   const waitingForQuery = text.trim().slice(0, 80) !== q || regionText.trim().slice(0, 100) !== region;
   const peaks = useMemo(
     () => (search.data?.peaks ?? []).map(p => peakFromCatalogue(p as Record<string, unknown>)).filter((p): p is LegacyPeak => !!p),
     [search.data],
   );
   const selectedIds = new Set(selected.map(p => normalisePeakId(p.id)));
+  const displayedPeaks = enabled ? peaks : starterPeaks;
 
   return (
     <View style={{ gap: SP.md }} testID={testID}>
@@ -73,26 +101,35 @@ export function SummitSearch({
 
       {waitingForQuery ? (
         <Text accessibilityLiveRegion="polite" style={s.helper}>Updating search…</Text>
-      ) : !enabled ? (
+      ) : !enabled && starterLoading ? (
+        <View style={{ gap: SP.sm }}>
+          <Text style={s.count}>Popular summits</Text>
+          {[0, 1, 2, 3].map(i => <SkeletonBlock key={i} height={60} />)}
+        </View>
+      ) : !enabled && displayedPeaks.length === 0 ? (
         <Text style={s.helper}>Search by name, region or collection.</Text>
-      ) : search.fetchStatus === "paused" ? (
+      ) : enabled && search.fetchStatus === "paused" ? (
         <Notice text="Search is waiting for a connection. Your selections are kept." />
-      ) : search.isLoading ? (
+      ) : enabled && search.isLoading ? (
         <View style={{ gap: SP.sm }}>
           <Text accessibilityLiveRegion="polite" style={s.helper}>{search.failureCount ? "Retrying once after a temporary connection problem…" : "Searching…"}</Text>
           {[0, 1, 2].map(i => <SkeletonBlock key={i} height={58} />)}
         </View>
-      ) : search.isError ? (
+      ) : enabled && search.isError ? (
         <View style={{ gap: SP.sm }}>
           <Notice tone="error" text="The summit catalogue could not be reached. Nothing has been changed." />
           <LButton label="Try again" variant="secondary" onPress={() => void search.refetch()} />
         </View>
-      ) : peaks.length === 0 ? (
+      ) : displayedPeaks.length === 0 ? (
         <Text style={s.helper} testID={`${testID}-empty`}>No summits found. Try another name or region.</Text>
       ) : (
         <View style={{ gap: 6 }}>
-          <Text style={s.count}>{peaks.length}{search.data?.truncated ? "+" : ""} {peaks.length === 1 && !search.data?.truncated ? "summit" : "summits"}{compact ? " found" : selected.length ? ` · ${selected.length} selected` : ""}</Text>
-          {peaks.map(p => {
+          <Text style={s.count}>
+            {!enabled
+              ? `Popular summits${selected.length ? ` · ${selected.length} selected` : ""}`
+              : `${peaks.length}${search.data?.truncated ? "+" : ""} ${peaks.length === 1 && !search.data?.truncated ? "summit" : "summits"}${compact ? " found" : selected.length ? ` · ${selected.length} selected` : ""}`}
+          </Text>
+          {displayedPeaks.map(p => {
             const id = normalisePeakId(p.id);
             const on = selectedIds.has(id);
             const have = collectedIds.has(id);

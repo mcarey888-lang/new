@@ -408,26 +408,40 @@ export default function SignUpScreen() {
   }
 
   return (
-    <LinearGradient colors={T.bgGrad} style={{ flex: 1 }}>
+    <LinearGradient colors={["#09131E", "#0C1A2A", "#09131E"]} style={{ flex: 1 }}>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
         <ScrollView
-          contentContainerStyle={[s.scroll, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 32 }]}
+          contentContainerStyle={[
+            s.scroll,
+            {
+              paddingTop: Platform.OS === "web" ? 67 : insets.top + 14,
+              paddingBottom: Platform.OS === "web" ? 34 : insets.bottom + 28,
+            },
+          ]}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
           showsVerticalScrollIndicator={false}
         >
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel={summitBack.label}
-            disabled={loading || googleLoading || appleLoading || summitBack.busy} style={[s.link, { minHeight: 48, justifyContent: "center" }]}
-            onPress={() => void summitBack.back()}>
-            <Text style={s.linkText}>Back</Text>
-          </TouchableOpacity>
-          <View style={s.logoWrap}>
-            <Image source={require("@/assets/images/logo.gif")} style={s.logo} resizeMode="contain" />
+          <View style={s.topRow}>
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={summitBack.label}
+              disabled={loading || googleLoading || appleLoading || summitBack.busy}
+              style={s.backBtn}
+              onPress={() => void summitBack.back()}
+              testID="sign-up-back"
+            >
+              <Text style={s.linkText}>Back</Text>
+            </TouchableOpacity>
           </View>
 
-          <Text style={s.title}>Create your account</Text>
+          <View style={s.logoWrap}>
+            <Image source={require("@/assets/images/logo.gif")} style={s.logo} resizeMode="contain" accessibilityLabel="SummitReady" />
+          </View>
+
+          <Text style={s.title} accessibilityRole="header">Create your account</Text>
           <Text style={s.subtitle}>{signupSubtitle}</Text>
           <PendingSummitNotice />
-          <RegistrationMeasurementChoices busy={loading || googleLoading || appleLoading} />
 
           {Platform.OS === "ios" && (
             <IOSAppleSignIn mode="sign_up" disabled={loading || googleLoading}
@@ -439,6 +453,7 @@ export default function SignUpScreen() {
             onPress={handleGoogle}
             disabled={loading || googleLoading || appleLoading}
             activeOpacity={0.85}
+            testID="sign-up-google"
           >
             {googleLoading
               ? <ActivityIndicator color={T.text} />
@@ -448,65 +463,78 @@ export default function SignUpScreen() {
 
           <View style={s.dividerRow}>
             <View style={s.dividerLine} />
-            <Text style={s.dividerText}>or</Text>
+            <Text style={s.dividerText}>or with email</Text>
             <View style={s.dividerLine} />
           </View>
 
-          <Text style={s.label}>Email</Text>
-          <TextInput
-            style={s.input}
-            value={email}
-            onChangeText={setEmail}
-            placeholder="you@example.com"
-            placeholderTextColor={T.textDim}
-            autoCapitalize="none"
-            keyboardType="email-address"
-            autoCorrect={false}
-          />
-
-          <Text style={s.label}>Password</Text>
-          <View style={s.inputRow}>
+          <View style={s.fieldGroup}>
+            <Text style={s.label}>Email</Text>
             <TextInput
-              style={[s.input, s.inputWithToggle]}
-              value={password}
-              onChangeText={setPassword}
-              placeholder="At least 8 characters"
-              placeholderTextColor={T.textDim}
-              secureTextEntry={!showPassword}
+              style={s.input}
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@example.com"
+              placeholderTextColor="rgba(255,255,255,0.38)"
+              autoCapitalize="none"
+              keyboardType="email-address"
+              autoComplete="email"
+              textContentType="emailAddress"
               autoCorrect={false}
+              testID="sign-up-email"
             />
-            <TouchableOpacity
-              style={s.eyeBtn}
-              onPress={() => setShowPassword(v => !v)}
-              activeOpacity={0.7}
-              accessibilityLabel={showPassword ? "Hide password" : "Show password"}
-              accessibilityRole="button"
-            >
-              {showPassword
-                ? <EyeOff size={18} color={T.textMuted} />
-                : <Eye size={18} color={T.textMuted} />}
-            </TouchableOpacity>
+          </View>
+
+          <View style={s.fieldGroup}>
+            <Text style={s.label}>Password</Text>
+            <View style={s.inputRow}>
+              <TextInput
+                style={[s.input, s.inputWithToggle]}
+                value={password}
+                onChangeText={setPassword}
+                placeholder="At least 8 characters"
+                placeholderTextColor="rgba(255,255,255,0.38)"
+                secureTextEntry={!showPassword}
+                autoComplete="new-password"
+                textContentType="newPassword"
+                autoCorrect={false}
+                testID="sign-up-password"
+              />
+              <TouchableOpacity
+                style={s.eyeBtn}
+                onPress={() => setShowPassword(v => !v)}
+                activeOpacity={0.7}
+                accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+                accessibilityRole="button"
+              >
+                {showPassword
+                  ? <EyeOff size={18} color={T.textMuted} />
+                  : <Eye size={18} color={T.textMuted} />}
+              </TouchableOpacity>
+            </View>
           </View>
 
           {error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
 
           <TouchableOpacity
-            style={[s.primaryBtn, (!email || !password) && { opacity: 0.5 }]}
+            style={[s.primaryBtn, (!email || !password) && { opacity: 0.55 }]}
             onPress={handleSignUp}
             disabled={loading || googleLoading || appleLoading || !email || !password}
             activeOpacity={0.85}
+            testID="sign-up-submit"
           >
-            <LinearGradient colors={["#3ECF75", "#2AB860"]} style={s.btnGrad}>
+            <LinearGradient colors={["#24EFA4", "#15C486"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.btnGrad}>
               {loading
-                ? <ActivityIndicator color="#fff" />
-                : <Text style={s.btnText}>Create account</Text>
+                ? <ActivityIndicator color="#05090B" />
+                : <Text style={s.btnText}>Create free account</Text>
               }
             </LinearGradient>
           </TouchableOpacity>
 
+          <Text style={s.noCardNote}>No payment details required.</Text>
+
           {/* Keep Clerk's host mounted before submit and next to the action/status.
               Clerk owns the challenge; we only explain the pending work. */}
-          <View style={Platform.OS === "web" && loading ? { minHeight: 90, marginTop: 10 } : undefined}>
+          <View style={Platform.OS === "web" && loading ? { minHeight: 90, marginTop: 8 } : undefined}>
             {Platform.OS === "web" && loading && signUpPhase && (
               <Text accessibilityLiveRegion="polite" style={[s.subtitle, { marginBottom: 10 }]} testID="sign-up-progress">
                 {signUpPhase === "security"
@@ -528,9 +556,16 @@ export default function SignUpScreen() {
             </Text>.
           </Text>
 
+          <RegistrationMeasurementChoices busy={loading || googleLoading || appleLoading} />
+
           <View style={s.footer}>
             <Text style={s.footerText}>Already have an account? </Text>
-            <TouchableOpacity onPress={() => router.push({ pathname: "/(auth)/sign-in", params: authParams })} activeOpacity={0.7}>
+            <TouchableOpacity
+              onPress={() => router.push({ pathname: "/(auth)/sign-in", params: authParams })}
+              activeOpacity={0.7}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              testID="sign-up-sign-in"
+            >
               <Text style={s.footerLink}>Sign in</Text>
             </TouchableOpacity>
           </View>
@@ -542,39 +577,43 @@ export default function SignUpScreen() {
 }
 
 const s = StyleSheet.create({
-  scroll: { paddingHorizontal: 28, gap: 12 },
-  logoWrap: { alignItems: "center", marginBottom: 8 },
-  logo: { width: 220, height: 88 },
-  title: { fontSize: 26, fontFamily: "Inter_700Bold", color: T.text, textAlign: "center" },
-  subtitle: { fontSize: 14, fontFamily: "Inter_400Regular", color: T.textMuted, textAlign: "center", marginBottom: 8 },
+  scroll: { paddingHorizontal: 24, gap: 12 },
+  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "flex-start" },
+  backBtn: { minHeight: 44, minWidth: 44, justifyContent: "center" },
+  logoWrap: { alignItems: "center", marginBottom: 2 },
+  logo: { width: 156, height: 62 },
+  title: { fontSize: 26, fontFamily: "Inter_700Bold", color: "#FFFFFF", textAlign: "center", letterSpacing: -0.4 },
+  subtitle: { fontSize: 14, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.70)", textAlign: "center", marginBottom: 6, lineHeight: 20 },
   appleBtn: { height: 52 },
-  appleBtnLoading: { height: 52, backgroundColor: "#000", borderRadius: 7, alignItems: "center", justifyContent: "center" },
+  appleBtnLoading: { height: 52, backgroundColor: "#000", borderRadius: 12, alignItems: "center", justifyContent: "center" },
   googleBtn: {
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10,
-    backgroundColor: T.surface, borderRadius: 7, borderWidth: 1, borderColor: T.border, paddingVertical: 14,
+    backgroundColor: "rgba(20,34,54,0.92)", borderRadius: 12, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", minHeight: 50, paddingVertical: 13,
   },
-  googleIcon: { fontSize: 16, fontFamily: "Inter_700Bold", color: T.text },
-  googleText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: T.text },
-  dividerRow: { flexDirection: "row", alignItems: "center", gap: 10, marginVertical: 4 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: T.border },
-  dividerText: { fontSize: 12, fontFamily: "Inter_400Regular", color: T.textDim },
-  label: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: T.textMuted, textTransform: "uppercase", letterSpacing: 0.4 },
+  googleIcon: { fontSize: 16, fontFamily: "Inter_700Bold", color: "#FFFFFF" },
+  googleText: { fontSize: 15, fontFamily: "Inter_600SemiBold", color: "#FFFFFF" },
+  dividerRow: { flexDirection: "row", alignItems: "center", gap: 10, marginVertical: 2 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: "rgba(255,255,255,0.10)" },
+  dividerText: { fontSize: 12, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.48)" },
+  fieldGroup: { gap: 6 },
+  label: { fontSize: 12, fontFamily: "Inter_600SemiBold", color: "rgba(255,255,255,0.72)", letterSpacing: 0.3 },
   input: {
-    backgroundColor: T.surface, borderRadius: 12, borderWidth: 1, borderColor: T.border,
-    paddingHorizontal: 14, paddingVertical: 13, fontSize: 15, fontFamily: "Inter_400Regular", color: T.text,
+    backgroundColor: "rgba(15,29,48,0.92)", borderRadius: 12, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)",
+    paddingHorizontal: 14, paddingVertical: 13, fontSize: 15, fontFamily: "Inter_400Regular", color: "#FFFFFF",
   },
   error: { fontSize: 13, fontFamily: "Inter_400Regular", color: T.red, textAlign: "center" },
   inputRow: { position: "relative" },
   inputWithToggle: { paddingRight: 46 },
-  eyeBtn: { position: "absolute", right: 12, top: 0, bottom: 0, justifyContent: "center", paddingHorizontal: 4 },
-  primaryBtn: { borderRadius: 8, overflow: "hidden", marginTop: 4 },
-  btnGrad: { height: 52, alignItems: "center", justifyContent: "center" },
-  btnText: { fontSize: 16, fontFamily: "Inter_700Bold", color: "#fff" },
+  eyeBtn: { position: "absolute", right: 12, top: 0, bottom: 0, justifyContent: "center", paddingHorizontal: 4, minWidth: 36 },
+  primaryBtn: { borderRadius: 14, overflow: "hidden", marginTop: 4 },
+  btnGrad: { height: 54, alignItems: "center", justifyContent: "center" },
+  btnText: { fontSize: 16, fontFamily: "Inter_700Bold", color: "#05090B" },
+  noCardNote: { fontSize: 12.5, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.62)", textAlign: "center" },
   link: { alignItems: "center", paddingVertical: 8 },
-  linkText: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: T.green },
-  terms: { fontSize: 11, fontFamily: "Inter_400Regular", color: T.textDim, textAlign: "center", lineHeight: 16 },
-  termsLink: { fontSize: 11, fontFamily: "Inter_600SemiBold", color: T.green, textDecorationLine: "underline" },
-  footer: { flexDirection: "row", justifyContent: "center", alignItems: "center" },
-  footerText: { fontSize: 14, fontFamily: "Inter_400Regular", color: T.textMuted },
-  footerLink: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: T.green },
+  linkText: { fontSize: 14, fontFamily: "Inter_600SemiBold", color: "#24EFA4" },
+  terms: { fontSize: 11.5, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.52)", textAlign: "center", lineHeight: 16 },
+  termsLink: { fontSize: 11.5, fontFamily: "Inter_600SemiBold", color: "#24EFA4", textDecorationLine: "underline" },
+  footer: { flexDirection: "row", justifyContent: "center", alignItems: "center", minHeight: 44, marginTop: 2 },
+  footerText: { fontSize: 14, fontFamily: "Inter_400Regular", color: "rgba(255,255,255,0.72)" },
+  footerLink: { fontSize: 14, fontFamily: "Inter_700Bold", color: "#24EFA4" },
 });

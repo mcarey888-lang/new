@@ -38,11 +38,27 @@ const EXPEDITION_FEATURES: Feature[] = [
 
 const PRO_FEATURES: Feature[] = [
   { icon: MapPin,     title: "Personalised summit training",   desc: "A plan built around your mountain, date and fitness" },
-  { icon: TrendingUp, title: "Adaptive progression",           desc: "Your schedule adjusts as you log sessions" },
-  { icon: Navigation, title: "Training on your local hills",   desc: "Sessions matched to hills near you" },
-  { icon: Activity,   title: "Readiness estimate",             desc: "A guide to how prepared you are, week by week" },
-  { icon: Route,      title: "Everything in Expeditions",      desc: "The full simulated expedition collection is included" },
+  { icon: TrendingUp, title: "Adaptive progression & readiness", desc: "Your schedule and readiness estimate adjust as you train" },
+  { icon: Route,      title: "Everything in Expeditions",      desc: "Includes the full simulated expedition collection" },
 ];
+
+const DEFAULT_HERO = require("@/assets/images/hero-base-camp.png");
+
+function resolveMountainHeroUri(imageUri?: string, mountain?: string | null): string | null {
+  if (imageUri) {
+    if (imageUri.startsWith("https://")) return imageUri;
+    if (imageUri.startsWith("/api/")) {
+      const base = process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}` : "";
+      return `${base}${imageUri}`;
+    }
+  }
+  if (mountain) {
+    const base = process.env.EXPO_PUBLIC_DOMAIN ? `https://${process.env.EXPO_PUBLIC_DOMAIN}/api` : "/api";
+    const qs = new URLSearchParams({ name: mountain, width: "960", height: "620", artwork: "shared-v1" });
+    return `${base}/mountain-image?${qs.toString()}`;
+  }
+  return null;
+}
 
 const TIER_NAME: Record<PaidTier, string> = { expeditions: "SummitReady Expeditions", pro: "SummitReady Pro" };
 
@@ -81,7 +97,10 @@ function ConfirmModal({ visible, packageName, priceString, period, trialDays, on
           </View>
           <Text style={confirmStyles.title}>Confirm Purchase</Text>
           <Text style={confirmStyles.body}>
-            {trialDays === 14 ? "Your selected offer starts with a 14-day free trial, then renews to " : "You're about to subscribe to "}<Text style={{ color: T.white, fontFamily: "Inter_700Bold" }}>{packageName}</Text>{" "}
+            {trialDays && trialDays > 0
+              ? `Your selected offer starts with a ${trialDays}-day free trial, then renews to `
+              : "You're about to subscribe to "}
+            <Text style={{ color: T.white, fontFamily: "Inter_700Bold" }}>{packageName}</Text>{" "}
             for <Text style={{ color: T.green, fontFamily: "Inter_700Bold" }}>{priceString}</Text> {period} through {Platform.select({ ios: "the App Store", android: "Google Play", default: "the store" })}.
           </Text>
           <View style={confirmStyles.btnRow}>
@@ -113,7 +132,7 @@ export default function PaywallScreen() {
   } = useSubscription();
   const raw = useLocalSearchParams<{
     tier?: string; trigger?: string; returnTo?: string; mountain?: string; goal?: string;
-    score?: string; fromQuestionnaire?: string; plan?: string;
+    score?: string; fromQuestionnaire?: string; plan?: string; expeditionId?: string; imageUri?: string;
   }>();
   const params = sanitisePaywallParams(raw);
 
@@ -122,6 +141,8 @@ export default function PaywallScreen() {
   const returnTo = params.returnTo ?? null; // explicit internal destinations only
   const fromQuestionnaire = params.fromQuestionnaire === "true";
   const mountain = params.mountain ?? null;
+  const heroUri = resolveMountainHeroUri(params.imageUri, mountain);
+  const [heroError, setHeroError] = useState(false);
 
   const { monthly: monthlyPkg, annual: annualPkg } = packagesForTier(tier);
   const [selectedPlan, setSelectedPlan] = useState<"monthly" | "annual">(
@@ -252,20 +273,38 @@ export default function PaywallScreen() {
   const features = tier === "pro" ? PRO_FEATURES : EXPEDITION_FEATURES;
   const busy = isPurchasing || offeringsLoading;
   const ctaDisabled = !alreadyHasTier && (busy || !authLoaded || (!mustManageInStore && !activePkg));
+  const verifiedTrial = trialDaysForPackage(activePkg);
+  const activePeriod = periodLabel(activePkg?.product?.subscriptionPeriod, activePlan);
 
   return (
-    <LinearGradient colors={["#0A0C10", "#0D1A12", "#0A0C10"]} style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: "#09131E" }} testID="paywall-screen">
+      {/* Contextual mountain hero header artwork */}
+      <View style={styles.heroBackdrop} pointerEvents="none">
+        <Image
+          source={heroUri && !heroError ? { uri: heroUri } : DEFAULT_HERO}
+          style={styles.heroBackdropImage}
+          resizeMode="cover"
+          onError={() => setHeroError(true)}
+          accessible={false}
+        />
+        <LinearGradient
+          colors={["rgba(9,19,30,0.42)", "rgba(9,19,30,0.88)", "#09131E"]}
+          locations={[0, 0.65, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+      </View>
+
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
           {
-            paddingTop: Platform.OS === "web" ? 67 : insets.top + 16,
-            paddingBottom: Platform.OS === "web" ? 60 : insets.bottom + 40,
+            paddingTop: Platform.OS === "web" ? 67 : insets.top + 14,
+            paddingBottom: Platform.OS === "web" ? 40 : insets.bottom + 36,
           },
         ]}
         showsVerticalScrollIndicator={false}
       >
-        <Animated.View entering={FadeInDown.duration(600)} style={styles.header}>
+        <Animated.View entering={FadeInDown.duration(500)} style={styles.header}>
           <TouchableOpacity
             onPress={continueFree}
             accessibilityRole="button"
@@ -274,25 +313,25 @@ export default function PaywallScreen() {
             style={styles.closeBtn}
             activeOpacity={0.7}
           >
-            <X size={20} color={T.textMuted} />
+            <X size={20} color="#FFFFFF" />
           </TouchableOpacity>
-          <Image source={require("@/assets/images/logo.gif")} style={styles.logo} resizeMode="contain" />
+          <Image source={require("@/assets/images/logo.gif")} style={styles.logo} resizeMode="contain" accessibilityLabel="SummitReady" />
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.delay(100).duration(600)} style={styles.heroSection}>
+        <Animated.View entering={FadeInDown.delay(80).duration(500)} style={styles.heroSection}>
           <View style={styles.proBadge}>
-            {tier === "pro" ? <Zap size={12} color={T.green} /> : <Route size={12} color={T.green} />}
+            {tier === "pro" ? <Zap size={12} color={BASECAMP.accent} /> : <Route size={12} color={BASECAMP.accent} />}
             <Text style={styles.proBadgeText}>{TIER_NAME[tier].toUpperCase()}</Text>
           </View>
-          <Text style={styles.headline}>
+          <Text style={styles.headline} accessibilityRole="header">
             {tier === "pro"
-              ? mountain ? `Train for ${mountain}` : "Train for a real mountain"
-              : "Unlock every expedition"}
+              ? mountain ? `Train for ${mountain}` : "Train for your next summit"
+              : mountain ? `Unlock ${mountain}` : "Unlock every expedition"}
           </Text>
           <Text style={styles.subheadline}>
             {tier === "pro"
-              ? "Pro builds a personalised plan around your summit goal, then tracks a readiness estimate as you train. It includes the full expedition collection too."
-              : "Turn your local hikes into the full collection of simulated mountain expeditions. Want a personalised plan for a real summit? Pro includes expeditions plus training."}
+              ? "Personalised training plan, readiness tracking, and full expedition access."
+              : "Turn local hikes into iconic simulated expeditions, with full progress and milestones."}
           </Text>
           {returnTo === "questionnaire" && (
             <Text style={styles.heroNote}>Your training questions come next, once Pro is active.</Text>
@@ -431,14 +470,16 @@ export default function PaywallScreen() {
                         ? "Manage subscription"
                         : !userId
                           ? "Sign in to subscribe"
-                          : `Subscribe to ${tier === "pro" ? "Pro" : "Expeditions"}`}
+                          : verifiedTrial && verifiedTrial > 0
+                            ? `Start ${verifiedTrial}-day free trial`
+                            : `Subscribe to ${tier === "pro" ? "Pro" : "Expeditions"}`}
               </Text>
             </LinearGradient>
           </TouchableOpacity>
 
-          {tier === "pro" && trialDaysForPackage(activePkg) === 14 && (
-            <Text style={styles.offeringsErrorNote}>
-              Your selected store offer includes a 14-day free trial. Unless cancelled, it renews at the price and billing period shown above.
+          {verifiedTrial && verifiedTrial > 0 && activePkg?.product?.priceString && (
+            <Text style={styles.trialDisclosure} testID="paywall-trial-disclosure">
+              {verifiedTrial}-day free trial, then {activePkg.product.priceString} {activePeriod}. Cancel anytime at least 24 hours before the trial ends.
             </Text>
           )}
           {offeringsError && !offeringsLoading && (
@@ -505,19 +546,29 @@ export default function PaywallScreen() {
         visible={confirmVisible}
         packageName={activePkg?.product?.title ?? TIER_NAME[tier]}
         priceString={activePkg?.product?.priceString ?? ""}
-        period={periodLabel(activePkg?.product?.subscriptionPeriod, activePlan)}
-        trialDays={trialDaysForPackage(activePkg)}
+        period={activePeriod}
+        trialDays={verifiedTrial}
         onConfirm={confirmPurchase}
         onCancel={() => {
           setConfirmVisible(false);
           void logAnalyticsEvent("purchase_confirmation_cancelled", { tier, plan: activePlan });
         }}
       />
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  heroBackdrop: { position: "absolute", top: 0, left: 0, right: 0, height: 320, overflow: "hidden" },
+  heroBackdropImage: { width: "100%", height: "100%" },
+  trialDisclosure: {
+    fontSize: 12,
+    fontFamily: "Inter_500Medium",
+    color: "rgba(255,255,255,0.78)",
+    textAlign: "center",
+    lineHeight: 17,
+    paddingHorizontal: 8,
+  },
   scroll: { paddingHorizontal: BASECAMP.gutter, gap: SP.xxl },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   closeBtn: {

@@ -44,9 +44,10 @@ describe("mounted optional registration choice: synthetic native UI and storage"
   it("does not block, save or grant anything on mount or when ignored", async () => {
     await mount();
     expect(f.save).not.toHaveBeenCalled(); expect(f.choose).not.toHaveBeenCalled();
-    const text = JSON.stringify(tree!.toJSON());
-    expect(text).toContain("Explore is free"); expect(text).toContain("No card");
+    expect(JSON.stringify(tree!.toJSON())).toContain("Privacy choices");
     await press("registration-measurement-expand");
+    const expandedText = JSON.stringify(tree!.toJSON());
+    expect(expandedText).toContain("Explore is free"); expect(expandedText).toContain("No card");
     expect(tree!.root.findAllByType("Switch" as any).map(s => s.props.value)).toEqual([false, false, false]);
   });
   it.each(["ChatGPT", "Reddit"])("saves %s independently, not Firebase or the other partner", async partner => {

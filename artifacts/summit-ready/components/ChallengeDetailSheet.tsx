@@ -521,7 +521,17 @@ export function ChallengeDetailSheet({
               onPress={() => {
                 if (!canAccessExpedition(challengeId)) {
                   onClose();
-                  router.push({ pathname: "/paywall", params: { tier: "expeditions", trigger: "paid_expedition", expeditionId: challengeId ?? "" } });
+                  router.push({
+                    pathname: "/paywall",
+                    params: {
+                      tier: "expeditions",
+                      trigger: "paid_expedition",
+                      expeditionId: challengeId ?? "",
+                      ...(challenge?.targetMountainName || challenge?.challengeName
+                        ? { mountain: challenge.targetMountainName || challenge.challengeName }
+                        : {}),
+                    },
+                  });
                   return;
                 }
                 if (onStart && challenge) {

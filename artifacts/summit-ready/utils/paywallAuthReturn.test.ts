@@ -17,8 +17,7 @@ describe("paywall sign-in return", () => {
     getParams.mockReturnValue({ startingPoint });
     const result = usePaywallAuthReturn();
     expect(result.authParams).toEqual({ startingPoint });
-    expect(result.signupSubtitle).toContain(startingPoint === "training" ? "Structured training requires Pro" : startingPoint === "expedition" ? "Full expeditions require Expeditions or Pro" : "Explore, recording and your private summit log are free");
-    expect(result.signupSubtitle.toLowerCase()).toContain("no payment details");
+    expect(result.signupSubtitle).toBe("Save your adventures and achievements.");
     result.finishAuthentication("sign_up");
     expect(replace).toHaveBeenLastCalledWith("/welcome-mountains");
   });
@@ -29,9 +28,21 @@ describe("paywall sign-in return", () => {
     expect(usePaywallAuthReturn().authParams).toEqual({});
     getParams.mockReturnValue({ returnTo: "summit-selection", startingPoint: "training" });
     expect(usePaywallAuthReturn().authParams).toEqual({ returnTo: "summit-selection" });
-    expect(usePaywallAuthReturn().signupSubtitle).toContain("Your private summit log is free");
+    expect(usePaywallAuthReturn().signupSubtitle).toContain("Save your adventures and selected summits");
     getParams.mockReturnValue({ returnTo: "paywall", tier: "pro", startingPoint: "training" });
     expect(usePaywallAuthReturn().authParams).toEqual({ returnTo: "paywall", tier: "pro" });
+    expect(sanitisePaywallParams({
+      tier: "expeditions",
+      mountain: "Ben Nevis",
+      expeditionId: "ben-nevis-01",
+      imageUri: "https://summitready.uk/api/mountain-image?name=Ben+Nevis",
+    })).toEqual({
+      tier: "expeditions",
+      mountain: "Ben Nevis",
+      expeditionId: "ben-nevis-01",
+      imageUri: "https://summitready.uk/api/mountain-image?name=Ben+Nevis",
+    });
+    expect(sanitisePaywallParams({ imageUri: "javascript:alert(1)" })).toEqual({});
   });
   beforeEach(() => {
     replace.mockReset();

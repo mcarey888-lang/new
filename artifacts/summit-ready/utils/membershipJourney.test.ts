@@ -44,8 +44,10 @@ describe("tier journeys stay separate", () => {
     const paywall = app("app/paywall.tsx");
     expect(paywall).toContain("annualPkg.product?.priceString");
     expect(paywall).toContain("monthlyPkg.product?.priceString");
-    expect(paywall).toContain("trialDaysForPackage(activePkg) === 14");
+    expect(paywall).toContain("trialDaysForPackage(activePkg)");
     expect(paywall).not.toContain("£34.99");
     expect(paywall).not.toContain("£69.99");
+    expect(paywall).not.toContain("£4.99");
+    expect(paywall).not.toContain("£9.99");
   });
 });

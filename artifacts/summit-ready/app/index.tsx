@@ -1,6 +1,6 @@
 import { useAuth } from "@clerk/expo";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Compass, Plus, Loader } from "lucide-react-native";
+import { ArrowRight, Loader } from "lucide-react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
@@ -150,9 +150,20 @@ export default function LandingScreen() {
   }
 
   return (
-    <LinearGradient colors={T.bgGrad} style={{ flex: 1 }}>
-      <View style={[styles.mountainDeco, { pointerEvents: "none" }]}>
-        <LinearGradient colors={["transparent", T.green + "08"]} style={styles.mountainGlow} />
+    <View style={styles.screen} testID="welcome-screen">
+      {/* Full-bleed approved mountain hero with dark navy scrim */}
+      <View style={styles.backdrop} pointerEvents="none">
+        <Image
+          source={require("@/assets/images/hero-base-camp.png")}
+          style={styles.backdropImage}
+          resizeMode="cover"
+          accessible={false}
+        />
+        <LinearGradient
+          colors={["rgba(9,19,30,0.48)", "rgba(9,19,30,0.72)", "#09131E"]}
+          locations={[0, 0.54, 0.92]}
+          style={StyleSheet.absoluteFill}
+        />
       </View>
 
       <ScrollView
@@ -160,40 +171,41 @@ export default function LandingScreen() {
         contentContainerStyle={[
           styles.inner,
           {
-            paddingTop: Platform.OS === "web" ? 60 : insets.top + 24,
-            paddingBottom: Platform.OS === "web" ? 50 : insets.bottom + 32,
+            paddingTop: Platform.OS === "web" ? 67 : insets.top + 28,
+            paddingBottom: Platform.OS === "web" ? 34 : insets.bottom + 24,
           },
         ]}
+        showsVerticalScrollIndicator={false}
       >
-        {/* Logo */}
-        <Animated.View entering={FadeInDown.delay(80).duration(700)} style={styles.hero}>
-          <TouchableOpacity onPress={handleLogoPress} activeOpacity={1}>
+        {/* Existing SummitReady logo */}
+        <Animated.View entering={FadeInDown.delay(60).duration(500)} style={styles.logoSection}>
+          <TouchableOpacity onPress={handleLogoPress} activeOpacity={1} accessibilityRole="image" accessibilityLabel="SummitReady">
             <Image
               source={require("@/assets/images/logo.gif")}
               style={styles.logo}
               resizeMode="contain"
             />
           </TouchableOpacity>
-          <Text style={styles.tagline}>
-            Your mountains. Your next adventure.
-          </Text>
-          <Text style={styles.featureText}>
-            Explore and record hikes. Keep your past summits.{"\n"}
-            Take on virtual expeditions through local activity,{"\n"}
-            or train for your next real mountain.
-          </Text>
         </Animated.View>
 
-        {/* CTA — sits directly below logo so it's always above the fold */}
-        <Animated.View entering={FadeInUp.delay(200).duration(600)} style={styles.cta}>
-          {/* Try the canonical picker before auth, or choose a purpose directly.
-              Sign in still goes straight to the existing protected auth flow. */}
+        <View style={styles.spacer} />
+
+        {/* Headline + single emerald CTA + compact Sign in */}
+        <Animated.View entering={FadeInUp.delay(140).duration(550)} style={styles.bottomBlock}>
+          <Text style={styles.headline} accessibilityRole="header" maxFontSizeMultiplier={1.35}>
+            Your next adventure starts here.
+          </Text>
+          <Text style={styles.subtitle}>
+            Explore mountains. Challenge yourself. Make every climb count.
+          </Text>
+
           <TouchableOpacity
             style={styles.ctaBtn}
-            onPress={() => router.push("/add-summits" as any)}
+            onPress={() => router.push({ pathname: "/onboarding", params: { start: "intent" } } as any)}
             activeOpacity={0.85}
             accessibilityRole="button"
-            accessibilityLabel="Add a summit I've climbed. Free, no account needed to choose."
+            accessibilityLabel="Get started"
+            testID="welcome-get-started"
           >
             <LinearGradient
               colors={[BASECAMP.accent, "#15C486"]}
@@ -201,32 +213,27 @@ export default function LandingScreen() {
               end={{ x: 1, y: 1 }}
               style={styles.ctaBtnGrad}
             >
-              <Plus size={19} color={BASECAMP.accentInk} />
-              <Text style={styles.ctaBtnText}>Add a summit I've climbed</Text>
+              <Text style={styles.ctaBtnText}>Get started</Text>
+              <ArrowRight size={18} color={BASECAMP.accentInk} strokeWidth={2.5} />
             </LinearGradient>
           </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => router.push({ pathname: "/onboarding", params: { start: "intent" } } as any)}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel="Choose where to start"
-            style={styles.chooseBtn}
-          >
-            <Compass size={18} color={BASECAMP.accent} />
-            <Text style={styles.chooseBtnText}>Choose where to start</Text>
-          </TouchableOpacity>
-          <Text style={styles.signInLink}>Free. No dates, location or account needed to choose.</Text>
-          <TouchableOpacity
-            onPress={() => router.push("/(auth)/sign-in" as any)}
-            activeOpacity={0.7}
-            style={styles.signInBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Sign in"
-          >
-            <Text style={styles.signInBtnText}>Sign in</Text>
-          </TouchableOpacity>
-        </Animated.View>
 
+          <Text style={styles.freeNote}>Free to get started</Text>
+
+          <View style={styles.signInRow}>
+            <Text style={styles.signInPrompt}>Already have an account? </Text>
+            <TouchableOpacity
+              onPress={() => router.push("/(auth)/sign-in" as any)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Sign in"
+              testID="welcome-sign-in"
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Text style={styles.signInLinkText}>Sign in</Text>
+            </TouchableOpacity>
+          </View>
+        </Animated.View>
       </ScrollView>
 
       {__DEV__ && (
@@ -235,37 +242,79 @@ export default function LandingScreen() {
           onClose={() => setDevModalVisible(false)}
         />
       )}
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  mountainDeco: { position: "absolute", bottom: 0, left: 0, right: 0, height: 300, overflow: "hidden" },
-  mountainGlow: { flex: 1 },
-  inner: { flexGrow: 1, paddingHorizontal: 28, gap: 20, justifyContent: "space-evenly" },
-  hero: { alignItems: "center", gap: 12 },
-  logo: { width: 390, height: 156 },
-  tagline: {
-    fontSize: 17, fontFamily: "Inter_400Regular", color: T.textMuted,
-    textAlign: "center", lineHeight: 26,
+  screen: { flex: 1, backgroundColor: "#09131E", overflow: "hidden" },
+  backdrop: { ...StyleSheet.absoluteFillObject, overflow: "hidden" },
+  backdropImage: { position: "absolute", top: 0, left: 0, width: "100%", height: "100%" },
+  inner: { flexGrow: 1, paddingHorizontal: 24, justifyContent: "space-between" },
+  logoSection: { alignItems: "center", paddingTop: 8 },
+  logo: { width: 220, height: 88 },
+  spacer: { flex: 1, minHeight: 80 },
+  bottomBlock: { gap: 14, paddingBottom: 8 },
+  headline: {
+    ...TYPE.hero,
+    fontSize: 34,
+    lineHeight: 40,
+    letterSpacing: -0.8,
+    color: "#FFFFFF",
+    textAlign: "center",
   },
-  featureText: { fontSize: 14, fontFamily: "Inter_400Regular", color: T.text, lineHeight: 21, textAlign: "center" },
-  cta: { alignItems: "center", gap: 12 },
+  subtitle: {
+    fontSize: 15,
+    lineHeight: 22,
+    fontFamily: "Inter_400Regular",
+    color: "rgba(255,255,255,0.78)",
+    textAlign: "center",
+    marginBottom: 8,
+  },
   ctaBtn: {
-    width: "100%", borderRadius: 9, overflow: "hidden",
-    shadowColor: BASECAMP.accent, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.45, shadowRadius: 16, elevation: 10,
+    width: "100%",
+    borderRadius: 14,
+    overflow: "hidden",
+    shadowColor: BASECAMP.accent,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 16,
+    elevation: 8,
   },
-  ctaBtnGrad: { height: 58, width: "100%", flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  ctaBtnText: { fontSize: 17, fontFamily: "Inter_700Bold", color: BASECAMP.accentInk, marginLeft: 10, flexShrink: 0 },
-  chooseBtn: {
-    width: "100%", minHeight: 54, borderRadius: 9, borderWidth: 1, borderColor: BASECAMP.accentLine,
-    backgroundColor: BASECAMP.accentDim, flexDirection: "row", gap: 10, alignItems: "center", justifyContent: "center",
+  ctaBtnGrad: {
+    height: 56,
+    width: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
   },
-  chooseBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: T.text },
-  signInLink: { fontSize: 13, fontFamily: "Inter_400Regular", color: T.textMuted, textAlign: "center" },
-  signInBtn: {
-    width: "100%", height: 50, borderRadius: 9, borderWidth: 1, borderColor: "rgba(255,255,255,0.1)",
-    backgroundColor: "rgba(255,255,255,0.05)", alignItems: "center", justifyContent: "center",
+  ctaBtnText: {
+    fontSize: 17,
+    fontFamily: "Inter_700Bold",
+    color: BASECAMP.accentInk,
   },
-  signInBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: T.text },
+  freeNote: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    color: "rgba(255,255,255,0.62)",
+    textAlign: "center",
+  },
+  signInRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingTop: 4,
+    minHeight: 44,
+  },
+  signInPrompt: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    color: "rgba(255,255,255,0.72)",
+  },
+  signInLinkText: {
+    fontSize: 14,
+    fontFamily: "Inter_700Bold",
+    color: BASECAMP.accent,
+  },
 });
